@@ -3922,7 +3922,7 @@ function _cnShouldHold(status){return !_CN_DEAD.includes(status);}
 // اللي رجع من بند: مفتاحه «منتج|رقم» للترقيم الخاص (مخزونه على المنتج)، و«lib|رقم»
 // لألوان المكتبة — كل مخزن بيقرا مفاتيحه بس. كان دايماً بالرقم ومن المكتبة بس — فالصوف ما يرجع،
 // وأحياناً كان يرجع لشنيل بنفس الرقم.
-function _cnReturnDelta(p,qty,remAfter){
+function _cnReturnDelta(p,qty,remAfter,picked){
   const cns=(Array.isArray(p&&p.colorNumbers)?p.colorNumbers:[]).filter(c=>(Number(c.num)||0)>0&&(Number(c.qty)||0)>0);
   if(!cns.length) return {map:{},note:''};
   const own=_prodOwnColors(_prodById(p.id));
@@ -3930,7 +3930,16 @@ function _cnReturnDelta(p,qty,remAfter){
   const m={};
   if(remAfter<=0){cns.forEach(c=>{const k=key(c.num);m[k]=(m[k]||0)+Number(c.qty);});return {map:m,note:''};}
   if(cns.length===1) return {map:{[key(cns[0].num)]:Math.min(qty,Number(cns[0].qty)||qty)},note:''};
+  // بند فيه كذا لون: اللي اختاره الموظف إنّه رجع (كم حبة من كل لون)
+  if(picked&&Object.keys(picked).length){Object.keys(picked).forEach(n=>{const q=Number(picked[n])||0;if(q>0){const k=key(n);m[k]=(m[k]||0)+q;}});return {map:m,note:''};}
   return {map:{},note:'⚠️ البند فيه أكثر من لون — صحّح مخزون الألوان من «📦 وارد وصرف»'};
+}
+// كم باقي من كل لون ببند (اللون ناقص اللي رجع منه قبل)
+function _prColorsLeft(o,p){
+  const cns=(Array.isArray(p&&p.colorNumbers)?p.colorNumbers:[]).filter(c=>(Number(c.num)||0)>0&&(Number(c.qty)||0)>0);
+  const own=_prodOwnColors(_prodById(p.id)),back=(o&&o.colorStockReturned)||{};
+  return cns.map(c=>{const k=own?(p.id+'|'+c.num):('lib|'+c.num);
+    const r=Number(back[k])||0;return {num:Number(c.num),qty:Number(c.qty)||0,left:Math.max(0,(Number(c.qty)||0)-r)};});
 }
 
 // ─────────── شاشة إدارة المكتبة ───────────
@@ -11437,7 +11446,7 @@ function _allReturned(o){
   return ps.length>0&&ps.every((p,i)=>_remQty(o,i)===0);
 }
 
-let _prIdx=null,_prOrderId=null;
+let _prIdx=null,_prOrderId=null,_prPick=null,_prLeft=null;
 function openPartialReturn(orderId,idx){
   const o=(_opOrdersAllData||[]).find(x=>x.id===orderId)||(_empOrdersAllData||[]).find(x=>x.id===orderId);
   if(!o){toast('❌ الطلب غير موجود — حدِّث الصفحة');return;}
@@ -11446,6 +11455,18 @@ function openPartialReturn(orderId,idx){
   const rem=_remQty(o,idx), done=_retQty(o,idx), ord=Number(p.qty)||1;
   if(rem<=0){toast('⚠️ هذا البند مُرجَع بالكامل');return;}
   _prIdx=idx;_prOrderId=orderId;
+  // بند بأكثر من لون: الموظف بيختار شو رجع من كل لون — فالمخزون بيرجع للون الصح بالضبط
+  const _prod=_prodById(p.id),_cl=_prColorsLeft(o,p).filter(c=>c.left>0);
+  const multi=_cl.length>1;
+  _prPick=multi?{}:null;_prLeft=multi?Object.fromEntries(_cl.map(c=>[c.num,c.left])):null;
+  const _cw=_cnWord(_prod)||'لون';
+  const colorsHtml=multi?`<label style="font-size:0.8rem;font-weight:700;color:#374151;display:block;margin-bottom:4px;">شو رجع من كل ${_cw}؟</label>
+    <div style="border:1.5px solid #e5e7eb;border-radius:10px;padding:2px 10px;margin-bottom:6px;">${_cl.map(c=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #f3f4f6;">
+      <span style="font-size:0.86rem;font-weight:800;color:#111;">${_cw} <bdi>${_clrEsc(_cnTag(_prod,c.num))}</bdi> <span style="font-size:0.72rem;color:#9ca3af;font-weight:700;">(عنده ${c.left})</span></span>
+      <span style="display:flex;align-items:center;gap:8px;"><button type="button" onclick="_prPickStep(${c.num},-1)" style="width:30px;height:30px;border:1.5px solid #e5e7eb;border-radius:8px;background:#fff;font-weight:900;cursor:pointer;">−</button>
+      <b id="prc_${c.num}" style="min-width:18px;text-align:center;font-size:0.95rem;">0</b>
+      <button type="button" onclick="_prPickStep(${c.num},1)" style="width:30px;height:30px;border:1.5px solid #e5e7eb;border-radius:8px;background:#fff;font-weight:900;cursor:pointer;">+</button></span></div>`).join('')}</div>
+    <button type="button" onclick="_prPickAll()" style="width:100%;padding:7px;margin-bottom:10px;background:#f3f4f6;border:none;border-radius:8px;font-family:'Tajawal',sans-serif;font-size:0.78rem;font-weight:800;color:#374151;cursor:pointer;">كله رجع</button>`:'';
   document.getElementById('partial_return_modal')?.remove();
   const F='width:100%;padding:11px;border:1.5px solid #e5e7eb;border-radius:9px;font-family:\'Tajawal\',sans-serif;font-size:0.9rem;box-sizing:border-box;';
   const ov=document.createElement('div');
@@ -11455,8 +11476,9 @@ function openPartialReturn(orderId,idx){
     <div style="font-weight:800;font-size:1.05rem;color:#374151;margin-bottom:3px;text-align:center;">↩️ إرجاع بند من الطلب</div>
     <div style="text-align:center;font-size:0.9rem;color:#111;font-weight:800;margin-bottom:2px;">${p.name||''}</div>
     <div style="text-align:center;font-size:0.75rem;color:#9ca3af;margin-bottom:14px;">مطلوب ${ord}${done?` · مُرجَع سابقاً ${done}`:''} · الباقي ${rem}</div>
+    ${colorsHtml}
     <label style="font-size:0.8rem;font-weight:700;color:#374151;display:block;margin-bottom:4px;">الكمية المُرجَعة</label>
-    <input id="pr_qty" type="number" min="1" max="${rem}" step="1" value="${rem}" oninput="_prPreview()" style="${F}margin-bottom:10px;">
+    <input id="pr_qty" type="number" min="1" max="${rem}" step="1" value="${multi?0:rem}" ${multi?'readonly':''} oninput="_prPreview()" style="${F}margin-bottom:10px;${multi?'background:#f9fafb;':''}">
     <label style="font-size:0.8rem;font-weight:700;color:#374151;display:block;margin-bottom:4px;">سبب الإرجاع (اختياري)</label>
     <input id="pr_reason" type="text" placeholder="..." style="${F}margin-bottom:12px;">
     <div id="pr_preview" style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:0.78rem;color:#166534;line-height:1.8;"></div>
@@ -11470,7 +11492,17 @@ function openPartialReturn(orderId,idx){
   ov.addEventListener('click',e=>{if(e.target===ov)closePartialReturn();});
   _prPreview();
 }
-function closePartialReturn(){_prIdx=null;_prOrderId=null;document.getElementById('partial_return_modal')?.remove();}
+function closePartialReturn(){_prIdx=null;_prOrderId=null;_prPick=null;_prLeft=null;document.getElementById('partial_return_modal')?.remove();}
+function _prPickStep(num,d){
+  if(!_prPick||!_prLeft)return;
+  const v=Math.max(0,Math.min(_prLeft[num]||0,(_prPick[num]||0)+d));
+  if(v)_prPick[num]=v;else delete _prPick[num];
+  const el=document.getElementById('prc_'+num);if(el)el.textContent=v;
+  const q=document.getElementById('pr_qty');if(q)q.value=Object.values(_prPick).reduce((t,x)=>t+x,0);
+  _prPreview();
+}
+function _prPickAll(){if(!_prLeft)return;Object.keys(_prLeft).forEach(n=>{_prPick[n]=0;_prPickStep(Number(n),_prLeft[n]);});}
+window._prPickStep=_prPickStep;window._prPickAll=_prPickAll;
 
 // يرى المالك المبلغ الجديد قبل أن يلتزم به
 function _prPreview(){
@@ -11493,6 +11525,8 @@ async function savePartialReturn(){
   const orderId=_prOrderId, idx=_prIdx;
   const qty=parseInt(document.getElementById('pr_qty')?.value||'0')||0;
   const reason=(document.getElementById('pr_reason')?.value||'').trim();
+  const picked=_prPick?{..._prPick}:null;
+  if(picked&&!Object.keys(picked).length){toast('⚠️ اختار شو رجع من كل لون');return;}
   try{
     const ref=db.collection('employee_orders').doc(orderId);
     const snap=await ref.get();
@@ -11524,7 +11558,7 @@ async function savePartialReturn(){
     };
     if(allBack){upd.status='returned';upd.returnReason=reason||'إرجاع كل البنود';}
     // مخزون الألوان للبند الراجع
-    const _cnBack=_cnReturnDelta(p,qty,remAfter);
+    const _cnBack=_cnReturnDelta(p,qty,remAfter,picked);
     if(Object.keys(_cnBack.map).length){
       const acc={...(d.colorStockReturned||{})};
       Object.keys(_cnBack.map).forEach(k=>{acc[k]=(Number(acc[k])||0)+_cnBack.map[k];});
