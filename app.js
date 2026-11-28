@@ -8616,6 +8616,8 @@ async function submitEmpOrder(){
     // مخزون الألوان ينخصم على إدخال الطلب — الشنيل انحجز للزبونة من هلق
     await _stkWait(_orderStockSync(_newRef.id,null,{products:_newProducts},false,true));
     _empUpsertCustomer(phone,customerName,address,areaInput,_empOrderCart[0]?.name||'');
+    // «طلب جديد» بينبعت مرة وحدة عن طريق السيرفر من الجهاز اللي سجّل الطلب
+    sendPushNotification('طلب جديد 🛒',(pageName||'')+(phone?' — '+phone:''),{tag:'new-order',orderId:_newRef.id});
     if(_empCatReqId){const rid=_empCatReqId;_empCatReqId=null;
       db.collection('catalog_requests').doc(rid).update({status:'done',orderId:_newRef.id,doneBy:_empCurrentUser.displayName||_empCurrentUser.username,doneAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
       _empCatPaint();}
@@ -13559,6 +13561,7 @@ async function catAdmRegGo(rid){
     });
     await _stkWait(_orderStockSync(ref.id,null,{products},false,true));
     _empUpsertCustomer(phone,c.name||'',c.address||'',c.area||'',products[0]?.name||'');
+    sendPushNotification('طلب جديد 🛒',(pageSel.selectedOptions[0]?.text||'')+(phone?' — '+phone:''),{tag:'new-order',orderId:ref.id});
     await db.collection('catalog_requests').doc(rid).update({status:'done',orderId:ref.id,doneBy:'الأدمن',doneAt:firebase.firestore.FieldValue.serverTimestamp()});
     document.getElementById('catAdmReg')?.remove();
     toast('✅ انسجّلت البوليصة');
