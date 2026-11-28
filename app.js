@@ -121,10 +121,20 @@ async function _initFCM(){
     if(!_fcmVapidKey)return;
     await navigator.serviceWorker.register('/firebase-messaging-sw.js');
     _fcmMessaging=firebase.messaging();
-    _fcmMessaging.onMessage(function(payload){
-      const t=(payload.notification&&payload.notification.title)||'';
+    // التطبيق مفتوح: فايربيس ما بيعرض إشعار لحاله — منعرضه إحنا بشريط التلفون (زي لما يكون مسكّر)
+    _fcmMessaging.onMessage(async function(payload){
+      const t=(payload.notification&&payload.notification.title)||'الكسواني روزميري';
       const b=(payload.notification&&payload.notification.body)||'';
-      toast('🔔 '+t+(b?' — '+b:''));
+      const d=payload.data||{};
+      let shown=false;
+      try{
+        if(Notification.permission==='granted'){
+          const reg=await navigator.serviceWorker.getRegistration('/firebase-messaging-sw.js');
+          if(reg){await reg.showNotification(t,{body:b,icon:'/icon-192.png',badge:'/icon-192.png',dir:'rtl',lang:'ar',
+            tag:(d.tag||'alkiswani')+(d.orderId?'-'+d.orderId:''),data:d,vibrate:[200,100,200]});shown=true;}
+        }
+      }catch(e){}
+      if(!shown)toast('🔔 '+t+(b?' — '+b:''));
     });
     _fcmReady=true;
   }catch(e){console.log('FCM init:',e);}

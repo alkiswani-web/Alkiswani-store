@@ -36,7 +36,8 @@ self.addEventListener('notificationclick', function(event) {
         var c = clientList[i];
         if ('focus' in c) return c.focus();
       }
-      if (clients.openWindow) return clients.openWindow('/');
+      // الإشعارات كلها للفريق (طلبات، دوام) ⇒ لوحة التحكم
+      if (clients.openWindow) return clients.openWindow('/admin.html');
     })
   );
 });
