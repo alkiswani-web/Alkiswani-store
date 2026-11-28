@@ -7,6 +7,10 @@
  *
  * attendanceNotify: triggers on attendance check-in/check-out and sends
  * FCM push notifications to all registered operator devices.
+ *
+ * sendPush / orderCreatedNotify: every push notification goes out from here.
+ * Devices never hold the service-account key any more (it used to be stored in
+ * Firestore and downloaded by every staff device to sign FCM requests).
  */
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onDocumentCreated, onDocumentUpdated} = require("firebase-functions/v2/firestore");
@@ -95,26 +99,111 @@ exports.parseOrder = onCall(
     },
 );
 
-// ===== Attendance push notifications =====
+// ===== Push notifications (server-side only) =====
 
-async function _sendAttendanceNotif(title, body) {
+// FCM says this device token is gone for good (app removed, phone changed).
+const DEAD_TOKEN_CODES = new Set([
+  "messaging/registration-token-not-registered",
+  "messaging/invalid-registration-token",
+]);
+
+/**
+ * Sends one notification to every registered device and deletes tokens that
+ * FCM reports as permanently invalid.
+ * @param {string} title
+ * @param {string} body
+ * @param {Object<string,*>} data extra key/values (sent as strings)
+ * @return {Promise<{sent:number, removed:number}>}
+ */
+async function _pushAll(title, body, data) {
   const db = getFirestore();
   const messaging = getMessaging();
   const snap = await db.collection("fcm_tokens").get();
-  const tokens = snap.docs.map((d) => d.data().token).filter(Boolean);
-  if (!tokens.length) return;
-  await Promise.allSettled(
-      tokens.map((token) =>
-        messaging.send({
-          token,
-          notification: {title, body},
-          webpush: {
-            notification: {icon: "/icon-192.png", requireInteraction: true},
-            headers: {Urgency: "high"},
-          },
-        }).catch(() => {}),
-      ),
-  );
+  const docs = snap.docs.filter((d) => d.data() && d.data().token);
+  if (!docs.length) return {sent: 0, removed: 0};
+  const safeData = {};
+  Object.entries(data || {}).slice(0, 10).forEach(([k, v]) => {
+    safeData[String(k).slice(0, 40)] = String(v).slice(0, 200);
+  });
+  let sent = 0;
+  const dead = [];
+  await Promise.allSettled(docs.map((d) =>
+    messaging.send({
+      token: d.data().token,
+      notification: {title, body},
+      webpush: {
+        notification: {icon: "/icon-192.png", requireInteraction: true},
+        headers: {Urgency: "high"},
+      },
+      data: safeData,
+    }).then(() => {
+      sent++;
+    }).catch((e) => {
+      const code = (e && (e.code || (e.errorInfo && e.errorInfo.code))) || "";
+      if (DEAD_TOKEN_CODES.has(code)) dead.push(d.ref);
+    }),
+  ));
+  await Promise.allSettled(dead.map((ref) => ref.delete()));
+  return {sent, removed: dead.length};
+}
+
+// Admin phones (same list as firestore.rules) + the staff_phones registry.
+const ADMIN_PHONES = ["+962796754457", "+962777977737"];
+
+/**
+ * @param {string|undefined} phone E.164 phone from the caller's auth token
+ * @return {Promise<boolean>} true for admins and registered staff
+ */
+async function _isStaffPhone(phone) {
+  if (!phone) return false;
+  if (ADMIN_PHONES.includes(phone)) return true;
+  const d = await getFirestore().collection("staff_phones").doc(phone).get();
+  return d.exists;
+}
+
+// A staff device asks the server to send a notification (status updates,
+// test button). Only team members signed in with their phone may call it.
+exports.sendPush = onCall(
+    {region: "us-central1", maxInstances: 10},
+    async (request) => {
+      const phone = request.auth && request.auth.token &&
+        request.auth.token.phone_number;
+      if (!(await _isStaffPhone(phone))) {
+        throw new HttpsError("permission-denied", "للفريق بس");
+      }
+      const d = request.data || {};
+      const title = String(d.title || "").trim().slice(0, 120);
+      const body = String(d.body || "").trim().slice(0, 300);
+      if (!title) throw new HttpsError("invalid-argument", "بلا عنوان");
+      const extra = (d.data && typeof d.data === "object") ? d.data : {};
+      return _pushAll(title, body, extra);
+    },
+);
+
+// New order → one notification from the server, even when nobody has the app
+// open (it used to be sent by whichever admin device had the orders screen
+// open — none open meant no notification, two open meant two).
+exports.orderCreatedNotify = onDocumentCreated(
+    {document: "employee_orders/{orderId}", region: "us-central1"},
+    async (event) => {
+      const o = event.data && event.data.data();
+      if (!o) return;
+      const body = (o.pageName || "") +
+        (o.customerPhone ? " — " + o.customerPhone : "");
+      await _pushAll("طلب جديد 🛒", body,
+          {tag: "new-order", orderId: event.params.orderId});
+    },
+);
+
+// ===== Attendance push notifications =====
+
+/**
+ * @param {string} title
+ * @param {string} body
+ * @return {Promise<{sent:number, removed:number}>}
+ */
+async function _sendAttendanceNotif(title, body) {
+  return _pushAll(title, body, {tag: "attendance"});
 }
 
 function _fmtTime(iso) {
