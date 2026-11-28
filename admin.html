@@ -3600,15 +3600,14 @@ body.dark-mode .advisor-opt.selected,body.dark-mode .advisor-price-opt.selected{
             <div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:0.78rem;color:#92400e;line-height:1.7;">
               <strong>الخطوة 1 — VAPID Key:</strong><br>
               Firebase Console → Project Settings → Cloud Messaging → Web Push certificates → انسخ المفتاح الموجود (أو اضغط Generate key pair)<br><br>
-              <strong>الخطوة 2 — Service Account JSON:</strong><br>
-              Firebase Console → Project Settings → Service accounts → اضغط <strong>"Generate new private key"</strong> → تنزل ملف JSON → افتحه وانسخ كل المحتوى والصقه هنا
+              <strong>الإرسال من السيرفر:</strong> الإشعارات بتنبعت من سيرفر فايربيس — ما في داعي لأي مفتاح خدمة على الأجهزة.
             </div>
+            <div id="fcmOldKeyBox" style="display:none;background:#fef2f2;border:1.5px solid #fecaca;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:0.78rem;color:#991b1b;line-height:1.8;"></div>
             <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
               <input id="fcmVapidKey" placeholder="VAPID Key (Web Push Certificate)" style="padding:9px 12px;border:1.5px solid #e5e7eb;border-radius:9px;font-family:'Tajawal',sans-serif;font-size:0.82rem;outline:none;direction:ltr;" onfocus="this.style.borderColor='var(--green-dark)'" onblur="this.style.borderColor='#e5e7eb'">
-              <textarea id="fcmServiceAccount" placeholder='Service Account JSON  {"type":"service_account","project_id":"alkiswani-store",...}' rows="4" style="padding:9px 12px;border:1.5px solid #e5e7eb;border-radius:9px;font-family:monospace;font-size:0.75rem;outline:none;direction:ltr;resize:vertical;" onfocus="this.style.borderColor='var(--green-dark)'" onblur="this.style.borderColor='#e5e7eb'"></textarea>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button onclick="saveFCMSettings()" style="padding:9px 18px;background:var(--green-dark);color:#fff;border:none;border-radius:9px;font-family:'Tajawal',sans-serif;font-size:0.85rem;font-weight:700;cursor:pointer;">💾 حفظ المفاتيح</button>
+              <button onclick="saveFCMSettings()" style="padding:9px 18px;background:var(--green-dark);color:#fff;border:none;border-radius:9px;font-family:'Tajawal',sans-serif;font-size:0.85rem;font-weight:700;cursor:pointer;">💾 حفظ المفتاح</button>
               <button onclick="enableMyNotifications()" style="padding:9px 18px;background:#1d4ed8;color:#fff;border:none;border-radius:9px;font-family:'Tajawal',sans-serif;font-size:0.85rem;font-weight:700;cursor:pointer;">🔔 تفعيل على هذا الجهاز</button>
               <button onclick="testFCMNotification()" style="padding:9px 18px;background:#6b7280;color:#fff;border:none;border-radius:9px;font-family:'Tajawal',sans-serif;font-size:0.85rem;font-weight:700;cursor:pointer;">📤 إرسال تجريبي</button>
             </div>
