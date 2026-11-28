@@ -88,52 +88,30 @@ function _invalidateQuery(prefix){
 
 // ===== PUSH NOTIFICATIONS (FCM v1 API) =====
 let _fcmMessaging=null,_fcmVapidKey=null,_fcmReady=false;
-let _fcmSA=null,_fcmAT=null,_fcmATExp=0;
-
+// الإرسال صار من السيرفر (functions: sendPush و orderCreatedNotify). الجهاز بيحتاج بس المفتاح
+// العام (VAPID) عشان يسجّل نفسه — مفتاح حساب الخدمة ما بعود ينزل على أي جهاز.
+let _fcmOld=null;
 async function _loadFCMConfig(){
   try{
+    const pub=await db.collection('operator_config').doc('fcm_public').get();
+    if(pub.exists&&pub.data().vapidKey){_fcmVapidKey=pub.data().vapidKey;_fcmOld=pub.data();return;}
+    // أول مرة بعد التحديث: المفتاح العام كان محفوظ مع مفتاح الخدمة بنفس الوثيقة
     const doc=await db.collection('operator_config').doc('fcm_settings').get();
-    if(doc.exists){
-      const d=doc.data();
-      _fcmVapidKey=d.vapidKey||null;
-      _fcmSA=d.serviceAccount?JSON.parse(d.serviceAccount):null;
-    }
+    if(!doc.exists)return;
+    const d=doc.data()||{};
+    _fcmVapidKey=d.vapidKey||null;
+    if(_currentAdminUser&&_fcmVapidKey)await _fcmMigrate(d);
   }catch(e){}
 }
-
-async function _b64url(buf){
-  const bytes=new Uint8Array(buf);
-  let s='';for(const b of bytes)s+=String.fromCharCode(b);
-  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
-}
-
-async function _getFCMToken(){
-  if(_fcmAT&&Date.now()<_fcmATExp)return _fcmAT;
-  if(!_fcmSA)return null;
-  try{
-    const enc=new TextEncoder();
-    const hdr=await _b64url(enc.encode(JSON.stringify({alg:'RS256',typ:'JWT'})));
-    const now=Math.floor(Date.now()/1000);
-    const clm=await _b64url(enc.encode(JSON.stringify({
-      iss:_fcmSA.client_email,
-      scope:'https://www.googleapis.com/auth/firebase.messaging',
-      aud:'https://oauth2.googleapis.com/token',
-      exp:now+3600,iat:now
-    })));
-    const sigInput=hdr+'.'+clm;
-    const pemRaw=_fcmSA.private_key.replace(/-----[^-]+-----/g,'').replace(/\s/g,'');
-    const keyDER=Uint8Array.from(atob(pemRaw),c=>c.charCodeAt(0));
-    const pk=await crypto.subtle.importKey('pkcs8',keyDER.buffer,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
-    const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pk,enc.encode(sigInput));
-    const jwt=sigInput+'.'+await _b64url(sig);
-    const res=await fetch('https://oauth2.googleapis.com/token',{
-      method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
-      body:'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion='+jwt
-    });
-    const j=await res.json();
-    if(j.access_token){_fcmAT=j.access_token;_fcmATExp=Date.now()+(j.expires_in-60)*1000;return _fcmAT;}
-  }catch(e){console.log('FCM AT:',e);}
-  return null;
+// الإدارة: المفتاح العام بينتقل لوثيقته، ومفتاح الخدمة بينمسح من قاعدة البيانات. اسم الحساب
+// ورقم المفتاح (مش سرّيين) بينحفظوا عشان الإعدادات تقلّك أي مفتاح تحذف من Google Cloud
+async function _fcmMigrate(d){
+  let email='',kid='';
+  try{const sa=d.serviceAccount?JSON.parse(d.serviceAccount):null;if(sa){email=sa.client_email||'';kid=sa.private_key_id||'';}}catch(e){}
+  const pub={vapidKey:d.vapidKey,...(email?{oldKeyEmail:email}:{}),...(kid?{oldKeyId:kid}:{}),migratedAt:firebase.firestore.FieldValue.serverTimestamp()};
+  await db.collection('operator_config').doc('fcm_public').set(pub,{merge:true});
+  if(d.serviceAccount!==undefined)await db.collection('operator_config').doc('fcm_settings').update({serviceAccount:firebase.firestore.FieldValue.delete()});
+  _fcmOld={...pub};
 }
 
 async function _initFCM(){
@@ -168,52 +146,51 @@ async function _registerFCMToken(userId,role){
   }catch(e){console.log('FCM token:',e);}
 }
 
+// السيرفر بيتأكد إنّك من الفريق وبيبعت لكل الأجهزة المسجّلة (وبيشيل الميتة)
 async function sendPushNotification(title,body,data){
-  if(!_fcmSA)return;
-  try{
-    const at=await _getFCMToken();
-    if(!at)return;
-    const snap=await db.collection('fcm_tokens').get();
-    const tokens=snap.docs.map(d=>d.data().token).filter(Boolean);
-    if(!tokens.length)return;
-    const safeData=Object.fromEntries(Object.entries(data||{}).map(([k,v])=>[k,String(v)]));
-    tokens.forEach(token=>{
-      fetch('https://fcm.googleapis.com/v1/projects/alkiswani-store/messages:send',{
-        method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':'Bearer '+at},
-        body:JSON.stringify({message:{
-          token,
-          notification:{title,body},
-          webpush:{notification:{icon:'/icon-192.png',requireInteraction:true},headers:{Urgency:'high'}},
-          data:safeData
-        }})
-      });
-    });
-  }catch(e){}
+  if(!_akFunctions)return null;
+  try{const r=await _akFunctions.httpsCallable('sendPush')({title,body,data:data||{}});return (r&&r.data)||null;}
+  catch(e){console.log('push:',e&&(e.code||e.message));return null;}
 }
 
 async function saveFCMSettings(){
   const vk=document.getElementById('fcmVapidKey').value.trim();
-  const sa=document.getElementById('fcmServiceAccount').value.trim();
-  if(!vk||!sa){toast('⚠️ أدخل VAPID Key وService Account JSON');return;}
+  if(!vk){toast('⚠️ أدخل VAPID Key');return;}
   try{
-    JSON.parse(sa); // validate JSON
-    await db.collection('operator_config').doc('fcm_settings').set({vapidKey:vk,serviceAccount:sa,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-    _fcmVapidKey=vk;_fcmSA=JSON.parse(sa);_fcmAT=null;
-    toast('✅ تم حفظ إعدادات الإشعارات');
+    await db.collection('operator_config').doc('fcm_public').set({vapidKey:vk,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    _fcmVapidKey=vk;
+    toast('✅ تم حفظ مفتاح الإشعارات');
     _fcmReady=false;
     await _initFCM();
     await _registerFCMToken(_currentAdminUser||'admin','admin');
-  }catch(e){toast('❌ '+(e.message.includes('JSON')?'Service Account JSON غير صحيح':e.message));}
+  }catch(e){toast('❌ '+e.message);}
 }
 
 async function loadFCMSettings(){
   await _loadFCMConfig();
   const vEl=document.getElementById('fcmVapidKey');
-  const sEl=document.getElementById('fcmServiceAccount');
   if(vEl&&_fcmVapidKey)vEl.value=_fcmVapidKey;
-  if(sEl&&_fcmSA)sEl.value=JSON.stringify(_fcmSA);
+  _fcmOldKeyPaint();
 }
+// تذكير: المفتاح القديم انمسح من قاعدة البيانات، بس لازم ينحذف من Google Cloud كمان عشان ما يعود يشتغل
+function _fcmOldKeyPaint(){
+  const box=document.getElementById('fcmOldKeyBox');if(!box)return;
+  const o=_fcmOld||{};
+  if(!o.oldKeyEmail&&!o.oldKeyId){box.style.display='none';return;}
+  box.style.display='block';
+  box.innerHTML=`<b>🔴 خطوة أخيرة: احذف مفتاح الخدمة القديم من Google Cloud</b><br>
+    console.cloud.google.com ← IAM & Admin ← Service Accounts ← اكبس على الحساب:<br>
+    <code style="direction:ltr;display:inline-block;background:#fff;border:1px solid #fecaca;border-radius:6px;padding:2px 6px;margin:3px 0;">${_esc0(o.oldKeyEmail||'—')}</code><br>
+    ← تبويب Keys ← احذف المفتاح اللي رقمه يبلّش بـ <code style="direction:ltr;background:#fff;border:1px solid #fecaca;border-radius:6px;padding:2px 6px;">${_esc0(String(o.oldKeyId||'').slice(0,8)||'—')}</code><br>
+    <button onclick="fcmOldKeyDone()" style="margin-top:8px;padding:7px 14px;background:#166534;color:#fff;border:none;border-radius:8px;font-family:'Tajawal',sans-serif;font-weight:800;cursor:pointer;">✓ حذفته</button>`;
+}
+async function fcmOldKeyDone(){
+  if(!confirm('متأكد إنك حذفت المفتاح من Google Cloud؟'))return;
+  try{await db.collection('operator_config').doc('fcm_public').update({oldKeyEmail:firebase.firestore.FieldValue.delete(),oldKeyId:firebase.firestore.FieldValue.delete(),oldKeyDeletedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    _fcmOld={..._fcmOld,oldKeyEmail:'',oldKeyId:''};_fcmOldKeyPaint();toast('✅ تمام — الإشعارات صارت كلها من السيرفر');}
+  catch(e){toast('❌ '+e.message);}
+}
+window.fcmOldKeyDone=fcmOldKeyDone;
 
 async function enableEmpNotifications(){
   const banner=document.getElementById('empNotifBanner');
@@ -249,9 +226,9 @@ async function enableMyNotifications(){
 }
 
 async function testFCMNotification(){
-  if(!_fcmSA){toast('⚠️ أضف Service Account JSON أولاً');return;}
-  await sendPushNotification('تجربة 🔔','إشعارات الكسواني تعمل ✅',{tag:'test'});
-  toast('📤 تم إرسال إشعار تجريبي');
+  const r=await sendPushNotification('تجربة 🔔','إشعارات الكسواني تعمل ✅',{tag:'test'});
+  if(r&&typeof r.sent==='number')toast(r.sent?`📤 انبعت لـ ${r.sent} جهاز`+(r.removed?` · وانشال ${r.removed} جهاز ميت`:''):'⚠️ ما في ولا جهاز مفعّل عليه الإشعارات');
+  else toast('❌ ما قدرنا نبعت — السيرفر ما ردّ (تأكّد إنّ النشر خلص)');
 }
 
 function _esc0(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -8639,6 +8616,8 @@ async function submitEmpOrder(){
     // مخزون الألوان ينخصم على إدخال الطلب — الشنيل انحجز للزبونة من هلق
     await _stkWait(_orderStockSync(_newRef.id,null,{products:_newProducts},false,true));
     _empUpsertCustomer(phone,customerName,address,areaInput,_empOrderCart[0]?.name||'');
+    // «طلب جديد» بينبعت مرة وحدة عن طريق السيرفر من الجهاز اللي سجّل الطلب
+    sendPushNotification('طلب جديد 🛒',(pageName||'')+(phone?' — '+phone:''),{tag:'new-order',orderId:_newRef.id});
     if(_empCatReqId){const rid=_empCatReqId;_empCatReqId=null;
       db.collection('catalog_requests').doc(rid).update({status:'done',orderId:_newRef.id,doneBy:_empCurrentUser.displayName||_empCurrentUser.username,doneAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
       _empCatPaint();}
@@ -10727,7 +10706,6 @@ function loadOperatorOrders(){
         if(fresh.length){
           _playNewOrderSound();
           const fo=fresh[0];
-          sendPushNotification('طلب جديد 🛒',(fo.pageName||'')+(fo.customerPhone?' — '+fo.customerPhone:''),{tag:'new-order',orderId:fo.id||''});
         }
       }
       newData.forEach(o=>_seenOpOrderIds.add(o.id));
@@ -13583,6 +13561,7 @@ async function catAdmRegGo(rid){
     });
     await _stkWait(_orderStockSync(ref.id,null,{products},false,true));
     _empUpsertCustomer(phone,c.name||'',c.address||'',c.area||'',products[0]?.name||'');
+    sendPushNotification('طلب جديد 🛒',(pageSel.selectedOptions[0]?.text||'')+(phone?' — '+phone:''),{tag:'new-order',orderId:ref.id});
     await db.collection('catalog_requests').doc(rid).update({status:'done',orderId:ref.id,doneBy:'الأدمن',doneAt:firebase.firestore.FieldValue.serverTimestamp()});
     document.getElementById('catAdmReg')?.remove();
     toast('✅ انسجّلت البوليصة');
