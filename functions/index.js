@@ -8,9 +8,10 @@
  * attendanceNotify: triggers on attendance check-in/check-out and sends
  * FCM push notifications to all registered operator devices.
  *
- * sendPush / orderCreatedNotify: every push notification goes out from here.
- * Devices never hold the service-account key any more (it used to be stored in
- * Firestore and downloaded by every staff device to sign FCM requests).
+ * sendPush: every app push notification (new order, status update, test) goes
+ * out from here. Devices never hold the service-account key any more (it used
+ * to be stored in Firestore and downloaded by every staff device to sign FCM
+ * requests). Deploy just this one: firebase deploy --only functions:sendPush
  */
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onDocumentCreated, onDocumentUpdated} = require("firebase-functions/v2/firestore");
@@ -177,21 +178,6 @@ exports.sendPush = onCall(
       if (!title) throw new HttpsError("invalid-argument", "بلا عنوان");
       const extra = (d.data && typeof d.data === "object") ? d.data : {};
       return _pushAll(title, body, extra);
-    },
-);
-
-// New order → one notification from the server, even when nobody has the app
-// open (it used to be sent by whichever admin device had the orders screen
-// open — none open meant no notification, two open meant two).
-exports.orderCreatedNotify = onDocumentCreated(
-    {document: "employee_orders/{orderId}", region: "us-central1"},
-    async (event) => {
-      const o = event.data && event.data.data();
-      if (!o) return;
-      const body = (o.pageName || "") +
-        (o.customerPhone ? " — " + o.customerPhone : "");
-      await _pushAll("طلب جديد 🛒", body,
-          {tag: "new-order", orderId: event.params.orderId});
     },
 );
 
