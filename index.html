@@ -626,7 +626,7 @@ function syncHome(){
   }
   if(Array.isArray(CFG.products)){
     if(allSub){allSub();allSub=null;}
-    HOME=CFG.products.map(String).filter(Boolean).slice(0,40);HOME.forEach(watchP);changed();
+    HOME=CFG.products.map(String).filter(Boolean).slice(0,300);HOME.forEach(watchP);changed();   // كان 40 بس — المنتجات الجديدة (آخر القائمة) ما كانت تبيّن
   }else if(!allSub){
     allSub=db.collection('operator_products').where('hasColorNumbers','==',true).onSnapshot(s=>{
       if(Array.isArray(CFG.products))return;
