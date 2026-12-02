@@ -16,8 +16,8 @@ messaging.onBackgroundMessage(function(payload) {
   const title = (payload.notification && payload.notification.title) || 'روزميري';
   const options = {
     body: (payload.notification && payload.notification.body) || '',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    icon: '/icon-192.png?v2',
+    badge: '/icon-192.png?v2',
     dir: 'rtl',
     lang: 'ar',
     tag: (payload.data && payload.data.tag) || 'alkiswani',

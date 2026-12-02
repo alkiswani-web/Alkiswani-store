@@ -130,7 +130,7 @@ async function _initFCM(){
       try{
         if(Notification.permission==='granted'){
           const reg=await navigator.serviceWorker.getRegistration('/firebase-messaging-sw.js');
-          if(reg){await reg.showNotification(t,{body:b,icon:'/icon-192.png',badge:'/icon-192.png',dir:'rtl',lang:'ar',
+          if(reg){await reg.showNotification(t,{body:b,icon:'/icon-192.png?v2',badge:'/icon-192.png?v2',dir:'rtl',lang:'ar',
             tag:(d.tag||'alkiswani')+(d.orderId?'-'+d.orderId:''),data:d,vibrate:[200,100,200]});shown=true;}
         }
       }catch(e){}
