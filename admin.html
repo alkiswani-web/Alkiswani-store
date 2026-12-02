@@ -6,18 +6,17 @@
 <meta name="theme-color" content="#F3EEE7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="الكسواني">
+<meta name="apple-mobile-web-app-title" content="روزميري">
 <link rel="manifest" href="/admin-manifest.json">
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>لوحة الشغل · الكسواني روزميري</title>
+<title>لوحة الشغل · روزميري</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://firebasestorage.googleapis.com" crossorigin>
-<link rel="preload" href="loading-logo.jpg?v1" as="image" fetchpriority="high">
 
 <!-- الشيفرة تُطلب من أول بايت في المستند بدل السطر ~4470 (أي بعد 94% منه):
      كان المتصفّح لا يعلم بوجودها حتى يستقبل ويحلّل المستند كاملاً، فتضيع
@@ -1464,7 +1463,7 @@ input,select,textarea{min-width:0;}
     <div class="loading-logo-wrap">
       <div class="logo-ring-outer"></div>
       <div class="logo-ring-inner"></div>
-      <img class="loading-logo-img" src="loading-logo.jpg?v1" fetchpriority="high" width="350" height="350" alt="Alkiswani Rosemary">
+      <div class="loading-logo-img loading-logo-txt" role="img" aria-label="روزميري"><b>روزميري</b><small>ROSEMARY</small></div>
     </div>
     <!-- الوصف -->
     <div class="loading-name">
@@ -1601,6 +1600,10 @@ input,select,textarea{min-width:0;}
     inset 0 0 20px rgba(0,0,0,0.3);
   animation: logoGlow 3s ease-in-out infinite;
 }
+/* شعار نصّي (روزميري) بدل الصورة */
+#loadingScreen .loading-logo-txt{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#F3EEE7;color:#22211F;box-sizing:border-box}
+#loadingScreen .loading-logo-txt b{font-family:'Alexandria','IBM Plex Sans Arabic',sans-serif;font-weight:800;font-size:31px;line-height:1.1}
+#loadingScreen .loading-logo-txt small{font-family:'Alexandria',sans-serif;font-size:9px;letter-spacing:4px;padding-left:4px;color:#66625B;margin-top:9px;font-weight:600}
 @keyframes logoGlow{
   0%,100%{filter:brightness(1) saturate(1.1);}
   50%{filter:brightness(1.15) saturate(1.2);}
@@ -1695,7 +1698,7 @@ input,select,textarea{min-width:0;}
 
 <!-- ===== STORE ===== -->
 <nav>
-  <div class="nav-logo">الكسواني روزميري<span>Alkiswani Rosemary</span></div>
+  <div class="nav-logo">روزميري<span>Rosemary</span></div>
   <div class="nav-right">
     <button onclick="openEmpLogin()" title="دخول الموظفين" style="background:rgba(34,33,31,0.07);border:1.5px solid rgba(34,33,31,0.15);color:var(--green-dark);width:34px;height:34px;border-radius:50%;font-size:0.9rem;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all 0.2s;" onmouseover="this.style.background='rgba(34,33,31,0.15)'" onmouseout="this.style.background='rgba(34,33,31,0.07)'">👤</button>
     <button onclick="openAdminLogin()" title="دخول الإدارة" style="background:rgba(34,33,31,0.07);border:1.5px solid rgba(34,33,31,0.15);color:var(--green-dark);width:34px;height:34px;border-radius:50%;font-size:0.9rem;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all 0.2s;" onmouseover="this.style.background='rgba(34,33,31,0.15)'" onmouseout="this.style.background='rgba(34,33,31,0.07)'">🔑</button>
@@ -1936,13 +1939,13 @@ input,select,textarea{min-width:0;}
 </div></div>
 
 <footer>
-  <div class="footer-logo">الكسواني روزميري</div>
+  <div class="footer-logo">روزميري</div>
   <div style="font-size:0.75rem;color:rgba(255,255,255,0.2);letter-spacing:2px;">Woodcraft & Plants · Jordan</div>
   <div style="margin-top:14px;">
     <button onclick="openAbout()" style="background:none;border:1px solid rgba(255,255,255,0.15);color:rgba(255,255,255,0.5);padding:7px 18px;border-radius:20px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.8rem;cursor:pointer;">من نحن</button>
     <button onclick="openOrderStatus()" style="background:none;border:1px solid rgba(255,255,255,0.15);color:rgba(255,255,255,0.5);padding:7px 18px;border-radius:20px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.8rem;cursor:pointer;margin-right:8px;">تتبع طلبك</button>
   </div>
-  <div class="footer-copy">© 2026 الكسواني روزميري</div>
+  <div class="footer-copy">© 2026 روزميري</div>
 </footer>
 
 
@@ -2127,7 +2130,7 @@ input,select,textarea{min-width:0;}
 <!-- ===== ADMIN LOGIN ===== -->
 <!-- ===== 💼 صفحة دخول الشغل (/admin) ===== -->
 <div id="staffLanding" aria-label="دخول الشغل">
-  <div class="sl-brand"><img class="sl-logo" src="/icon-192.png" alt=""><span>الكسواني<small>ROSEMARY</small></span></div>
+  <div class="sl-brand"><img class="sl-logo" src="/icon-192.png" alt=""><span>روزميري<small>ROSEMARY</small></span></div>
   <h1 class="kufi">لوحة<br><em>الشغل</em></h1>
   <div class="sl-sub">اختار كيف بدك تدخل</div>
   <div class="sl-btns">
@@ -2143,7 +2146,7 @@ input,select,textarea{min-width:0;}
 <div class="admin-modal-overlay" id="adminLoginOverlay">
   <div class="admin-login-card">
     <div class="logo">دخول <em>الإدارة</em></div>
-    <div class="sub">الكسواني روزميري</div>
+    <div class="sub">روزميري</div>
     <div id="aLgStep1">
       <label for="aPhone" style="display:block;font-size:0.8rem;color:#66625B;margin-bottom:6px;text-align:center;">رقم جوال الإدارة</label>
       <input type="tel" id="aPhone" placeholder="07XXXXXXXX" inputmode="tel" autocomplete="tel" dir="ltr" style="text-align:center;" onkeydown="if(event.key==='Enter')adminSendCode()">
@@ -2165,7 +2168,7 @@ input,select,textarea{min-width:0;}
 <!-- ===== ADMIN PANEL ===== -->
 <div id="adminPanel">
   <div class="admin-nav">
-    <div class="admin-nav-title">الكسواني<small>ROSEMARY</small><span>لوحة التحكم <span id="adminLoggedUser" style="font-size:0.7rem;"></span></span></div>
+    <div class="admin-nav-title">روزميري<small>ROSEMARY</small><span>لوحة التحكم <span id="adminLoggedUser" style="font-size:0.7rem;"></span></span></div>
     <div class="adm-acts">
       <button type="button" class="adm-rb" onclick="opHeadSearch()" aria-label="بحث بالطلبات"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <button type="button" class="adm-rb dark" onclick="openCatAdmin()" aria-label="طلبات الكتالوج"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9"/><path d="M10 19a2 2 0 0 0 4 0"/></svg><span class="catAdmCnt adm-dot" style="display:none;"></span></button>
@@ -2776,7 +2779,7 @@ input,select,textarea{min-width:0;}
         </div>
         <div class="form-field">
           <label>© نص الحقوق</label>
-          <input id="ab_copy" placeholder="© 2026 الكسواني روزميري · صُنع بـ ❤️ في الأردن">
+          <input id="ab_copy" placeholder="© 2026 روزميري · صُنع بـ ❤️ في الأردن">
         </div>
 
         <button onclick="saveAboutSettings()" style="width:100%;padding:13px;background:var(--green-dark);color:#fff;border:none;border-radius:10px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.95rem;font-weight:700;cursor:pointer;margin-top:8px;">💾 حفظ التغييرات</button>
@@ -3183,7 +3186,7 @@ input,select,textarea{min-width:0;}
         <div class="cc-top">
           <div class="cc-brand">
             <div class="cc-mark">🌿</div>
-            <div><h3>مركز الحسابات</h3><p>الكسواني روزميري</p></div>
+            <div><h3>مركز الحسابات</h3><p>روزميري</p></div>
           </div>
           <div class="cc-period"><span class="cc-dot"></span> <span id="cc_period_lbl">مباشر</span></div>
         </div>
@@ -4532,7 +4535,7 @@ input,select,textarea{min-width:0;}
     <div class="bl-dinf"><i id="empDockMiss"></i><b id="empDockTot" class="bl-num">0.00<small>د.أ</small></b></div>
     <button id="empSubmitBtn" type="button" class="bl-stamp" onclick="submitEmpOrder()"><b>اختم</b><small>وسجّل</small></button>
   </div></div>
-  <div id="empInk" class="bl-ink"><div><b>تمّ</b><small>الكسواني روزميري</small><small id="empInkNo" class="bl-num"></small></div></div>
+  <div id="empInk" class="bl-ink"><div><b>تمّ</b><small>روزميري</small><small id="empInkNo" class="bl-num"></small></div></div>
   <div class="bl-hd">
     <button class="bl-hbtn bl-back" onclick="closeEmpPanel()" aria-label="رجوع"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
     <div class="bl-ttl"><b id="empPanelTitle">تسجيل الطلبات</b><div id="empNameLabel"></div></div>
@@ -4583,7 +4586,7 @@ input,select,textarea{min-width:0;}
       <!-- البوليصة -->
       <div class="bl-bill" id="empBill">
         <div class="bl-bh">
-          <div class="t bl-kufi">طلب <em>جديد</em><small id="empBillSub">الكسواني روزميري</small></div>
+          <div class="t bl-kufi">طلب <em>جديد</em><small id="empBillSub">روزميري</small></div>
           <div style="text-align:center;flex-shrink:0;">
             <div class="bl-bars" id="empBillBars"></div>
             <div class="bl-bno">#<input type="text" id="emp_order_num" placeholder="تلقائي" title="رقم الطلب — بيتعبّى لحاله برقم تسلسلي إذا تركتيه فاضي"></div>
@@ -4947,7 +4950,7 @@ input,select,textarea{min-width:0;}
       <div id="pslCustomerName" style="color:#fff;font-weight:900;font-size:1.05rem;"></div>
       <div id="pslPhotoCount" style="color:rgba(255,255,255,0.55);font-size:0.75rem;margin-top:2px;"></div>
     </div>
-    <div style="color:rgba(255,255,255,0.4);font-size:0.72rem;">powered by Alkiswani</div>
+    <div style="color:rgba(255,255,255,0.4);font-size:0.72rem;">powered by Rosemary</div>
   </div>
   <!-- Image -->
   <div id="pslMediaWrap" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;"></div>
@@ -5065,7 +5068,7 @@ input,select,textarea{min-width:0;}
       <div class="greeting-title" id="greetingTitle">أهلاً بك 👋</div>
       <div class="greeting-subtitle" id="greetingSubtitle">اكتشف أجمل الخشبيات وأشجار الزينة</div>
       <div class="greeting-divider"></div>
-      <div class="greeting-store">🌿 الكسواني روزميري</div>
+      <div class="greeting-store">🌿 روزميري</div>
       <button class="greeting-btn" onclick="closeGreeting()">تصفح المتجر</button>
       <button class="greeting-skip" onclick="closeGreeting()">تخطي</button>
     </div>
@@ -5195,7 +5198,7 @@ input,select,textarea{min-width:0;}
     <div style="background:var(--green-dark);padding:60px 24px 40px;text-align:center;position:relative;">
       <button onclick="closeAbout()" style="position:absolute;top:16px;right:16px;background:rgba(255,255,255,0.15);border:none;color:#fff;width:34px;height:34px;border-radius:50%;font-size:1rem;cursor:pointer;">✕</button>
       <div style="font-size:3.5rem;margin-bottom:12px;">🌿</div>
-      <div style="font-family:'Amiri',serif;font-size:1.9rem;color:#fff;margin-bottom:6px;">الكسواني روزميري</div>
+      <div style="font-family:'Amiri',serif;font-size:1.9rem;color:#fff;margin-bottom:6px;">روزميري</div>
       <div style="font-size:0.82rem;color:rgba(255,255,255,0.55);letter-spacing:3px;">ALKISWANI ROSEMARY</div>
     </div>
     <div style="padding:28px 20px;max-width:480px;margin:0 auto;width:100%;">
@@ -5238,7 +5241,7 @@ input,select,textarea{min-width:0;}
         </div>
       </div>
       <div style="text-align:center;padding:16px 0 8px;">
-        <div id="about_copy" style="font-size:0.78rem;color:var(--text-mid);">© 2026 الكسواني روزميري · صُنع بـ ❤️ في الأردن</div>
+        <div id="about_copy" style="font-size:0.78rem;color:var(--text-mid);">© 2026 روزميري · صُنع بـ ❤️ في الأردن</div>
       </div>
     </div>
   </div>
@@ -5480,7 +5483,7 @@ input,select,textarea{min-width:0;}
     <div style="text-align:center;margin-bottom:24px;">
       <div style="font-size:2rem;margin-bottom:8px;">📦</div>
       <div style="font-size:1.1rem;font-weight:800;color:#22211F;">تتبع طلبك</div>
-      <div style="font-size:0.8rem;color:#66625B;margin-top:4px;">الكسواني روزميري</div>
+      <div style="font-size:0.8rem;color:#66625B;margin-top:4px;">روزميري</div>
     </div>
     <div id="trackingContent" style="background:#fff;border-radius:16px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.08);">
       <div style="text-align:center;color:#9C968D;padding:30px;">⏳ جاري التحميل...</div>
@@ -5494,7 +5497,7 @@ input,select,textarea{min-width:0;}
     <div style="text-align:center;margin-bottom:20px;">
       <div style="font-size:2rem;margin-bottom:8px;">🚚</div>
       <div style="font-size:1.1rem;font-weight:800;color:#22211F;">تأكيد التسليم</div>
-      <div style="font-size:0.8rem;color:#66625B;margin-top:4px;">الكسواني روزميري</div>
+      <div style="font-size:0.8rem;color:#66625B;margin-top:4px;">روزميري</div>
     </div>
     <div id="deliverBatchContent">
       <div style="text-align:center;color:#9C968D;padding:30px;">⏳ جاري التحميل...</div>

@@ -1,7 +1,7 @@
 {
   "name": "مناديب التوصيل",
   "short_name": "مناديب",
-  "description": "تطبيق مناديب التوصيل - الكسواني روزميري",
+  "description": "تطبيق مناديب التوصيل - روزميري",
   "start_url": "/rep.html",
   "scope": "/rep.html",
   "display": "standalone",

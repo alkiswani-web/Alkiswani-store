@@ -13,7 +13,7 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(function(payload) {
-  const title = (payload.notification && payload.notification.title) || 'الكسواني روزميري';
+  const title = (payload.notification && payload.notification.title) || 'روزميري';
   const options = {
     body: (payload.notification && payload.notification.body) || '',
     icon: '/icon-192.png',

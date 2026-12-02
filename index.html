@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>الكسواني روزميري</title>
+<title>روزميري</title>
 <meta name="description" content="مباخر، أشجار زينة، ورود، صوف وألوان — اختار واطلب من هون، وتوصيل لكل الأردن">
-<meta property="og:title" content="الكسواني روزميري">
+<meta property="og:title" content="روزميري">
 <meta property="og:description" content="مباخر، أشجار زينة، ورود، صوف وألوان — اختار واطلب من هون، وتوصيل لكل الأردن">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://alkiswanirosemary.com/">
@@ -911,7 +911,7 @@ function render(){
 function renderHome(){
   $('#tools').hidden=!SHOP;$('#pPrice').hidden=true;$('#onlyAv').hidden=SHOP;
   if(SHOP){$('#q').placeholder='دوّر على منتج… مثلاً مبخرة';$('#q').inputMode='text';}
-  const title=SHOP?(String(CFG.shopTitle||'').trim()||'الكسواني روزميري'):(String(CFG.title||'').trim()||'كتالوج المنتجات');
+  const title=SHOP?(String(CFG.shopTitle||'').trim()||'روزميري'):(String(CFG.title||'').trim()||'كتالوج المنتجات');
   $('#pName').textContent=title;document.title=title;
   const qq=SHOP?String($('#q').value||'').trim():'';
   const L=HOME.map(id=>PR[id]).filter(Boolean).filter(p=>!qq||String(p.name||'').includes(qq)||String(p.category||'').includes(qq));
@@ -1646,7 +1646,7 @@ function shopAfter(all){
 function renderShop(){
   $('#tools').hidden=false;$('#pPrice').hidden=true;$('#onlyAv').hidden=true;
   $('#q').placeholder='دوّر على مبخرة، شجرة، صوف…';$('#q').inputMode='text';
-  const title=String(CFG.shopTitle||'').trim()||'الكسواني روزميري';document.title=title;
+  const title=String(CFG.shopTitle||'').trim()||'روزميري';document.title=title;
   const all=HOME.map(id=>PR[id]).filter(Boolean),loading=!cfgReady||!allSub||(!all.length&&HOME.some(id=>!(id in PR)));
   const qq=String($('#q').value||'').trim();
   const G=shopCats(all);if(SHC&&!G.some(g=>g.c===SHC))SHC='';
