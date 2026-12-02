@@ -1,7 +1,7 @@
 {
-  "name": "الكسواني - ماسح QR",
-  "short_name": "QR الكسواني",
-  "description": "تطبيق مسح رموز QR لطلبات الكسواني روزميري",
+  "name": "روزميري - ماسح QR",
+  "short_name": "QR روزميري",
+  "description": "تطبيق مسح رموز QR لطلبات روزميري",
   "start_url": "/qr-app.html",
   "scope": "/qr-app.html",
   "display": "standalone",

@@ -123,7 +123,7 @@ async function _initFCM(){
     _fcmMessaging=firebase.messaging();
     // التطبيق مفتوح: فايربيس ما بيعرض إشعار لحاله — منعرضه إحنا بشريط التلفون (زي لما يكون مسكّر)
     _fcmMessaging.onMessage(async function(payload){
-      const t=(payload.notification&&payload.notification.title)||'الكسواني روزميري';
+      const t=(payload.notification&&payload.notification.title)||'روزميري';
       const b=(payload.notification&&payload.notification.body)||'';
       const d=payload.data||{};
       let shown=false;
@@ -236,7 +236,7 @@ async function enableMyNotifications(){
 }
 
 async function testFCMNotification(){
-  const r=await sendPushNotification('تجربة 🔔','إشعارات الكسواني تعمل ✅',{tag:'test'});
+  const r=await sendPushNotification('تجربة 🔔','إشعارات روزميري تعمل ✅',{tag:'test'});
   if(r&&typeof r.sent==='number')toast(r.sent?`📤 انبعت لـ ${r.sent} جهاز`+(r.removed?` · وانشال ${r.removed} جهاز ميت`:''):'⚠️ ما في ولا جهاز مفعّل عليه الإشعارات');
   else toast('❌ ما قدرنا نبعت — السيرفر ما ردّ (تأكّد إنّ النشر خلص)');
 }
@@ -904,7 +904,7 @@ function checkoutWA(){
   if(!cart.length){toast('السلة فاضية!');return;}
   const subtotal=cart.map(i=>getPriceNum(i)*i.qty).reduce((a,b)=>a+b,0);
   const total=subtotal+2;
-  let msg='🌿 *طلب جديد - الكسواني روزميري*\n\n';
+  let msg='🌿 *طلب جديد - روزميري*\n\n';
   cart.forEach(i=>{msg+=`• ${i.name} × ${i.qty} — ${i.priceDisplay||i.price+' د.أ'}\n`;if(i.writingText)msg+=`  ✍️ كتابة: ${i.writingText}\n`;});
   msg+=`\n🚚 أجور التوصيل: 2 دينار أردني\n💰 الإجمالي: ${total.toFixed(2)} د.أ\n\nأرجو التواصل لتأكيد الطلب والتوصيل 🙏`;
   window.open(`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`,'_blank');
@@ -2580,7 +2580,7 @@ function _empBillHead(){
   if(sub){
     const d=new Date(),p=n=>(n<10?'0':'')+n;
     const who=_empCurrentUser?(_empCurrentUser.displayName||_empCurrentUser.username||''):'';
-    sub.textContent='الكسواني روزميري · '+p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+(who?' · '+who:'');
+    sub.textContent='روزميري · '+p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+(who?' · '+who:'');
   }
 }
 function _empRenderStamps(){
@@ -4521,7 +4521,7 @@ function _roPaint(){
 function _roFinal(){return _roRows().filter(r=>r.want>0);}
 function roText(){
   const p=_prodById(_ro.pid),rows=_roFinal();
-  return `طلبية الكسواني روزميري — ${(p&&p.name)||''}\nالتاريخ: ${jordanDateStr()}\n\n`+
+  return `طلبية روزميري — ${(p&&p.name)||''}\nالتاريخ: ${jordanDateStr()}\n\n`+
     rows.map(r=>`• ${r.name} — ${_roN(r.want)} ${_roU()}`).join('\n')+
     `\n\nالمجموع: ${rows.length} ${rows.length===1?'لون':'ألوان'} · ${_roN(rows.reduce((t,r)=>t+r.want,0))} ${_roU()}`;
 }
@@ -4548,7 +4548,7 @@ function roPrint(){
   tfoot td{font-weight:900;font-size:15px;border-top:2px solid #22211F;border-bottom:0}.np{text-align:center;margin:0 0 14px}
   @media print{.np{display:none}}tr{page-break-inside:avoid}</style></head><body>
   <div class="np"><button onclick="window.print()" style="padding:10px 26px;background:#22211F;color:#fff;border:none;border-radius:9px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;">🖨️ اطبع / احفظ PDF</button></div>
-  <div class="hd"><div><small>الكسواني روزميري — طلبية للشركة</small><h1>${esc(p&&p.name||'')}</h1></div><div style="text-align:left;font-weight:700;color:#3A3833;">${jordanDateStr()}</div></div>
+  <div class="hd"><div><small>روزميري — طلبية للشركة</small><h1>${esc(p&&p.name||'')}</h1></div><div style="text-align:left;font-weight:700;color:#3A3833;">${jordanDateStr()}</div></div>
   <table><thead><tr><th>#</th><th>اللون</th><th>رقم اللون</th><th>المطلوب (${_roU()})</th><th>✓</th></tr></thead><tbody>
   ${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${face(r)}</td><td class="nm">${esc(r.name)}</td><td class="w">${_roN(r.want)} <small style="font-size:12px;color:#66625B">${_roU()}</small></td><td class="box"><span></span></td></tr>`).join('')}
   </tbody><tfoot><tr><td colspan="3" style="text-align:right">المجموع: ${rows.length} ${rows.length===1?'لون':'ألوان'}</td><td class="w">${_roN(tot)} <small style="font-size:12px;color:#66625B">${_roU()}</small></td><td></td></tr></tfoot></table>
@@ -8439,7 +8439,7 @@ function _empLinkUrl(){const e=document.getElementById('empMyLinkUrl');return e?
 function empHeroLink(){if(navigator.share)empLinkShare();else empLinkCopy();}
 window.empHeroLink=empHeroLink;
 async function empLinkCopy(){const u=_empLinkUrl();if(!u)return;try{await navigator.clipboard.writeText(u);toast('📋 انتسخ رابطك');}catch(e){prompt('انسخي الرابط:',u);}}
-async function empLinkShare(){const u=_empLinkUrl();if(!u)return;try{await navigator.share({title:'الكسواني روزميري',url:u});}catch(e){}}
+async function empLinkShare(){const u=_empLinkUrl();if(!u)return;try{await navigator.share({title:'روزميري',url:u});}catch(e){}}
 window.empLinkCopy=empLinkCopy;window.empLinkShare=empLinkShare;
 
 // ═══ 📱 دخول الموظفين برقم الجوال ورمز SMS — نفس تطبيق المناديب ═══
@@ -8707,7 +8707,7 @@ function _catMsg(r){
   const it=L.map(x=>'• '+(x.name||'')+((x.colorNumbers||[]).length?': '+x.colorNumbers.map(i=>(i.tag!=null?i.tag:i.num)+' ×'+i.qty).join('، '):'')
     +(x.color?' — '+x.color:'')+(x.writing?' — «'+x.writing+'»':'')+' ('+x.qty+')').join('\n');
   const sub=L.reduce((t,x)=>t+(Number(x.price)||0)*(Number(x.qty)||0),0);
-  return `مرحبا ${c.name||''} 👋\nوصلنا طلبك من كتالوج الكسواني روزميري${r.ref?' (رقم '+r.ref+')':''}:\n${it}\n\nالمجموع ${sub.toFixed(2)} د.أ + التوصيل\nالتوصيل لـ ${c.area||''} — ${c.address||''}${r.extraText?'\nوطلبت كمان: '+r.extraText:''}\n\nمنأكّد الطلب؟ 🌿`;
+  return `مرحبا ${c.name||''} 👋\nوصلنا طلبك من كتالوج روزميري${r.ref?' (رقم '+r.ref+')':''}:\n${it}\n\nالمجموع ${sub.toFixed(2)} د.أ + التوصيل\nالتوصيل لـ ${c.area||''} — ${c.address||''}${r.extraText?'\nوطلبت كمان: '+r.extraText:''}\n\nمنأكّد الطلب؟ 🌿`;
 }
 // مصدر طلب الكتالوج: واتساب / ماسنجر / واجهة الموقع
 function _catChName(r){return r.channel==='site'?'واجهة الموقع':r.channel==='messenger'?'ماسنجر':'واتساب';}
@@ -11755,7 +11755,7 @@ body{font-family:IBM Plex Sans Arabic,'Tajawal',Arial,sans-serif;padding:24px;ma
 .foot{text-align:center;margin-top:20px;font-size:0.72rem;color:#9C968D;border-top:1px solid #E2DACF;padding-top:12px;}
 @media print{.no-print{display:none;}}
 </style></head><body>
-<div class="hd"><div class="hd-title">الكسواني روزميري</div><div class="hd-sub">فاتورة طلب &nbsp;·&nbsp; ${jordanDisplayDate()}</div></div>
+<div class="hd"><div class="hd-title">روزميري</div><div class="hd-sub">فاتورة طلب &nbsp;·&nbsp; ${jordanDisplayDate()}</div></div>
 <div class="row"><span class="lbl">رقم الطلب</span><span class="val">${o.orderNum||('#'+o.id.slice(-6).toUpperCase())}</span></div>
 <div class="row"><span class="lbl">الصفحة</span><span class="val">${o.pageName}</span></div>
 <div class="row"><span class="lbl">رقم الزبون</span><span class="val" dir="ltr">${o.customerPhone}</span></div>
@@ -11775,7 +11775,7 @@ ${o.editHistory&&o.editHistory.length?`<div style="margin-top:10px;font-size:0.7
 </div>
 <div class="foot">
 <button class="no-print" onclick="window.print()" style="padding:10px 28px;background:#22211F;color:#fff;border:none;border-radius:8px;font-family:inherit;font-size:0.9rem;cursor:pointer;margin-bottom:12px;">🖨 طباعة</button>
-<div>الكسواني روزميري © ${new Date().getFullYear()}</div></div>
+<div>روزميري © ${new Date().getFullYear()}</div></div>
 </body></html>`);
     pw.document.close();
   }).catch(e=>toast('❌ '+e.message));
@@ -12278,7 +12278,7 @@ h1{text-align:center;font-size:1.1rem;color:#22211F;margin:0 0 4px;}
 .sum-val{font-size:1.1rem;font-weight:900;}
 @media print{body{padding:10px;}button{display:none;}}
 </style></head><body>
-<h1>🌿 الكسواني روزميري</h1>
+<h1>🌿 روزميري</h1>
 <p class="subtitle">كشف الحساب اليومي — ${date}</p>
 ${rows}
 <div class="summary">
@@ -13026,7 +13026,7 @@ function saveCartEdit(){
 }
 function notifyAdminWA(order){
   const items=order.items.map(function(i){return '• '+i.name+' ×'+i.qty+' — '+i.price+' د.أ'+(i.colorNumbers?' '+_fmtCN(i.colorNumbers,i.id):'')+(i.writing?' ✍️ '+i.writing:'');}).join('\n');
-  const msg='🔔 *طلب جديد - الكسواني روزميري*\n\n'
+  const msg='🔔 *طلب جديد - روزميري*\n\n'
     +'رقم الطلب: '+order.orderNum+'\n\n'
     +'👤 الاسم: '+order.name+'\n'
     +'📞 الهاتف: '+order.phone+'\n'
@@ -13239,7 +13239,7 @@ async function transferNewOrders(){
   if(!newOrders.length){toast('⚠️ ما في طلبات جديدة');return;}
   if(!confirm(`سيتم ترحيل ${newOrders.length} طلب لواتساب ونقلهم لـ"قيد التجهيز". تأكيد؟`)){return;}
   const date=jordanDisplayDate({weekday:'long',year:'numeric',month:'long',day:'numeric'});
-  let msg=`📋 *ترحيل الطلبات الجديدة*\n🌿 الكسواني روزميري\n📅 ${date}\n\n`;
+  let msg=`📋 *ترحيل الطلبات الجديدة*\n🌿 روزميري\n📅 ${date}\n\n`;
   newOrders.forEach((o,i)=>{
     const items=(o.items||[]).map(it=>it.name+' ×'+it.qty+(it.writing?' ✍️ '+it.writing:'')).join('، ');
     msg+=`${'━'.repeat(22)}\n`;
@@ -13266,7 +13266,7 @@ async function transferNewOrders(){
 
 function notifyAdminWAMsg(order){
   const items=(order.items||[]).map(i=>'• '+i.name+' ×'+i.qty+(i.writing?' ✍️ '+i.writing:'')).join('\n');
-  return '🔔 *طلب جديد - الكسواني روزميري*\n\n'
+  return '🔔 *طلب جديد - روزميري*\n\n'
     +'رقم الطلب: '+(order.orderNum||'#'+String(order.id).slice(-6))+'\n\n'
     +'👤 الاسم: '+order.name+'\n'
     +'📞 الهاتف: '+order.phone+'\n'
@@ -13301,7 +13301,7 @@ async function sendDailyReport(){
     todayOrders.forEach(o=>(o.items||[]).forEach(i=>{todayItems[i.name]=(todayItems[i.name]||0)+i.qty;}));
     const topToday=Object.entries(todayItems).sort((a,b)=>b[1]-a[1])[0];
     var reportLines=[
-      'تقرير اليوم - الكسواني روزميري',
+      'تقرير اليوم - روزميري',
       'التاريخ: '+today,
       '',
       'طلبات اليوم: '+todayOrders.length+' طلب',
@@ -13724,7 +13724,7 @@ function _rwImg(w){
 function _rwMsg(w){
   const word=w.lib?'لون':((_rw.pr[w.pid]&&_cnIsSize(_rw.pr[w.pid]))?'قياس':'لون');
   const link=`https://alkiswanirosemary.com/?p=${encodeURIComponent(w.pid)}${w.emp?'&e='+encodeURIComponent(w.emp):''}`;
-  return `مرحبا ${w.name||''} 🌸\nمعك الكسواني روزميري — ${w.pname||''} ${word} ${w.tag||w.num} اللي طلبت نبلّغك فيه رجع متوفّر ✨\nللطلب أو الحجز من هون 👇\n${link}`;
+  return `مرحبا ${w.name||''} 🌸\nمعك روزميري — ${w.pname||''} ${word} ${w.tag||w.num} اللي طلبت نبلّغك فيه رجع متوفّر ✨\nللطلب أو الحجز من هون 👇\n${link}`;
 }
 function _rwWa(w){
   const d=String(w.phone||'').replace(/\D/g,''),intl=d.startsWith('962')?d:d.startsWith('0')?'962'+d.slice(1):d;
@@ -19470,7 +19470,7 @@ async function updateOrderStatus(orderId, newStatus, cancelReason=''){
     'بالطريق':'🚚 طلبك في الطريق إليك! سيصلك قريباً.',
     'تم التسليم':'✅ تم توصيل طلبك بنجاح! نشكر ثقتك بنا 🌿'
   };
-  const msg=`🌿 *الكسواني روزميري*\n\nأهلاً ${order.name}،\n\n${statusMsgs[newStatus]}\n\n📦 رقم طلبك: ${order.orderNum||'#'+String(order.id).slice(-6)}\n💰 الإجمالي: ${order.total}\n\nللاستفسار تواصل معنا 🙏`;
+  const msg=`🌿 *روزميري*\n\nأهلاً ${order.name}،\n\n${statusMsgs[newStatus]}\n\n📦 رقم طلبك: ${order.orderNum||'#'+String(order.id).slice(-6)}\n💰 الإجمالي: ${order.total}\n\nللاستفسار تواصل معنا 🙏`;
   const phone=order.phone.replace(/[^0-9]/g,'');
   const intlPhone=phone.startsWith('0')?'962'+phone.slice(1):phone;
   const waUrl=`https://wa.me/${intlPhone}?text=${encodeURIComponent(msg)}`;
@@ -19807,7 +19807,7 @@ function shareProduct(){
   const price=parseFloat(p.price)||0;
   const url='https://alkiswanirosemary.com';
   var shareLines=[
-    'الكسواني روزميري',
+    'روزميري',
     '',
     'شوف هالمنتج!',
     '',
@@ -20010,7 +20010,7 @@ async function approvePhoto(id){
   if(p?.phone&&p?.discountCode){
     const phone=p.phone.replace(/[^0-9]/g,'');
     const intlPhone=phone.startsWith('0')?'962'+phone.slice(1):phone;
-    const msg=`🌿 *الكسواني روزميري*\n\nأهلاً ${p.name}! 🎉\n\nشكراً لمشاركتك تجربتك معنا 📸\n\nهدية منا لك — كود خصم 5% على طلبك القادم:\n\n🎁 *${p.discountCode}*\n\nاستخدمه عند إتمام طلبك القادم 💚`;
+    const msg=`🌿 *روزميري*\n\nأهلاً ${p.name}! 🎉\n\nشكراً لمشاركتك تجربتك معنا 📸\n\nهدية منا لك — كود خصم 5% على طلبك القادم:\n\n🎁 *${p.discountCode}*\n\nاستخدمه عند إتمام طلبك القادم 💚`;
     window.open(`https://wa.me/${intlPhone}?text=${encodeURIComponent(msg)}`,'_blank');
   }
 }
@@ -20107,7 +20107,7 @@ function copyReferral(){
 }
 function shareReferral(){
   const link=document.getElementById('referralLink').textContent;
-  const msg=`🌿 *الكسواني روزميري*\n\nتسوق معي من أجمل متجر خشبيات وأشجار زينة في الأردن!\n\n${link}`;
+  const msg=`🌿 *روزميري*\n\nتسوق معي من أجمل متجر خشبيات وأشجار زينة في الأردن!\n\n${link}`;
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`,'_blank');
 }
 function checkReferral(){
@@ -20130,7 +20130,7 @@ async function processReferralOnOrder(phone,name){
     expiry:'',isWelcome:false,scope:'all',products_allowed:[],isReferral:true,
     createdAt:jordanDisplayDate()
   });
-  const msg=`🌿 *الكسواني روزميري*\n\n🎉 مبروك! ${name} طلب من رابط دعوتك!\n\nهديتك كود خصم 10%:\n\n🎁 *${rewardCode}*\n\nاستخدمه على طلبك القادم 💚`;
+  const msg=`🌿 *روزميري*\n\n🎉 مبروك! ${name} طلب من رابط دعوتك!\n\nهديتك كود خصم 10%:\n\n🎁 *${rewardCode}*\n\nاستخدمه على طلبك القادم 💚`;
   setTimeout(()=>window.open(`https://wa.me/${referrerPhone}?text=${encodeURIComponent(msg)}`,'_blank'),2000);
 }
 
@@ -20361,7 +20361,7 @@ function _staffPaint(){
 }
 function _staffLanding(){
   document.body.classList.add('staff-mode');
-  document.title='لوحة الشغل · الكسواني روزميري';
+  document.title='لوحة الشغل · روزميري';
   const back=document.querySelector('.btn-back-store');if(back)back.textContent='رجوع';
   const {a,e}=_staffPaint();
   // جوال إله حساب واحد محفوظ ⇒ على طول على لوحته
@@ -28996,7 +28996,7 @@ function _sePaint(){
       ${g.imgs.length>1?`<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px">${g.imgs.map(x=>`<button title="${_clrEsc(x.name)}" onclick="const o=(_se.cats['${_payEsc(g.c)}']=_se.cats['${_payEsc(g.c)}']||{});o.imgPid='${_payEsc(x.pid)}';delete o.img;_sePaint()" style="flex:0 0 46px;height:46px;border-radius:12px;border:2px solid ${img===x.img?'#8fd9b6':'transparent'};background:#0f1814 center/cover no-repeat;background-image:url('${x.img}');cursor:pointer"></button>`).join('')}</div>`:''}
     </div>`;}).join('');
   ov.querySelector('.szW').innerHTML=`<div class="szTop"><h2>🛍️ تعديل الواجهة</h2><button class="szX" onclick="_szClose('szShop')" aria-label="إغلاق">✕</button></div>
-    <div class="szCard"><label class="szL">اسم المتجر فوق الصفحة</label><input style="${inp}" value="${_clrEsc(_se.title)}" placeholder="الكسواني روزميري" oninput="_se.title=this.value"></div>
+    <div class="szCard"><label class="szL">اسم المتجر فوق الصفحة</label><input style="${inp}" value="${_clrEsc(_se.title)}" placeholder="روزميري" oninput="_se.title=this.value"></div>
     <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.05rem">🖼 البنرات</b><button style="${sm}" onclick="_se.banners.push({tag:'',title:'',btn:''});_sePaint()">＋ بنر</button></div>
     ${bn||`<div class="szCard" style="gap:10px"><div class="szL" style="line-height:1.8">هلأ البنرات تلقائية من المنتجات. بتقدر تنسخها وتعدّلها، أو تعمل بنر جديد.</div><button class="szBtn szGhost" onclick="_seAutoBanners()">📋 انسخ البنرات الحالية وعدّلها</button></div>`}
     <b style="font-size:1.05rem">🗂 الأقسام</b>
@@ -29322,7 +29322,7 @@ function ds2Print(){
   h1{font-size:20px;margin:0 0 4px}small{color:#66625B}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
   th,td{padding:7px 8px;border-bottom:1px solid #E2DACF;text-align:center}th{background:#22211F;color:#fff}td:first-child,th:first-child{text-align:right}
   tr.sub td{color:#66625B;font-size:12.5px}tfoot td{font-weight:900;background:#EEF5EF;border-top:2px solid #22211F}</style></head><body>
-  <h1>📊 كشف المبيعات</h1><small>الكسواني روزميري — ${_ds2.date} · المعرض والمتاجر</small>
+  <h1>📊 كشف المبيعات</h1><small>روزميري — ${_ds2.date} · المعرض والمتاجر</small>
   <table><thead><tr><th>المنتج</th><th>العدد</th><th>سعر البيع</th><th>التكلفة</th><th>الربح</th></tr></thead><tbody>${body}</tbody>
   <tfoot>${tr('المجموع',T.qty,F(T.sell),F(T.cost),F(T.profit))}</tfoot></table>
   <p style="font-size:11.5px;color:#66625B;margin-top:10px">المعرض: سعر البيع = سعر المعرض، والربح بدون حصّة المتاجر.</p>
