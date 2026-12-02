@@ -28,7 +28,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-<script defer src="app.js?v439"></script>
+<script defer src="app.js?v440"></script>
 
 <!-- الخطوط لا تحجب الرسم: تُحمَّل كـprint ثم تُفعَّل عند الجهوز.
      كان وسم stylesheet عادياً يمنع أول رسم حتى تعود رحلة شبكة خارجية. -->
@@ -1300,6 +1300,150 @@ input,select,textarea{min-width:0;}
 .ro .ro-rev span{color:rgba(255,255,255,.88)!important;letter-spacing:0!important;font-size:.7rem!important;font-weight:500!important;margin-top:2px!important;}
 .ro .ro-mon,.ro .ro-rct{border-radius:24px!important;border:0!important;}
 .ro .ro-mon-tag,.ro .ro-mon-val{font-family:var(--rs-fb)!important;letter-spacing:0!important;font-size:.7rem!important;}
+/* ═══ حساب المشغل — الهيكل الجديد (روزميري) ═══ */
+#adminPanel .adm-acts{display:flex;gap:8px;align-items:center;position:relative;}
+#adminPanel .adm-rb{width:44px;height:44px;border-radius:50%;border:1px solid var(--rs-ln);background:#fff;color:var(--rs-ch);display:grid;place-items:center;cursor:pointer;position:relative;padding:0;}
+#adminPanel .adm-rb.dark{background:var(--rs-ch);border-color:var(--rs-ch);color:#fff;}
+#adminPanel .adm-rb svg.i{width:19px;height:19px;}
+#adminPanel .adm-dot{position:absolute;top:2px;left:2px;min-width:18px;height:18px;border-radius:999px;background:var(--rs-word);color:#fff;font-size:.62rem;font-weight:700;display:grid;place-items:center;padding:0 4px;border:2px solid var(--rs-ch);box-sizing:border-box;line-height:1;}
+#adminPanel .adm-menu{position:absolute;top:52px;left:0;z-index:30;min-width:180px;background:#fff;border-radius:20px;box-shadow:0 18px 40px rgba(34,33,31,.18);padding:6px;display:flex;flex-direction:column;}
+#adminPanel .adm-menu[hidden]{display:none;}
+#adminPanel .adm-menu button,#adminPanel .adm-menu .btn-back-store{height:44px;border:0;background:none;border-radius:14px;text-align:right;padding:0 14px;font-size:.86rem;font-weight:600;color:var(--rs-ch);cursor:pointer;width:100%;}
+#adminPanel .adm-menu button:hover{background:var(--rs-fill);}
+#adminPanel .adm-menu .adm-out{color:#A8473A;}
+#adminPanel.op-mode .admin-tabs{display:none!important;}
+#adminPanel.op-mode .admin-content{padding-bottom:120px;}
+#tab-operator>h2,#tab-operator>p,#opFamilyBar{display:none!important;}
+.oph-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:2px 2px 12px;}
+.oph-head-t{display:flex;flex-direction:column;min-width:0;}
+.oph-head-k{font-size:.8rem;color:var(--rs-mu);font-weight:600;min-height:1.1em;}
+.oph-head-h{font-family:var(--rs-fd)!important;font-weight:900;font-size:clamp(2.3rem,11vw,2.9rem);line-height:1.22;letter-spacing:-.02em;color:var(--rs-ch);margin:0;}
+.oph-head-h em{font-style:normal;color:var(--rs-word);}
+.oph-head-a{display:flex;gap:8px;padding-bottom:10px;flex-shrink:0;}
+.oph-head-a .rb{width:44px;height:44px;border-radius:50%;border:1px solid var(--rs-ln);background:#fff;color:var(--rs-ch);display:grid;place-items:center;cursor:pointer;padding:0;}
+.oph-head-a .rb.sage{background:var(--rs-panel);border-color:var(--rs-panel);color:#fff;}
+.oph-head-a .rb svg.i{width:19px;height:19px;}
+#opTabBar{background:transparent!important;border:0!important;border-radius:0!important;padding:0 0 2px!important;gap:8px!important;margin-bottom:14px!important;}
+#opTabBar .opt{flex:0 0 auto;height:40px;padding:0 16px;border:1px solid var(--rs-ln);border-radius:999px;background:#fff;color:var(--rs-ch);font-size:.8rem;font-weight:600;}
+#opTabBar .opt.on{background:var(--rs-ch);border-color:var(--rs-ch);color:#fff;}
+.op-nav{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:40;max-width:560px;margin:0 auto;height:66px;border-radius:999px;background:var(--rs-ch);display:flex;align-items:center;justify-content:space-between;padding:0 8px;box-shadow:0 16px 34px rgba(34,33,31,.3);}
+.op-nav{top:auto!important;width:auto!important;border-bottom:0!important;transform:none!important;will-change:auto!important;}
+#emp-subtab-operator.ro>.op-sheet{position:fixed!important;z-index:9500!important;}
+.op-nav button{height:50px;min-width:50px;border-radius:999px;border:0;background:transparent;color:#D9D4CC;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 13px;cursor:pointer;font-size:.8rem;font-weight:700;}
+.op-nav button svg.i{width:21px;height:21px;}
+.op-nav button span{display:none;}
+.op-nav button.on{background:#fff;color:var(--rs-ch);padding:0 16px;}
+.op-nav button.on span{display:inline;}
+.op-fab{position:fixed;left:18px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:39;height:54px;border-radius:999px;border:0;background:var(--rs-panel);color:#fff;display:flex;align-items:center;gap:8px;padding:0 18px 0 14px;font-size:.88rem;font-weight:700;cursor:pointer;box-shadow:0 12px 26px rgba(95,110,89,.4);}
+.op-fab[hidden]{display:none;}
+.op-fab svg.i{width:22px;height:22px;stroke-width:2.4;}
+@media (min-width:600px){.op-fab{left:calc(50% - 280px);}}
+/* الرئيسية */
+.oph-hi{font-family:var(--rs-fd)!important;font-weight:900;font-size:clamp(2.6rem,13vw,3.3rem);line-height:1.14;letter-spacing:-.02em;color:var(--rs-ch);margin:2px 2px 14px;}
+.oph-hi span{display:inline-flex;align-items:center;gap:10px;color:var(--rs-word);}
+.oph-hi em{font-style:normal;}
+.oph-hi .sp{width:26px;height:26px;fill:var(--rs-word);stroke:none;}
+.oph-panel{position:relative;border-radius:32px;background:var(--rs-panel);color:#fff;padding:20px 20px 68px;min-height:250px;box-sizing:border-box;overflow:hidden;}
+.oph-main{width:calc(100% - 148px);min-width:150px;display:flex;flex-direction:column;gap:6px;position:relative;z-index:1;}
+.oph-k{font-size:.82rem;font-weight:600;display:flex;align-items:center;gap:6px;}
+.oph-k .sp{width:13px;height:13px;fill:#fff;stroke:none;}
+.oph-big{font-family:var(--rs-fd)!important;font-weight:800;font-size:clamp(2.2rem,11vw,2.8rem);line-height:1.08;}
+.oph-sub{font-size:.8rem;line-height:1.6;}
+.oph-pill{margin-top:10px;align-self:flex-start;height:46px;border-radius:999px;border:0;background:var(--rs-ch);color:#fff;display:flex;align-items:center;gap:10px;padding:0 6px 0 16px;font-size:.86rem;font-weight:600;cursor:pointer;}
+.oph-arr{width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);display:grid;place-items:center;}
+.oph-arr svg.i{width:16px;height:16px;stroke-width:2.2;}
+.oph-best{position:absolute;left:14px;top:18px;width:128px;background:#fff;color:var(--rs-ch);border-radius:24px;padding:10px;box-sizing:border-box;box-shadow:0 14px 30px rgba(34,33,31,.18);display:flex;flex-direction:column;gap:5px;}
+.oph-best[hidden]{display:none;}
+.oph-best img,.oph-best .ph{width:100%;height:92px;object-fit:cover;border-radius:16px;background:#F7F4EF;display:grid;place-items:center;color:#B9B2A8;}
+.oph-best small{font-size:.66rem;color:var(--rs-mu);}
+.oph-best b{font-family:var(--rs-fd)!important;font-size:.9rem;font-weight:700;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.oph-best span{align-self:flex-start;font-size:.7rem;font-weight:700;color:#fff;background:var(--rs-panel);border-radius:999px;padding:3px 10px;}
+.oph-staff{position:absolute;right:20px;bottom:18px;display:flex;align-items:center;gap:8px;background:#fff;color:var(--rs-ch);border-radius:999px;padding:5px 12px 5px 6px;font-size:.74rem;font-weight:600;max-width:calc(100% - 40px);}
+.oph-staff[hidden]{display:none;}
+.oph-staff i{display:flex;font-style:normal;}
+.oph-staff i b{width:26px;height:26px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font-size:.66rem;font-weight:700;margin-right:-8px;color:var(--rs-ch);}
+.oph-staff i b:first-child{margin-right:0;}
+.oph-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px;}
+.oph-tiles button{border:0;background:#fff;color:var(--rs-ch);border-radius:22px;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;min-width:0;}
+.oph-tiles svg.i{width:22px;height:22px;color:var(--rs-panel);}
+.oph-tiles b{font-family:var(--rs-fd)!important;font-size:1.1rem;font-weight:800;}
+.oph-tiles span{font-size:.68rem;color:var(--rs-mu);text-align:center;line-height:1.3;}
+.oph-card{margin-top:12px;background:#fff;border-radius:26px;padding:14px 16px;display:flex;align-items:center;gap:12px;}
+.oph-card[hidden]{display:none;}
+.oph-card>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.oph-card b{font-size:.92rem;font-weight:700;}
+.oph-card small{font-size:.74rem;color:var(--rs-mu);}
+.oph-card button{height:42px;border-radius:999px;border:0;padding:0 16px;background:var(--rs-soft);color:var(--rs-panel);font-size:.82rem;font-weight:700;cursor:pointer;flex-shrink:0;}
+/* شاشة الطلبات */
+#opOrdersChips{background:var(--rs-ch)!important;border:0!important;border-radius:999px!important;padding:5px!important;gap:2px!important;margin-bottom:10px!important;}
+#opOrdersChips .order-stab{flex:0 0 auto;height:42px;border:0!important;border-radius:999px!important;background:transparent!important;color:#D9D4CC!important;padding:0 13px!important;font-size:.8rem!important;font-weight:700!important;margin:0!important;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;}
+#opOrdersChips .order-stab.active{background:#fff!important;color:var(--rs-ch)!important;}
+#opOrdersChips .order-stab span{background:transparent!important;color:inherit!important;opacity:.75;padding:0!important;margin:0!important;border:0!important;font-family:var(--rs-fd);font-size:.74rem!important;}
+#emp-subtab-operator.ro{background:transparent!important;padding:0!important;border-radius:0!important;overflow:visible!important;}
+#emp-subtab-operator.ro::before{display:none!important;}
+.op-search{position:relative;display:flex;align-items:center;gap:10px;height:50px;border-radius:999px;background:#fff;padding:0 16px 0 6px;margin-bottom:12px;}
+.op-search svg.i{color:var(--rs-mu);width:18px;height:18px;}
+.op-search input{flex:1;min-width:0;border:0!important;outline:0;background:transparent!important;font-size:.9rem;color:var(--rs-ch);height:100%;padding:0!important;box-shadow:none!important;}
+.op-search #opSearchClear{cursor:pointer;color:var(--rs-mu);font-size:.9rem;padding:4px 6px;}
+.op-filt{width:38px;height:38px;border-radius:50%;border:0;background:var(--rs-bg);color:var(--rs-ch);display:grid;place-items:center;cursor:pointer;flex-shrink:0;padding:0;}
+.op-sheet{position:fixed;inset:0;z-index:9500;background:rgba(34,33,31,.45);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .22s;}
+.op-sheet.on{opacity:1;pointer-events:auto;}
+.op-sheet-in{width:100%;max-width:560px;background:var(--rs-bg);border-radius:32px 32px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom,0px));transform:translateY(40px);transition:transform .22s;box-sizing:border-box;}
+.op-sheet.on .op-sheet-in{transform:none;}
+.op-sheet-grab{width:42px;height:5px;border-radius:5px;background:var(--rs-ln);margin:0 auto 10px;}
+.op-sheet-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.op-sheet-h b{font-family:var(--rs-fd);font-size:1.2rem;font-weight:800;}
+.op-sheet-x{width:40px;height:40px;border-radius:50%;border:0;background:#fff;color:var(--rs-ch);display:grid;place-items:center;cursor:pointer;padding:0;}
+.op-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.ro .op-tools .lux-tool{height:52px;border-radius:18px!important;border:0!important;background:#fff!important;color:var(--rs-ch)!important;font-size:.84rem!important;font-weight:600!important;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:none!important;padding:0 8px!important;}
+.ro .op-tools .lux-tool.on{background:var(--rs-ch)!important;color:#fff!important;}
+.ro .op-tools #frameGalleryCount{background:var(--rs-soft)!important;color:var(--rs-panel)!important;}
+.ro .ro-sec{margin:16px 4px 8px!important;color:var(--rs-ch)!important;}
+.ro .ro-sec .dia{display:none;}
+.ro .ro-sec .lb{font-family:var(--rs-fd)!important;font-size:1.05rem!important;font-weight:800!important;color:var(--rs-ch)!important;}
+.ro .ro-sec .ct{font-family:var(--rs-fd)!important;font-size:.72rem!important;letter-spacing:0!important;color:var(--rs-panel)!important;background:var(--rs-soft);border-radius:999px;padding:2px 9px;}
+.ro .ro-sec .ln{display:none;}
+.oc{background:#fff;border-radius:28px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-bottom:10px;border:2px solid #fff;}
+.oc.sel{border-color:var(--rs-ch);}
+.oc.done{opacity:.72;}
+.oc-pick{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--rs-mu);}
+.oc-top{display:flex;gap:12px;align-items:center;cursor:pointer;}
+.oc-th{position:relative;width:74px;height:74px;border-radius:20px;background:#F7F4EF;flex-shrink:0;display:grid;place-items:center;overflow:hidden;font-size:1.6rem;}
+.oc-th img{width:100%;height:100%;object-fit:cover;display:block;}
+.oc-th .cnt{position:absolute;bottom:5px;left:5px;background:var(--rs-ch);color:#fff;border-radius:999px;font-size:.62rem;font-weight:700;padding:1px 6px;}
+.oc-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
+.oc-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.oc-no{font-size:.76rem;color:var(--rs-mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.oc-st{font-size:.7rem;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap;flex-shrink:0;}
+.oc-name{font-family:var(--rs-fd)!important;font-size:1.06rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.oc-sub{font-size:.76rem;color:var(--rs-mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.oc-chips{display:flex;gap:6px;flex-wrap:wrap;}
+.oc-chip{display:inline-flex;align-items:center;gap:5px;background:var(--rs-fill);border-radius:999px;padding:3px 10px 3px 3px;font-size:.74rem;max-width:100%;min-width:0;}
+.oc-chip .th{width:24px;height:24px;border-radius:50%;overflow:hidden;background:#fff;display:grid;place-items:center;font-size:.7rem;flex-shrink:0;}
+.oc-chip .th img{width:100%;height:100%;object-fit:cover;}
+.oc-chip b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.oc-chip .at{color:var(--rs-mu);}
+.oc-chip .wr{color:#7A5A1E;}
+.oc-chip .qt{font-family:var(--rs-fd);font-weight:700;color:var(--rs-word);}
+.oc-memo{font-size:.76rem;line-height:1.6;background:var(--rs-fill);border-radius:14px;padding:8px 12px;color:var(--rs-ch);}
+.oc-memo.warn{background:#F6E1DC;color:#7E3328;}
+.oc-flags{display:flex;gap:6px;flex-wrap:wrap;}
+.oc-fl{font-size:.7rem;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--rs-soft);color:var(--rs-panel);border:0;font-family:inherit;}
+.oc-fl.acc{background:#F4E7D2;color:#7A5A1E;}
+.oc-fl.tap{cursor:pointer;}
+.oc-line{font-size:.76rem;color:var(--rs-mu);line-height:1.6;}
+.oc-bot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.oc-amt{font-family:var(--rs-fd)!important;font-size:1.25rem;font-weight:800;flex:1;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.oc-amt span{font-family:var(--rs-fb)!important;font-size:.74rem;color:var(--rs-mu);font-weight:500;}
+.oc-acts{display:flex;align-items:center;gap:6px;margin-right:auto;}
+.oc-rb{width:40px;height:40px;border-radius:50%;border:1px solid var(--rs-ln);background:#fff;color:var(--rs-ch);display:grid;place-items:center;cursor:pointer;flex-shrink:0;padding:0;text-decoration:none;font-size:1rem;}
+.oc-rb svg.i{width:17px;height:17px;}
+.oc-go{height:44px;border-radius:999px;border:0;background:var(--rs-ch);color:#fff;display:flex;align-items:center;gap:8px;padding:0 5px 0 14px;font-size:.8rem;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;}
+.oc-go .dot{width:32px;height:32px;border-radius:50%;background:var(--rs-panel);display:grid;place-items:center;}
+.oc-go .dot svg.i{width:15px;height:15px;stroke-width:2.4;color:#fff;}
+.oc-go.q .dot{background:#A27C64;}
+.oc select{height:40px;border-radius:12px;border:0;background:var(--rs-fill);font-size:.76rem;font-weight:600;padding:0 8px;color:var(--rs-ch);}
+@media (max-width:420px){.oc-amt{flex-basis:100%;}.oc-acts{margin-right:0;width:100%;justify-content:flex-end;}}
 </style>
 </head>
 <body>
@@ -2022,9 +2166,15 @@ input,select,textarea{min-width:0;}
 <div id="adminPanel">
   <div class="admin-nav">
     <div class="admin-nav-title">الكسواني<small>ROSEMARY</small><span>لوحة التحكم <span id="adminLoggedUser" style="font-size:0.7rem;"></span></span></div>
-    <div style="display:flex;gap:8px;align-items:center;">
-      <button class="adm-pill" onclick="logoutAdmin()">خروج</button>
-      <button class="btn-back-store" onclick="closeAdmin()">المتجر</button>
+    <div class="adm-acts">
+      <button type="button" class="adm-rb" onclick="opHeadSearch()" aria-label="بحث بالطلبات"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+      <button type="button" class="adm-rb dark" onclick="openCatAdmin()" aria-label="طلبات الكتالوج"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9"/><path d="M10 19a2 2 0 0 0 4 0"/></svg><span class="catAdmCnt adm-dot" style="display:none;"></span></button>
+      <button type="button" class="adm-rb" onclick="admMenu(event)" aria-label="القائمة" aria-haspopup="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
+      <div class="adm-menu" id="admMenu" hidden>
+        <button type="button" class="btn-back-store" onclick="closeAdmin()">المتجر</button>
+        <button type="button" id="admMenuDxf" onclick="switchAdminTab('dxf')">مولد DXF</button>
+        <button type="button" class="adm-out" onclick="logoutAdmin()">خروج</button>
+      </div>
     </div>
   </div>
   <div class="admin-content">
@@ -2638,8 +2788,41 @@ input,select,textarea{min-width:0;}
       <p style="font-size:0.82rem;color:var(--text-mid);margin-bottom:16px;">إدارة المنتجات والمتاجر والكشف اليومي</p>
 
       <!-- Sub-tabs (unified) — صفّان: العائلات ثم وجهات العائلة المفتوحة -->
+      <!-- عنوان الصفحة (بيتعبّى حسب الوجهة) -->
+      <div id="opPageHead" class="oph-head" style="display:none;">
+        <div class="oph-head-t"><span id="opPageSub" class="oph-head-k"></span><h2 id="opPageTitle" class="oph-head-h"></h2></div>
+        <div class="oph-head-a" id="opPageActs"></div>
+      </div>
       <div id="opFamilyBar" style="display:flex;gap:6px;margin-bottom:8px;"></div>
       <div id="opTabBar" style="display:flex;gap:0;overflow-x:auto;border-radius:12px;border:1.5px solid var(--border);margin-bottom:20px;-webkit-overflow-scrolling:touch;scrollbar-width:none;"></div>
+      <!-- ═══ الرئيسية: «يومك بالأرقام» ═══ -->
+      <div id="op-home" style="display:none;">
+        <div class="oph-hi">يومك<br><span><em>بالأرقام</em><svg class="sp" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l1.9 7.6 7.6 1.9-7.6 1.9L12 20.5l-1.9-7.6L2.5 11l7.6-1.9z"/></svg></span></div>
+        <div class="oph-panel">
+          <div class="oph-main">
+            <span class="oph-k"><svg class="sp" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l1.9 7.6 7.6 1.9-7.6 1.9L12 20.5l-1.9-7.6L2.5 11l7.6-1.9z"/></svg>مبيعات اليوم</span>
+            <b class="oph-big bl-num" id="ophSales">—</b>
+            <span class="oph-sub" id="ophSub">عم نحسب…</span>
+            <button type="button" class="oph-pill" onclick="openDailySales()">كشف المبيعات<span class="oph-arr"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></span></button>
+          </div>
+          <div class="oph-best" id="ophBest" hidden></div>
+          <div class="oph-staff" id="ophStaff" hidden></div>
+        </div>
+        <div class="oph-tiles">
+          <button type="button" onclick="switchOpTab('oporders')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v3H8zM6 5.5H5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-1M9 12h6M9 16h4"/></svg><b id="ophActive" class="bl-num">—</b><span>طلبات شغّالة</span></button>
+          <button type="button" onclick="openCatAdmin()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 7H6.3M9 20h.01M17 20h.01"/></svg><b id="ophCat" class="bl-num">—</b><span>كتالوج جديد</span></button>
+          <button type="button" onclick="openColorLib()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.6-1.5-2-1.5-3.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4-4-7-9-7M7.5 11.5h.01M10 7.5h.01M15 7.5h.01"/></svg><b id="ophNeg" class="bl-num">—</b><span>ألوان بالسالب</span></button>
+          <button type="button" onclick="opHomeFilter('delivering')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/></svg><b id="ophWay" class="bl-num">—</b><span>بالطريق</span></button>
+        </div>
+        <div class="oph-card" id="ophRw" hidden>
+          <div><b id="ophRwT"></b><small>بلّغهم واتساب بضغطة</small></div>
+          <button type="button" onclick="openRestockWaits()">بلّغهم</button>
+        </div>
+        <div class="oph-card" id="ophRev" hidden>
+          <div><b id="ophRevT"></b><small>طلبات معدّلة أو فيها بلاغ من المندوب</small></div>
+          <button type="button" onclick="opHomeFilter('edited')">شوفهم</button>
+        </div>
+      </div>
 
       <!-- ========== QUICK DELIVER SUB-TAB ========== -->
       <!-- ========== PRODUCTS SUB-TAB ========== -->
@@ -3390,9 +3573,11 @@ input,select,textarea{min-width:0;}
           <div id="opRwBanner" style="display:none;"></div>
           <!-- ⚠️ طلبات ملغية لسّا محسوبة على متاجر (من قبل التصليح) -->
           <div id="opSfBanner" style="display:none;"></div>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-            <div style="font-size:0.95rem;font-weight:800;color:#22211F;">شاشة المشغل</div>
-            <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <!-- أدوات الطلبات (ورقة) — نفس الأزرار ومعرّفاتها -->
+          <div id="opToolsSheet" class="op-sheet" onclick="if(event.target===this||event.target.closest('.op-tools button'))opTools(false)">
+            <div class="op-sheet-in"><div class="op-sheet-grab"></div>
+              <div class="op-sheet-h"><b>أدوات الطلبات</b><button type="button" class="op-sheet-x" aria-label="سكّر" onclick="opTools(false)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+              <div class="op-tools">
               <button id="opKanbanBtn" onclick="toggleOpKanban(this)" class="lux-tool">🎯 كانبان</button>
               <button id="opGroupAreaBtn" onclick="toggleOpGroupArea(this)" class="lux-tool">🗺 تجميع بالمنطقة</button>
               <button onclick="toggleOpAdvFilter(this)" id="opAdvFilterBtn" class="lux-tool">🔍 فلتر متقدم</button>
@@ -3400,6 +3585,13 @@ input,select,textarea{min-width:0;}
               <button onclick="openRepMap()" class="lux-tool">📍 خريطة</button>
               <button onclick="openQRScanner()" class="lux-tool">📷 مسح QR</button>
               <button onclick="openTVMode()" class="lux-tool">📺 TV</button>
+
+              <button class="lux-tool" onclick="openFrameGallery()" id="frameGalleryBtn">📁 البراويز <span id="frameGalleryCount" style="background:rgba(255,255,255,0.25);border-radius:8px;padding:1px 7px;font-size:0.72rem;">0</span></button>
+              <button class="lux-tool" onclick="openGalleryMgmt()">📸 معارض الزبائن</button>
+              <button class="lux-tool" onclick="openAttendanceModal()">⏱ الدوام</button>
+              <button class="lux-tool" onclick="openBatchDistributeModal()">🚚 وزّع الطلبات</button>
+              <button class="lux-tool" id="opSelectModeBtn" onclick="toggleOpSelectMode()">☑ تحديد للطباعة</button>
+              </div>
             </div>
           </div>
           <!-- Reps Panel -->
@@ -3425,18 +3617,6 @@ input,select,textarea{min-width:0;}
             </div>
             <button onclick="clearOpAdvFilter()" style="padding:6px 14px;background:#F6E1DC;color:#B5483A;border:none;border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.78rem;cursor:pointer;font-weight:600;">✕ مسح الفلتر</button>
           </div>
-          <div style="position:relative;margin-bottom:12px;">
-            <input id="opOrderSearch" type="text" placeholder="⌕ بحث بالاسم أو الهاتف أو رقم الطلب" oninput="setOpSearch(this.value)" style="width:100%;padding:11px 38px 11px 14px;border:1px solid #ebebeb;border-radius:13px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.88rem;outline:none;box-sizing:border-box;background:#F7F3EE;transition:all .25s;" onfocus="this.style.borderColor='#22211F';this.style.background='#fff';this.style.boxShadow='0 4px 18px rgba(0,0,0,0.06)'" onblur="this.style.borderColor='#ebebeb';this.style.background='#F7F3EE';this.style.boxShadow='none'">
-            <span id="opSearchClear" onclick="clearOpSearch()" style="display:none;position:absolute;left:12px;top:50%;transform:translateY(-50%);cursor:pointer;color:#999;font-size:1rem;">✕</span>
-          </div>
-          <div style="display:flex;justify-content:flex-end;gap:7px;margin-bottom:8px;flex-wrap:wrap;">
-            <button onclick="openFrameGallery()" id="frameGalleryBtn" style="padding:8px 14px;background:#6B5B95;color:#fff;border:none;border-radius:11px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:5px;">📁 البراويز <span id="frameGalleryCount" style="background:rgba(255,255,255,0.25);border-radius:8px;padding:1px 7px;font-size:0.72rem;">0</span></button>
-            <button onclick="openGalleryMgmt()" style="padding:8px 14px;background:#C49A7C;color:#000;border:none;border-radius:11px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;font-weight:800;cursor:pointer;">📸 معارض الزبائن</button>
-            <button onclick="openAttendanceModal()" style="padding:8px 14px;background:#2F6B45;color:#9DB58C;border:none;border-radius:11px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;font-weight:800;cursor:pointer;">⏱ الدوام</button>
-            <button onclick="openAdminNewOrder()" style="padding:8px 16px;background:#2F6B45;color:#fff;border:none;border-radius:11px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(47,107,69,0.25);">➕ طلب جديد</button>
-            <button onclick="openBatchDistributeModal()" style="padding:8px 16px;background:#22211F;color:#fff;border:none;border-radius:11px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.18);">🚚 وزّع الطلبات</button>
-            <button id="opSelectModeBtn" onclick="toggleOpSelectMode()" style="padding:8px 16px;background:#fff;color:#555;border:1px solid #ebebeb;border-radius:11px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;font-weight:700;cursor:pointer;">☑ تحديد للطباعة</button>
-          </div>
           <div id="opOrdersChips" style="display:flex;gap:0;overflow-x:auto;margin-bottom:16px;border-bottom:2px solid #E2DACF;scrollbar-width:none;-webkit-overflow-scrolling:touch;">
             <button class="order-stab active" onclick="setOpOrderFilter('all',this)">الكل <span id="ooc-all" style="background:#66625B;color:#fff;border-radius:10px;padding:1px 7px;font-size:0.72rem;margin-right:4px;">0</span></button>
             <button class="order-stab" onclick="setOpOrderFilter('pending',this)">جديد <span id="ooc-pending" style="background:#D59A3A;color:#fff;border-radius:10px;padding:1px 7px;font-size:0.72rem;margin-right:4px;">0</span></button>
@@ -3451,6 +3631,12 @@ input,select,textarea{min-width:0;}
             <button class="order-stab" onclick="setOpOrderFilter('returned',this)">مرتجع <span id="ooc-returned" style="background:#66625B;color:#fff;border-radius:10px;padding:1px 7px;font-size:0.72rem;margin-right:4px;">0</span></button>
             <button class="order-stab" onclick="setOpOrderFilter('refused',this)">رفض <span id="ooc-refused" style="background:#B5483A;color:#fff;border-radius:10px;padding:1px 7px;font-size:0.72rem;margin-right:4px;">0</span></button>
             <button class="order-stab" onclick="setOpOrderFilter('edited',this)">✏️ معدّل <span id="ooc-edited" style="background:#7A5A1E;color:#fff;border-radius:10px;padding:1px 7px;font-size:0.72rem;margin-right:4px;">0</span></button>
+          </div>
+          <div class="op-search">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="opOrderSearch" type="search" placeholder="اسم، هاتف أو رقم طلب" aria-label="بحث بالطلبات" oninput="setOpSearch(this.value)">
+            <span id="opSearchClear" onclick="clearOpSearch()" style="display:none;" aria-label="امسح البحث">✕</span>
+            <button type="button" class="op-filt" onclick="toggleOpAdvFilter(document.getElementById('opAdvFilterBtn'))" aria-label="فلتر متقدم"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>
           </div>
           <!-- Frame Gallery Modal -->
           <div id="frameGalleryModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.9);overflow-y:auto;">
@@ -3697,6 +3883,15 @@ input,select,textarea{min-width:0;}
           </div>
         </div>
 
+      <!-- شريط التنقّل السفلي -->
+      <nav id="opNav" class="op-nav" aria-label="أقسام حساب المشغل">
+        <button type="button" data-f="home" onclick="opGoHome()" aria-label="الرئيسية"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button>
+        <button type="button" data-f="work" onclick="opFamily('work')" aria-label="الطلبات"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v3H8zM6 5.5H5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-1M9 12h6M9 16h4"/></svg><span>الطلبات</span></button>
+        <button type="button" data-f="money" onclick="opFamily('money')" aria-label="المال"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM3 11h18M7 15h3"/></svg><span>المال</span></button>
+        <button type="button" data-f="cat" onclick="opFamily('cat')" aria-label="الكتالوج"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg><span>الكتالوج</span></button>
+        <button type="button" data-f="team" onclick="opFamily('team')" aria-label="الفريق"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg><span>الفريق</span></button>
+      </nav>
+      <button type="button" id="opFab" class="op-fab" onclick="openAdminNewOrder()" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>طلب جديد</span></button>
     </div>
 
     <!-- ===== ADMIN USERS TAB ===== -->

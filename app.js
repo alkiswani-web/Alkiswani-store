@@ -1243,6 +1243,7 @@ function switchAdminTab(tab){
   const activeBtn=document.getElementById('admin-tab-btn-'+tab);
   if(activeBtn)activeBtn.classList.add('active');
   document.getElementById('tab-'+tab).classList.add('active');
+  {const ap=document.getElementById('adminPanel');if(ap)ap.classList.toggle('op-mode',tab==='operator');}
   if(tab==='customers')renderCustomers();
   if(tab==='orders')renderOrders(true);
   if(tab==='stats'){loadStats();loadVisitorStats();}
@@ -1255,7 +1256,7 @@ function switchAdminTab(tab){
   if(tab==='aboutedit'){ loadAboutSettingsForm(); }
   if(tab==='operator'){
     if(_opOrdersUnsub){_opOrdersUnsub();_opOrdersUnsub=null;}
-    switchOpTab('oporders');
+    opGoHome();
   }
   if(tab==='adminusers')loadAdminUsers();
   if(tab==='dxf')dxfTabActivated();
@@ -10285,9 +10286,18 @@ function _roImg(p){
 const _RO_IMGERR="this.onerror=null;this.replaceWith('🪵')";
 function _roEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
+// ألوان شارة الحالة بالبطاقة (روزميري)
+const _OC_PILL={pending:['#4D5C48','#E4E8DF'],preparing:['#7A5A1E','#F4E7D2'],prepared:['#3F5F7A','#E3EBF2'],waiting_rep:['#8F6420','#F4E7D2'],queued:['#3F5F7A','#E3EBF2'],
+  delivering:['#55514A','#F1EDE6'],delivered:['#2F6B45','#E3EFE6'],onhold:['#9C4A3C','#F6E1DC'],postponed:['#8F6420','#F4E7D2'],cancelled:['#A8473A','#F6E1DC'],returned:['#66625B','#F1EDE6'],refused:['#A8473A','#F6E1DC']};
+const _OC_IC={arr:'<path d="M19 12H5M11 6l-6 6 6 6"/>',call:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  dots:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',bolt:'<path d="M13 3 5 13h6l-1 8 8-10h-6z"/>',
+  play:'<path d="M8 5v14l11-7z"/>',box:'<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>'};
+const _ocSvg=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${_OC_IC[k]}</svg>`;
+// بطاقة الطلب — شكل روزميري. نفس الإجراءات والشروط بالحرف: التالي/المندوب/الاستئناف،
+// إرسال مباشر ⚡، قائمة ⋯، التحديد للطباعة، تكبير الصورة، الزبون المتكرر، والملاحظات.
 function _renderAdminOrderCard(o,isOperator,customerHist){
   const st=_empSt(o.status);
-  const col=_roC(o.status);
+  const pill=_OC_PILL[o.status]||['#66625B','#F1EDE6'];
   const prods=(o.products&&o.products.length)?o.products:[{name:o.productName||'—',price:o.price||0,qty:1}];
   const total=o.totalPrice||prods.reduce((s,p)=>s+((p.price||0)*(p.qty||1)),0);
   const net=o.netPrice!=null?o.netPrice:total+(o.deliveryFee||0);
@@ -10296,108 +10306,82 @@ function _renderAdminOrderCard(o,isOperator,customerHist){
   const isHold=o.status==='onhold';
   const label=o.orderNum?('#'+o.orderNum):('#'+(o.id||'').slice(-5).toUpperCase());
   const phone=(o.customerPhone||'').trim();
-  // عدد طلبات هذا الرقم — يُستعمل لشارة «زبون متكرر» القابلة للنقر
   const repeatN=(customerHist&&customerHist.get)?(customerHist.get(phone)||0):0;
   const _roPhoneArg=phone.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-  const step=_roStep(o.status);
-
-  // ── سلّم التقدّم على الحافة ──
-  const ladder=[1,2,3,4].map(i=>`<i${i<=step?` style="background:${col};"`:''}></i>`).join('');
-  const arrows=[1,2,3,4].map(i=>`<i${i<=step?` style="color:${col};"`:''}>▸</i>`).join('');
-
-  // ── الصورة الرئيسية ──
+  const pieces=prods.reduce((t,p)=>t+(Number(p.qty||p.quantity)||1),0);
+  // الصورة الرئيسية
   const mainImg=_roImg(prods[0]);
-  const thumb=`<span class="ro-thumb"${mainImg?` onclick="event.stopPropagation();openEmpOrderImage('${mainImg}')"`:''}>${
-    mainImg?`<img loading="lazy" decoding="async" src="${mainImg}" alt="" onerror="${_RO_IMGERR}">`:'🪵'
+  const thumb=`<span class="oc-th"${mainImg?` onclick="event.stopPropagation();openEmpOrderImage('${mainImg}')"`:''}>${
+    mainImg?`<img loading="lazy" decoding="async" src="${mainImg}" alt="" onerror="${_RO_IMGERR}">`:_ocSvg('box')
   }${prods.length>1?`<span class="cnt">+${prods.length-1}</span>`:''}</span>`;
-
-  // ── شرائح المنتجات ──
+  // شرائح المنتجات
   const chips=prods.map(p=>{
     const im=_roImg(p);
     const qty=p.qty||p.quantity||1;
     const cn=(p.colorNumbers&&p.colorNumbers.length&&typeof _fmtCN==='function')?_fmtCN(p.colorNumbers,p.id):'';
-    return `<span class="ro-chip"><span class="th">${im?`<img loading="lazy" decoding="async" src="${im}" alt="" onerror="${_RO_IMGERR}">`:'🪵'}</span>`
+    return `<span class="oc-chip"><span class="th">${im?`<img loading="lazy" decoding="async" src="${im}" alt="" onerror="${_RO_IMGERR}">`:'🪵'}</span>`
       +`<b>${_roEsc(p.name||'—')}</b>`
       +(p.color?`<span class="at">${_roEsc(p.color)}</span>`:'')
       +(cn?`<span class="at">${_roEsc(cn)}</span>`:'')
       +(p.writing?`<span class="wr">✍ ${_roEsc(p.writing)}</span>`:'')
       +`<span class="qt">×${qty}</span></span>`;
   }).join('');
-
-  // ── زر الإجراء الأساسي ──
+  // الزر الأساسي
+  const D=k=>`<span class="dot">${_ocSvg(k)}</span>`;
   let go='';
   if(isHold){
-    go=`<button class="ro-go q" onclick="event.stopPropagation();updateEmpOrderStatus('${o.id}','pending')">استئناف <span class="a">▶</span></button>`;
+    go=`<button type="button" class="oc-go q" onclick="event.stopPropagation();updateEmpOrderStatus('${o.id}','pending')">استئناف ${D('play')}</button>`;
   }else if(o.status==='waiting_rep'||nextSt==='delivering'){
-    go=`<button class="ro-go" onclick="event.stopPropagation();_openRepPickerFromDetail('${o.id}')">${o.status==='waiting_rep'?'تعيين مندوب':'اختر مندوب'} <span class="a">←</span></button>`;
+    go=`<button type="button" class="oc-go" onclick="event.stopPropagation();_openRepPickerFromDetail('${o.id}')">${o.status==='waiting_rep'?'تعيين مندوب':'اختر مندوب'} ${D('arr')}</button>`;
   }else if(nextSt){
-    go=`<button class="ro-go" onclick="event.stopPropagation();updateEmpOrderStatus('${o.id}','${nextSt}')">${EMP_STATUSES[nextSt].label} <span class="a">←</span></button>`;
+    go=`<button type="button" class="oc-go" onclick="event.stopPropagation();updateEmpOrderStatus('${o.id}','${nextSt}')">${o.status==='pending'?'ابدأ التجهيز':EMP_STATUSES[nextSt].label} ${D('arr')}</button>`;
   }
-  // إرسال مباشر للمندوب (المشغل فقط)
   const quick=(isOperator&&!isHold&&(o.status==='pending'||o.status==='preparing'))
-    ?`<button class="ro-dots" title="إرسال مباشر للمندوب" onclick="event.stopPropagation();_openRepPickerFromDetail('${o.id}')">⚡</button>`:'';
-  // الموظف: قائمة تغيير الحالة
+    ?`<button type="button" class="oc-rb" title="إرسال مباشر للمندوب" aria-label="إرسال مباشر للمندوب" onclick="event.stopPropagation();_openRepPickerFromDetail('${o.id}')">${_ocSvg('bolt')}</button>`:'';
   const workerSel=!isOperator
-    ?`<select onchange="updateEmpOrderStatus('${o.id}',this.value)" onclick="event.stopPropagation();" style="padding:5px 8px;border:1px solid rgba(34,33,31,.13);border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:.72rem;font-weight:700;outline:none;background:#f4f8f6;color:#23392f;">${
+    ?`<select onchange="updateEmpOrderStatus('${o.id}',this.value)" onclick="event.stopPropagation();" aria-label="حالة الطلب">${
         Object.entries(EMP_STATUSES).map(([k,v])=>`<option value="${k}"${o.status===k?' selected':''}>${v.label}</option>`).join('')
       }</select>`:'';
-
-  const stepTxt=isClosed?(o.status==='delivered'?'مكتمل':st.label):(isHold?'معلّق':`0${step} / 04`);
+  const call=phone?`<a class="oc-rb" href="tel:${_roEsc(phone.replace(/[^\d+]/g,''))}" onclick="event.stopPropagation();" aria-label="اتصال بالزبون">${_ocSvg('call')}</a>`:'';
   const picked=_opSelectMode&&isOperator&&_opSelectedIds.has(o.id);
   const openAct=(_opSelectMode&&isOperator)?`opToggleSelect('${o.id}')`:`openOpOrderDetail('${o.id}')`;
-
-  return `<article id="opcard_${o.id}" data-order-id="${o.id}" class="ro-plate${isClosed?' done':''}${picked?' sel':''}">
-    <div class="ro-in">
-      <span class="ro-ladder">${ladder}</span>
-      <div class="ro-core">
-        ${(_opSelectMode&&isOperator)?`<label class="ro-pick" onclick="event.stopPropagation();opToggleSelect('${o.id}')"><input id="opchk_${o.id}" type="checkbox" ${picked?'checked':''} onclick="event.stopPropagation();opToggleSelect('${o.id}')"><span>${label} — ${_roEsc(o.pageName||o.storeName||'')}</span></label>`:''}
-        <div class="ro-band">
-          <span class="st" style="color:${col};"><i style="background:${col};"></i>${st.label}</span>
-          <span class="sn">${label}</span>
-          <span class="age">${_roAge(o)}</span>
-        </div>
-        <div class="ro-pad" onclick="${openAct}">
-          <div class="ro-idrow">
-            ${thumb}
-            <div class="ro-who">
-              <b>${_roEsc(o.customerName||o.workerName||o.pageName||'—')}</b>
-              <span>${_roEsc(o.pageName||o.storeName||'')}</span>
-            </div>
-            <div class="ro-readout"><b>${net.toFixed(2)}</b><span>JD</span></div>
-          </div>
-          <div class="ro-strip">
-            <div><em>الهاتف</em>${_roEsc(phone||'—')}</div>
-            <div><em>المنطقة</em>${_roEsc(o.area||o.address||'—')}</div>
-          </div>
-          <div class="ro-chips">${chips}</div>
-          ${o.repIssue?`<div class="ro-memo" style="border-color:rgba(242,166,160,.5);">🔔 المندوب ${_roEsc(o.repIssue.by||'')} بلّغ: <b>${_roEsc(o.repIssue.reason||'')}</b> — غيّر الحالة (ملغي/مرتجع/رفض) أو رجّعه للتوصيل</div>`:''}
-          ${o.repTransferReq?`<div class="ro-memo">↔ ${_roEsc(o.repTransferReq.by||'')} طلب يحوّله لـ${_roEsc(o.repTransferReq.toName||'')} (بيستنّى المشرف)</div>`:''}
-          ${o.needsReview||repeatN>1||_isTreeFulfilled(o)||_isStoreFulfilled(o)?`<div class="ro-flags">
-            ${_isTreeFulfilled(o)?'<span class="ro-fl" style="background:rgba(110,231,168,.14);color:#6ee7a8;border-color:rgba(110,231,168,.3);">🌲 طلّعه مشغل الشجر</span>':''}
-            ${_isStoreFulfilled(o)?`<span class="ro-fl" style="background:rgba(226,196,131,.16);color:#A27C64;border-color:rgba(226,196,131,.4);">🏪 طلّعه ${_roEsc(o.pageName||'المتجر')}</span>`:''}
-            ${o.needsReview?(o.repIssue?'<span class="ro-fl acc">🔔 بلاغ من المندوب</span>':'<span class="ro-fl acc">معدّل · يحتاج مراجعة</span>'):''}
-            ${repeatN>1?`<button type="button" class="ro-fl n tap" title="عرض طلبات الزبون السابقة" onclick="event.stopPropagation();viewCustomerHistory('${_roPhoneArg}')">زبون متكرر · ${repeatN} ←</button>`:''}
-          </div>`:''}
-          ${o.address&&o.area?`<div class="ro-rep">📍 ${_roEsc(o.address)}</div>`:''}
-          ${o.notes?`<div class="ro-rep">📝 ${_roEsc(o.notes)}</div>`:''}
-          ${o.deliveryRepName?`<div class="ro-rep">🛵 المندوب <b>${_roEsc(o.deliveryRepName)}</b></div>`:''}
-          ${o.holdReason?`<div class="ro-memo">⏸ ${_roEsc(o.holdReason)}</div>`:''}
-          ${o.cancelReason?`<div class="ro-memo">🚫 ${_roEsc(o.cancelReason)}</div>`:''}
-          ${isOperator&&o.internalNote?`<div class="ro-memo n">🔒 ${_roEsc(o.internalNote)}</div>`:''}
-        </div>
-        <div class="ro-act">
-          <span class="ro-step">${stepTxt}</span>
-          <span class="ro-arrows">${arrows}</span>
-          ${workerSel}
-          ${quick}
-          <button class="ro-dots" onclick="event.stopPropagation();openOpCardMenu('${o.id}',${isOperator})">⋯</button>
-          ${go}
-        </div>
+  const sub=[o.pageName||o.storeName||'',o.area||'',pieces+' قطعة'].filter(Boolean).join(' · ');
+  const flags=[
+    _isTreeFulfilled(o)?'<span class="oc-fl">🌲 طلّعه مشغل الشجر</span>':'',
+    _isStoreFulfilled(o)?`<span class="oc-fl">🏪 طلّعه ${_roEsc(o.pageName||'المتجر')}</span>`:'',
+    o.needsReview?(o.repIssue?'<span class="oc-fl acc">🔔 بلاغ من المندوب</span>':'<span class="oc-fl acc">معدّل · يحتاج مراجعة</span>'):'',
+    repeatN>1?`<button type="button" class="oc-fl tap" title="عرض طلبات الزبون السابقة" onclick="event.stopPropagation();viewCustomerHistory('${_roPhoneArg}')">زبون متكرر · ${repeatN} ←</button>`:''
+  ].filter(Boolean).join('');
+  return `<article id="opcard_${o.id}" data-order-id="${o.id}" class="oc${isClosed?' done':''}${picked?' sel':''}">
+    ${(_opSelectMode&&isOperator)?`<label class="oc-pick" onclick="event.stopPropagation();opToggleSelect('${o.id}')"><input id="opchk_${o.id}" type="checkbox" ${picked?'checked':''} onclick="event.stopPropagation();opToggleSelect('${o.id}')"><span>${label} — ${_roEsc(o.pageName||o.storeName||'')}</span></label>`:''}
+    <div class="oc-top" onclick="${openAct}">
+      ${thumb}
+      <div class="oc-m">
+        <div class="oc-meta"><span class="oc-no">${label} · ${_roAge(o)}</span><span class="oc-st" style="color:${pill[0]};background:${pill[1]};">${st.label}</span></div>
+        <b class="oc-name">${_roEsc(o.customerName||o.workerName||o.pageName||'—')}</b>
+        <span class="oc-sub">${_roEsc(sub)}</span>
+      </div>
+    </div>
+    <div class="oc-chips" onclick="${openAct}">${chips}</div>
+    ${o.repIssue?`<div class="oc-memo warn">🔔 المندوب ${_roEsc(o.repIssue.by||'')} بلّغ: <b>${_roEsc(o.repIssue.reason||'')}</b> — غيّر الحالة (ملغي/مرتجع/رفض) أو رجّعه للتوصيل</div>`:''}
+    ${o.repTransferReq?`<div class="oc-memo">↔ ${_roEsc(o.repTransferReq.by||'')} طلب يحوّله لـ${_roEsc(o.repTransferReq.toName||'')} (بيستنّى المشرف)</div>`:''}
+    ${o.holdReason?`<div class="oc-memo warn">⏸ ${_roEsc(o.holdReason)}</div>`:''}
+    ${o.cancelReason?`<div class="oc-memo warn">🚫 ${_roEsc(o.cancelReason)}</div>`:''}
+    ${isOperator&&o.internalNote?`<div class="oc-memo">🔒 ${_roEsc(o.internalNote)}</div>`:''}
+    ${flags?`<div class="oc-flags">${flags}</div>`:''}
+    ${(phone||o.address||o.notes||o.deliveryRepName)?`<div class="oc-line">${[phone?`<bdi>${_roEsc(phone)}</bdi>`:'',o.address?'📍 '+_roEsc(o.address):'',o.notes?'📝 '+_roEsc(o.notes):'',o.deliveryRepName?'🛵 '+_roEsc(o.deliveryRepName):''].filter(Boolean).join(' · ')}</div>`:''}
+    <div class="oc-bot">
+      <b class="oc-amt">${net.toFixed(2)} <span>د.أ</span></b>
+      <div class="oc-acts">
+        ${workerSel}
+        <button type="button" class="oc-rb" onclick="event.stopPropagation();openOpCardMenu('${o.id}',${isOperator})" aria-label="خيارات الطلب">${_ocSvg('dots')}</button>
+        ${quick}
+        ${call}
+        ${go}
       </div>
     </div>
   </article>`;
 }
-
 
 // Action sheet with secondary order actions (⋯)
 function openOpCardMenu(id,isOperator){
@@ -10559,6 +10543,9 @@ function _roFlowPath(orders){
 }
 function _roHeader(data,isOperator){
   const active=data.filter(o=>!['delivered','cancelled','returned','refused'].includes(o.status));
+  if(isOperator){const sb=document.getElementById('opPageSub');const t=document.getElementById('tab-operator');
+    if(sb&&document.getElementById('emp-subtab-operator')&&document.getElementById('emp-subtab-operator').style.display!=='none')sb.textContent=active.length+' طلب شغّال · اليوم';
+    return '';}
   const today=new Date(); today.setHours(0,0,0,0);
   const isToday=o=>{const t=o.createdAt&&o.createdAt.toDate?o.createdAt.toDate():null;return t&&t>=today;};
   const doneToday=data.filter(o=>o.status==='delivered'&&isToday(o));
@@ -10720,6 +10707,7 @@ function loadOperatorOrders(){
       _opOrdersAllData=newData;
       _updateFrameGalleryCount();
       _renderOpOrdersView();
+      if(_opHomeActive)_ophPaint();
       // 🩺 مخزون أي طلب انقطعت مزامنته بيتصلّح (كل ٥ دقايق بالكتير)، وحجوزات كتالوج عالقة بترجع
       setTimeout(()=>{_stockHeal(_opOrdersAllData);_catSweep();},4000);
       if(_tvModeActive)_renderTVMode();
@@ -10793,7 +10781,7 @@ function toggleOpSelectMode(){
   if(!_opSelectMode){_opSelectedIds.clear();}
   const btn=document.getElementById('opSelectModeBtn');
   const bar=document.getElementById('opBulkBar');
-  if(btn){btn.style.background=_opSelectMode?'#22211F':'#fff';btn.style.color=_opSelectMode?'#fff':'#555';btn.style.borderColor=_opSelectMode?'#22211F':'#ebebeb';btn.textContent=_opSelectMode?'✕ إلغاء التحديد':'☑ تحديد للطباعة';}
+  if(btn){btn.classList.toggle('on',_opSelectMode);btn.style.background=_opSelectMode?'#22211F':'#fff';btn.style.color=_opSelectMode?'#fff':'#555';btn.style.borderColor=_opSelectMode?'#22211F':'#ebebeb';btn.textContent=_opSelectMode?'✕ إلغاء التحديد':'☑ تحديد للطباعة';}
   if(bar){bar.style.display=_opSelectMode?'flex':'none';}
   _renderOpOrdersView();
 }
@@ -13372,21 +13360,135 @@ const _OPF_IC={work:'<path d="M8 4h8v3H8zM6 5.5H5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1
   money:'<path d="M3 7h18v12H3zM3 11h18M7 15h3"/>',cat:'<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
   team:'<path d="M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>'};
 const _opNoEmo=s=>String(s||'').replace(/^[^\p{L}\p{N}]+/u,'').trim()||String(s||'');
+// عناوين الصفحات (كلمة + كلمة ملوّنة)
+const _OP_TTL={oporders:['الطلبات'],sales:['المبيعات'],reps:['المناديب'],balance:['الرصيد'],expenses:['المصاريف'],daysheet:['الكشف','اليومي'],
+  empwages:['أجور','الموظفين'],products:['المنتجات'],stores:['المتاجر'],workers:['الموظفين'],emppoints:['نقاط','الموظفين'],settings:['الإعدادات']};
+const _OPH_IC={qr:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>',
+  truck:'<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  dots:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'};
+const _ophSvg=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 function _renderOpTabs(active){
-  const fam=_opFamOf(active);
-  const fb=document.getElementById('opFamilyBar');
-  if(fb) fb.innerHTML=OP_FAM.map(f=>{
-    const on=f.k===fam.k;
-    return `<button type="button" class="opf${on?' on':''}" onclick="opFamily('${f.k}')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${_OPF_IC[f.k]||''}</svg>${_opNoEmo(f.label)}</button>`;
-  }).join('');
+  const home=active==='@home';
+  const fam=home?null:_opFamOf(active);
+  document.querySelectorAll('#opNav [data-f]').forEach(b=>{const on=home?b.dataset.f==='home':b.dataset.f===fam.k;
+    b.classList.toggle('on',on);b.setAttribute('aria-current',on?'page':'false');});
   const tb=document.getElementById('opTabBar');
-  if(tb) tb.innerHTML=fam.tabs.map(([t,lbl,act])=>{
-    const on=t===active;
-    const id=t[0]==='@'?'':`id="optab-btn-${t}" `;
-    const go=act?act.replace(/"/g,'&quot;'):`switchOpTab('${t}')`;
-    return `<button type="button" ${id}class="opt${on?' on':''}" onclick="${go}">${_opNoEmo(lbl)}${t==='@catreq'?`<span class="catAdmCnt" style="${_catAdm.reqs.length?'':'display:none;'}background:#A8473A;color:#fff;border-radius:999px;padding:0 6px;font-size:.72rem;font-weight:800;">${_catAdm.reqs.length}</span>`:''}</button>`;
-  }).join('');
+  if(tb){tb.style.display=home?'none':'';
+    if(!home) tb.innerHTML=fam.tabs.map(([t,lbl,act])=>{
+      const on=t===active;
+      const id=t[0]==='@'?'':`id="optab-btn-${t}" `;
+      const go=act?act.replace(/"/g,'&quot;'):`switchOpTab('${t}')`;
+      return `<button type="button" ${id}class="opt${on?' on':''}" onclick="${go}">${_opNoEmo(lbl)}${t==='@catreq'?`<span class="catAdmCnt" style="${_catAdm.reqs.length?'':'display:none;'}background:#A8473A;color:#fff;border-radius:999px;padding:0 6px;font-size:.72rem;font-weight:800;">${_catAdm.reqs.length}</span>`:''}</button>`;
+    }).join('');}
+  const ph=document.getElementById('opPageHead');
+  if(ph){ph.style.display=home?'none':'';
+    if(!home){
+      const T=_OP_TTL[active]||[_opNoEmo(((fam.tabs.find(x=>x[0]===active)||[])[1])||fam.label)];
+      const h=document.getElementById('opPageTitle');if(h)h.innerHTML=T.length>1?`${T[0]} <em>${T.slice(1).join(' ')}</em>`:T[0];
+      const sub=document.getElementById('opPageSub');
+      if(sub){if(active==='oporders'){const n=(_opOrdersAllData||[]).filter(o=>!['delivered','cancelled','returned','refused'].includes(o.status)).length;sub.textContent=n?n+' طلب شغّال · اليوم':'';}
+        else sub.textContent=_opNoEmo(fam.label)+' · حساب المشغل';}
+      const acts=document.getElementById('opPageActs');
+      if(acts)acts.innerHTML=active==='oporders'
+        ?`<button type="button" class="rb" onclick="openQRScanner()" aria-label="مسح QR">${_ophSvg(_OPH_IC.qr)}</button>`
+         +`<button type="button" class="rb sage" onclick="openBatchDistributeModal()" aria-label="وزّع على المناديب">${_ophSvg(_OPH_IC.truck)}</button>`
+         +`<button type="button" class="rb" onclick="opTools(true)" aria-label="أدوات الطلبات">${_ophSvg(_OPH_IC.dots)}</button>`:'';
+    }
+  }
+  const fab=document.getElementById('opFab');if(fab)fab.hidden=active!=='oporders';
 }
+// ═══ الرئيسية «يومك بالأرقام» ═══
+let _opHomeActive=false;
+const _OP_PANELS=['emp-subtab-operator','optab-products','optab-stores','optab-sales','optab-balance','optab-reps','emp-subtab-daysheet','emp-subtab-workers','emp-subtab-empwages','emp-subtab-expenses','emp-subtab-emppoints','emp-subtab-settings'];
+function opGoHome(){
+  _opHomeActive=true;
+  try{_catAdmWatch();_rwWatch();}catch(e){}
+  _renderOpTabs('@home');
+  _OP_PANELS.forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
+  const h=document.getElementById('op-home');if(h)h.style.display='block';
+  if(typeof _todaySalesUnsub!=='undefined'&&_todaySalesUnsub){_todaySalesUnsub();_todaySalesUnsub=null;}
+  if(!_opOrdersUnsub)loadOperatorOrders();
+  _ophPaint();_ophLoad();
+  try{document.getElementById('adminPanel').scrollTo(0,0);}catch(e){}
+}
+// من مربعات الرئيسية: افتح الطلبات على مرحلة معيّنة
+function opHomeFilter(k){
+  switchOpTab('oporders');
+  const b=[...document.querySelectorAll('#opOrdersChips .order-stab')].find(x=>(x.getAttribute('onclick')||'').includes("'"+k+"'"));
+  setOpOrderFilter(k,b||null);
+}
+function opHeadSearch(){
+  const t=document.getElementById('tab-operator');
+  if(t&&!t.classList.contains('active'))switchAdminTab('operator');
+  switchOpTab('oporders');
+  setTimeout(()=>{const i=document.getElementById('opOrderSearch');if(i){i.focus();try{i.scrollIntoView({block:'center'});}catch(e){}}},120);
+}
+function opTools(open){const s=document.getElementById('opToolsSheet');if(s)s.classList.toggle('on',!!open);}
+function admMenu(e){
+  if(e)e.stopPropagation();
+  const m=document.getElementById('admMenu');if(!m)return;
+  const show=m.hidden;m.hidden=!show;
+  if(show){
+    const dx=document.getElementById('admin-tab-btn-dxf'),mi=document.getElementById('admMenuDxf');
+    if(mi)mi.hidden=!dx||dx.style.display==='none';
+    setTimeout(()=>document.addEventListener('click',()=>{m.hidden=true;},{once:true}),0);
+  }
+}
+let _oph={sales:null,staff:null,neg:null,busy:false,at:0};
+// مبيعات اليوم بنفس حساب «كشف المبيعات» (صفوف اليوم المسلّمة غير المرتجعة) — قراءة بس
+async function _ophLoad(force){
+  if(_oph.busy)return;
+  if(!force&&_oph.sales&&Date.now()-_oph.at<60000){_ophPaint();return;}
+  _oph.busy=true;
+  const T=jordanDateStr();
+  try{
+    const [ss,as]=await Promise.all([
+      db.collection('operator_sales').where('date','==',T).get().catch(()=>null),
+      db.collection('attendance').where('date','==',T).get().catch(()=>null)]);
+    if(ss){
+      const rows=ss.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.delivered!==false&&x.returned!==true&&(Number(x.qty)||0)>0);
+      const tot={qty:0,sell:0,cost:0,profit:0},G={};
+      rows.forEach(x=>{const n=_ds2Nums(x);['qty','sell','cost','profit'].forEach(k=>tot[k]+=n[k]);
+        const k=x.productId||x.productName||'?';const g=G[k]||(G[k]={id:x.productId||'',name:x.productName||((_prodById(x.productId)||{}).name)||'—',qty:0});g.qty+=n.qty;});
+      _oph.sales={tot,best:Object.values(G).sort((p,q)=>q.qty-p.qty)[0]||null};
+    }
+    if(as){
+      const on=[];
+      as.docs.forEach(d=>{const v=d.data()||{};const S=Array.isArray(v.sessions)?v.sessions:(v.checkIn?[{in:v.checkIn,out:v.checkOut||null}]:[]);
+        const L=S[S.length-1];if(L&&L.in&&!L.out)on.push(String(v.employeeName||'').trim());});
+      _oph.staff=on;
+    }
+  }catch(e){console.warn('_ophLoad',e);}
+  try{await loadColorLibrary();if(!_opProductsList.length)await loadOpProducts();_oph.neg=_hqProds().reduce((t,x)=>t+(x.st.neg||[]).length,0);}catch(e){}
+  _oph.busy=false;_oph.at=Date.now();
+  _ophPaint();
+}
+function _ophPaint(){
+  const H=document.getElementById('op-home');if(!H)return;
+  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+  const T=jordanDateStr(),O=_opOrdersAllData||[],S=_oph.sales;
+  set('ophSales',S?_ds2F(S.tot.sell):'—');
+  const nToday=O.filter(o=>o.date===T).length;
+  set('ophSub',S?`ربح ${_ds2F(S.tot.profit)} · ${nToday} طلب اليوم`:(_oph.busy?'عم نحسب…':`${nToday} طلب اليوم`));
+  const bc=document.getElementById('ophBest');
+  if(bc){const b=S&&S.best&&S.best.qty>0?S.best:null;bc.hidden=!b;
+    if(b){const img=_roImg({id:b.id,name:b.name});
+      bc.innerHTML=`${img?`<img loading="lazy" decoding="async" src="${_roEsc(img)}" alt="" onerror="${_RO_IMGERR}">`:`<div class="ph">${_ophSvg('<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>')}</div>`}<small>الأكثر طلباً اليوم</small><b>${_roEsc(b.name)}</b><span>${Math.round(b.qty*100)/100} حبّة</span>`;}}
+  const sc=document.getElementById('ophStaff');
+  if(sc){const L=_oph.staff||[];sc.hidden=!L.length;
+    if(L.length){const C=['#E4D6C6','#CFD8C8','#E9D2CB'];
+      sc.innerHTML=`<i>${L.slice(0,3).map((n,i)=>`<b style="background:${C[i%3]};">${_roEsc((n||'؟').charAt(0))}</b>`).join('')}</i>${L.length} بالدوام هلّق`;}}
+  const act=O.filter(o=>!['delivered','cancelled','returned','refused'].includes(o.status)).length;
+  set('ophActive',_opOrdersUnsub||O.length?act:'—');
+  set('ophCat',(_catAdm&&_catAdm.reqs)?_catAdm.reqs.length:'—');
+  set('ophNeg',_oph.neg==null?'—':_oph.neg);
+  set('ophWay',_opOrdersUnsub||O.length?O.filter(o=>['delivering','queued','waiting_rep'].includes(o.status)).length:'—');
+  const rw=document.getElementById('ophRw');
+  if(rw){const n=_rw.loaded?_rwSplit().back.length:0;rw.hidden=!n;if(n)set('ophRwT',`${n} ${n===1?'زبون':'زباين'} بستنوا ألوان رجعت`);}
+  const rv=document.getElementById('ophRev');
+  if(rv){const n=O.filter(o=>o.needsReview).length;rv.hidden=!n;if(n)set('ophRevT',`${n} طلب بدّه مراجعة`);}
+}
+window.opGoHome=opGoHome;window.opHomeFilter=opHomeFilter;window.opHeadSearch=opHeadSearch;window.opTools=opTools;window.admMenu=admMenu;
 window.opFamily=opFamily;
 
 // ═════════ 🛍️ طلبات كتالوج المنتجات — للأدمن ═════════
@@ -13409,6 +13511,7 @@ function _catAdmWatch(){
 }
 function _catAdmBadge(){
   const n=_catAdm.reqs.length;
+  if(_opHomeActive)try{_ophPaint();}catch(e){}
   document.querySelectorAll('.catAdmCnt').forEach(e=>{e.textContent=n;e.style.display=n?'':'none';});
   const b=document.getElementById('opCatBanner');if(!b)return;
   if(!n){b.style.display='none';b.innerHTML='';return;}
@@ -13639,6 +13742,7 @@ function _rwPaint(){
         <span style="color:#2F6B45;font-weight:900;font-size:.85rem;">افتح ←</span></button>`;}
   }
   if(document.getElementById('rwModal'))_rwSheet();
+  if(_opHomeActive)try{_ophPaint();}catch(e){}
 }
 async function openRestockWaits(){
   if(!_currentAdminUser){toast('للإدارة بس');return;}
@@ -13789,6 +13893,7 @@ async function sfApply(remove){
 }
 window.openSaleFix=openSaleFix;window.sfApply=sfApply;
 function switchOpTab(tab){
+  _opHomeActive=false;{const h=document.getElementById('op-home');if(h)h.style.display='none';}
   _catAdmWatch();_rwWatch();if(_sf.list===null)_sfLoad();
   _renderOpTabs(tab);
   const allTabs=['oporders','products','stores','sales','balance','reps','daysheet','workers','empwages','expenses','emppoints','settings'];
@@ -21685,6 +21790,7 @@ let _empGroupByArea=false,_opGroupByArea=false;
 let _empKanbanBoardView=false,_opKanbanBoardView=false;
 
 function _styleToggleBtn(btn,active){
+  btn.classList.toggle('on',!!active);
   btn.style.background=active?'#22211F':'#fff';
   btn.style.color=active?'#fff':'#555';
   btn.style.borderColor=active?'#22211F':'#ebebeb';
