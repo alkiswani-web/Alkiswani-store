@@ -588,7 +588,7 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
       <button class="ib" id="shBack" data-home="1" aria-label="رجوع"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
       <div class="shlinks" id="shLinks"></div>
     </div>
-    <button class="lg" data-home="1" aria-label="الكسواني روزميري — الرئيسية"><b>الكسواني</b><small>ROSEMARY</small></button>
+    <button class="lg" data-home="1" aria-label="روزميري — الرئيسية"><b>روزميري</b><small>ROSEMARY</small></button>
     <div class="sht-l">
       <a id="shStaff" href="/admin.html" aria-label="لوحة الشغل" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16v11H4zM9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 13h16"/></svg>لوحتي</a>
       <button class="ib" id="shShare" aria-label="شارك المنتج"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button>
@@ -603,7 +603,7 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
   </div>
   <header class="hero">
     <button class="back" id="back" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>كل المنتجات</button>
-    <div class="brand" id="brand">الكسواني <small>ROSEMARY</small></div>
+    <div class="brand" id="brand">روزميري <small>ROSEMARY</small></div>
     <div class="pimg" id="pImg" hidden><i></i></div>
     <div class="psh">
       <div class="pt">
@@ -1637,7 +1637,7 @@ function shopAfter(all){
   $('#shAfter').innerHTML=`<div class="shduo">${fd?`<button class="shfd" data-fdgo="${esc(y.id)}"><span class="t"><small>مكتشف الألوان</small><b>ما لقيت لونك؟ صوّر الكبّة ومنلاقيه</b><span class="go3">جرّبه<i class="ci">${IC.camera}</i></span></span><span class="d3" aria-hidden="true">${dots}</span></button>`:''}
     <div class="shtr"><b>طلبك وين وصل؟</b><p>${has?'حالة طلباتك بتتحدّث لحالها — من «وصل» لحد «وصلك».':'بعد ما تطلب من هون، بتشوف حالة طلبك على نفس الجوال خطوة بخطوة.'}</p>
       ${has?`<button class="go3" data-shn="mine">شوف طلباتي<i class="ci">${IC.arrow}</i></button>`:`<a class="go3" href="${wa}" target="_blank" rel="noopener">اسألنا واتساب<i class="ci">${IC.chat}</i></a>`}</div></div>
-    <footer class="shft"><div class="br"><b>الكسواني</b><small>ROSEMARY</small></div>
+    <footer class="shft"><div class="br"><b>روزميري</b><small>ROSEMARY</small></div>
       <p>صوف ومستلزمات تنسيق، ورد ومباخر وهدايا — بنوصّل لكل الأردن.</p>
       <div class="lk"><button data-shn="cats">الأقسام</button><button data-shn="mine">طلباتي</button>${fd?`<button data-fdgo="${esc(y.id)}">مكتشف الألوان</button>`:''}<a href="${wa}" target="_blank" rel="noopener">تواصل</a></div>
       <a class="wa2" href="${wa}" target="_blank" rel="noopener">${IC.chat}احكي معنا واتساب</a>
@@ -1715,7 +1715,7 @@ function menu(o){const m=$('#shNav');if(!m)return;o=o==null?!m.classList.contain
 async function shareProd(){
   const p=PR[CUR];if(!p)return;
   const u=location.origin+'/?p='+encodeURIComponent(CUR);
-  try{if(navigator.share){await navigator.share({title:p.name||'',text:(p.name||'')+' — الكسواني روزميري',url:u});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  try{if(navigator.share){await navigator.share({title:p.name||'',text:(p.name||'')+' — روزميري',url:u});return;}}catch(e){if(e&&e.name==='AbortError')return;}
   try{await navigator.clipboard.writeText(u);toast('📋 نسخنا رابط المنتج');}catch(e){window.prompt('انسخ رابط المنتج:',u);}
 }
 
