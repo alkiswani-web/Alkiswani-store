@@ -2630,14 +2630,14 @@ function _empDockSync(){
   const q=_empOrderCart.reduce((a,i)=>a+(Number(i.qty)||0),0);
   const mi=document.getElementById('empDockMiss');
   if(mi){mi.className=ms.length?'no':'';
-    mi.textContent=ms.length?'⚠️ ناقص: '+ms.join(' · '):(q+' قطعة · '+(document.getElementById('emp_area')?.value||'')+' · جاهزة للختم ✓');}
+    mi.textContent=ms.length?'ناقص: '+ms.join(' · '):(q+' قطعة · '+(document.getElementById('emp_area')?.value||'')+' · جاهزة للختم ✓');}
   const b=document.getElementById('empSubmitBtn');
   if(b)b.classList.toggle('dim',ms.length>0);
   const cs=document.getElementById('empCustState');
   if(cs){const ok=!ms.some(x=>['رقم الزبون','المحافظة','العنوان'].includes(x));
-    cs.textContent=ok?'✓ مكتمل':'الرقم · المحافظة · العنوان';cs.style.color=ok?'#166534':'#b45309';}
+    cs.textContent=ok?'✓ مكتمل':'الرقم · المحافظة · العنوان';cs.style.color=ok?'#2F6B45':'#7A5A1E';}
   const ct=document.getElementById('empCartState');
-  if(ct){ct.textContent=q?q+' قطعة':'فاضية';ct.style.color=q?'#166534':'#b45309';}
+  if(ct){ct.textContent=q?q+' قطعة':'فاضية';ct.style.color=q?'#2F6B45':'#7A5A1E';}
 }
 function empOpenProdDrawer(){
   const d=document.getElementById('empProdDrawer');if(!d)return;
@@ -2734,13 +2734,15 @@ async function openEmpPanel(){
   {const lo=document.getElementById('empLogoutBtn');if(lo)lo.style.display=_empCurrentUser.adminProxy?'none':'';}
   const lbl=document.getElementById('empNameLabel');
   if(lbl)lbl.textContent=_empCurrentUser.displayName||_empCurrentUser.username;
+  {const hn=document.getElementById('empHeroName');if(hn)hn.textContent=String(_empCurrentUser.displayName||_empCurrentUser.username||'').trim().split(/\s+/)[0]||'';}
   _empLinkPaint();
   const isDelivery=_empCurrentUser.permissions?.isDelivery||false;
   const isQRViewer=_empCurrentUser.permissions?.isQRViewer||false;
   // كان بيدوّر على العنوان بلونه (c9a84c) — والعنوان الجديد إله معرّف
   const titleEl=document.getElementById('empPanelTitle');
-  if(titleEl)titleEl.textContent=isQRViewer?'📷 ماسح الطلبات':isDelivery?'🚀 تسليم مبيعات':'📦 تسجيل الطلبات';
+  if(titleEl)titleEl.textContent=isQRViewer?'ماسح الطلبات':isDelivery?'تسليم مبيعات':'تسجيل الطلبات';
   document.getElementById('empNormalOrderSection').style.display=(!isDelivery&&!isQRViewer)?'block':'none';
+  {const _hero=document.getElementById('empHero');if(_hero)_hero.style.display=(!isDelivery&&!isQRViewer)?'':'none';}
   const _addCard=document.getElementById('empAddOrderCard');
   const _canAdd=_empCan('canAddOrders');
   if(_addCard)_addCard.style.display=_canAdd?'':'none';
@@ -2748,7 +2750,7 @@ async function openEmpPanel(){
   if(_dock)_dock.style.display=(!isDelivery&&!isQRViewer&&_canAdd)?'block':'none';
   _empBillHead();
   const _myTitle=document.getElementById('empMyOrdersTitle');
-  if(_myTitle)_myTitle.textContent=_empCan('canViewAll')?'📚 كل البوالص':'📚 بوالصي';
+  if(_myTitle)_myTitle.textContent=_empCan('canViewAll')?'كل الطلبات':'طلباتي';
   document.getElementById('empDeliverySection').style.display=isDelivery?'block':'none';
   // «مسح QR + تسجيل طلبات»: نفس زرّ الماسح بس فوق البوليصة، وبلا العنوان الكبير
   const _scanToo=!isQRViewer&&!isDelivery&&_empCan('canScanQR');
@@ -2844,7 +2846,7 @@ function _renderEmpCategoryChips(){
   if(!cats.length){wrap.innerHTML='';return;}
   wrap.innerHTML=['الكل',...cats].map(c=>{
     const isActive=c==='الكل'?!_empProductCategoryFilter:_empProductCategoryFilter===c;
-    return `<button onclick="filterEmpProductCategory('${c==='الكل'?'':c}')" style="padding:5px 13px;border-radius:20px;border:1.5px solid ${isActive?'#1a3a2a':'#e5e7eb'};background:${isActive?'#1a3a2a':'#fff'};color:${isActive?'#fff':'#374151'};font-family:'Tajawal',sans-serif;font-size:0.78rem;font-weight:${isActive?'700':'400'};cursor:pointer;white-space:nowrap;">${c}</button>`;
+    return `<button type="button" class="em-chip${isActive?' on':''}" onclick="filterEmpProductCategory('${c==='الكل'?'':c}')">${c}</button>`;
   }).join('');
 }
 
@@ -2872,11 +2874,11 @@ function renderEmpProductPicker(){
   grid.innerHTML=prods.map(p=>{
     const img=p.imageDataUrl||(p.images&&p.images[0])||p.img||'';
     const isSelected=_selectedEmpProductId===p.id;
-    return `<div onclick="selectEmpProduct('${p.id}')" id="emp_prod_card_${p.id}" style="cursor:pointer;border-radius:10px;padding:8px;border:2px solid ${isSelected?'#1a3a2a':'#e5e7eb'};background:${isSelected?'#f0fdf4':'#fff'};display:flex;flex-direction:column;align-items:center;gap:5px;transition:border-color 0.15s;">
-      ${img?`<img loading="lazy" decoding="async" src="${img}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;">`:`<div style="width:64px;height:64px;background:#f3f4f6;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">📦</div>`}
-      <div style="font-size:0.76rem;font-weight:700;color:#1a3a2a;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${p.name}</div>
-      <div style="font-size:0.72rem;color:#166534;font-weight:600;">${(p.sellPrice||0).toFixed(2)} د.أ</div>
-      ${isSelected?'<div style="font-size:0.7rem;color:#1a3a2a;font-weight:800;">✓ مختار</div>':''}
+    return `<div onclick="selectEmpProduct('${p.id}')" id="emp_prod_card_${p.id}" class="em-pc${isSelected?' on':''}" role="button" tabindex="0">
+      ${img?`<img loading="lazy" decoding="async" src="${img}" alt="">`:`<div class="ph"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/></svg></div>`}
+      <b>${p.name}</b>
+      <span>${(p.sellPrice||0).toFixed(2)} د.أ</span>
+      ${isSelected?'<em>✓ مختار</em>':''}
     </div>`;
   }).join('');
 }
@@ -2899,7 +2901,7 @@ function selectEmpProduct(id){
   if(nameEl) nameEl.textContent=prod.name||'';
   if(priceEl) priceEl.textContent=(prod.sellPrice||0).toFixed(2)+' د.أ / وحدة';
   const img=prod.imageDataUrl||(prod.images&&prod.images[0])||prod.img||'';
-  if(imgWrap) imgWrap.innerHTML=img?`<img loading="lazy" decoding="async" src="${img}" style="width:42px;height:42px;object-fit:cover;border-radius:7px;border:1px solid #86efac;">`:'';
+  if(imgWrap) imgWrap.innerHTML=img?`<img loading="lazy" decoding="async" src="${img}" alt="">`:'';
 }
 
 function selectEmpColor(color,btn){
@@ -3455,13 +3457,13 @@ function _cnGridHtml(codes,sel,fn,i,small,own,prod){
     const left=stock==null?null:stock-q;
     const dry=left!=null&&left<=0;
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;${dry&&!on?'opacity:.58;':''}">
-      <button onclick="${fn}(${i},${n},1)" style="${_cnIsSize(prod)?`min-width:${box}px;padding:0 7px;`:`width:${box}px;padding:0;`}height:${box}px;border-radius:10px;border:2px solid ${on?'#2563eb':dry?'#fca5a5':'#cbd5e1'};background:${on?'#2563eb':'#fff'};color:${on?'#fff':'#374151'};font-weight:900;font-size:${small?'0.76rem':'0.82rem'};cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;">${_clrEsc(_cnTag(prod,n))}</button>
+      <button class="cnb own${on?' on':''}" onclick="${fn}(${i},${n},1)" style="${_cnIsSize(prod)?`min-width:${box}px;padding:0 7px;`:`width:${box}px;padding:0;`}height:${box}px;border-radius:10px;border:2px solid ${on?'#2563eb':dry?'#fca5a5':'#cbd5e1'};background:${on?'#2563eb':'#fff'};color:${on?'#fff':'#374151'};font-weight:900;font-size:${small?'0.76rem':'0.82rem'};cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;">${_clrEsc(_cnTag(prod,n))}</button>
       ${left==null?'<div style="height:11px;"></div>'
         :`<div style="font-size:0.6rem;font-weight:800;line-height:11px;height:11px;color:${left<=0?'#dc2626':left<=2?'#b45309':'#166534'};">${left<=0?'خلص':'متوفر '+left}</div>`}
       ${on?`<div style="display:flex;align-items:center;gap:3px;">
-        <button onclick="${fn}(${i},${n},-1)" style="width:17px;height:17px;border:none;background:#fee2e2;color:#dc2626;border-radius:4px;cursor:pointer;font-weight:900;font-size:0.68rem;line-height:1;">−</button>
-        <span style="font-size:0.7rem;font-weight:800;color:#2563eb;min-width:11px;text-align:center;">${q}</span>
-        <button onclick="${fn}(${i},${n},1)" style="width:17px;height:17px;border:none;background:#dbeafe;color:#1e40af;border-radius:4px;cursor:pointer;font-weight:900;font-size:0.68rem;line-height:1;">+</button>
+        <button class="cnq" onclick="${fn}(${i},${n},-1)" style="width:17px;height:17px;border:none;background:#fee2e2;color:#dc2626;border-radius:4px;cursor:pointer;font-weight:900;font-size:0.68rem;line-height:1;">−</button>
+        <span class="cnqn" style="font-size:0.7rem;font-weight:800;color:#2563eb;min-width:11px;text-align:center;">${q}</span>
+        <button class="cnq" onclick="${fn}(${i},${n},1)" style="width:17px;height:17px;border:none;background:#dbeafe;color:#1e40af;border-radius:4px;cursor:pointer;font-weight:900;font-size:0.68rem;line-height:1;">+</button>
       </div>`:'<div style="height:17px;"></div>'}
     </div>`;
   }).join('');
@@ -3472,15 +3474,15 @@ function _cnGridHtml(codes,sel,fn,i,small,own,prod){
     // انجرد وصفّر = خالصٌ فعلاً، حتى لو حالته لسا «شغّال»
     const dry=!!(c&&c.counted===true&&(Number(c.qty)||0)<=0);
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;${(dead||dry)&&!on?'opacity:.58;':''}">
-      <button onclick="${fn}(${i},${n},1)" data-cn="${n}" data-st="${st}" title="${_clrName(n)}" style="position:relative;display:grid;place-items:center;width:${box}px;height:${box}px;border-radius:10px;border:2px solid ${on?'#2563eb':(hex||(c&&c.img))?'rgba(0,0,0,.18)':'#cbd5e1'};${_clrFace(c)}cursor:pointer;font-family:'Tajawal',sans-serif;padding:0;box-shadow:${on?'0 0 0 2px #bfdbfe':'none'};overflow:hidden;">
+      <button class="cnb${on?' on':''}" onclick="${fn}(${i},${n},1)" data-cn="${n}" data-st="${st}" title="${_clrName(n)}" style="position:relative;display:grid;place-items:center;width:${box}px;height:${box}px;border-radius:10px;border:2px solid ${on?'#2563eb':(hex||(c&&c.img))?'rgba(0,0,0,.18)':'#cbd5e1'};${_clrFace(c)}cursor:pointer;font-family:'Tajawal',sans-serif;padding:0;box-shadow:${on?'0 0 0 2px #bfdbfe':'none'};overflow:hidden;">
         ${_clrNumChip(c,n,small?'0.66rem':'0.78rem')}${dead?`<span style="position:absolute;top:1px;left:1px;font-size:0.68rem;line-height:1;filter:drop-shadow(0 0 1px #fff);">${st==='out'?'🟡':'⚫️'}</span>`:''}
       </button>
       <div style="font-size:0.6rem;color:${dead?'#9ca3af':'#4b5563'};max-width:${box+14}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;${dead?'text-decoration:line-through;':''}">${(c&&c.name)?c.name:'—'}</div>
       ${_clrQtyLine(c)}
       ${on?`<div style="display:flex;align-items:center;gap:3px;">
-        <button onclick="${fn}(${i},${n},-1)" style="width:17px;height:17px;border:none;background:#fee2e2;color:#dc2626;border-radius:4px;cursor:pointer;font-weight:900;font-size:0.68rem;line-height:1;">−</button>
-        <span style="font-size:0.7rem;font-weight:800;color:#2563eb;min-width:11px;text-align:center;">${q}</span>
-        <button onclick="${fn}(${i},${n},1)" style="width:17px;height:17px;border:none;background:#dbeafe;color:#1e40af;border-radius:4px;cursor:pointer;font-weight:900;font-size:0.68rem;line-height:1;">+</button>
+        <button class="cnq" onclick="${fn}(${i},${n},-1)" style="width:17px;height:17px;border:none;background:#fee2e2;color:#dc2626;border-radius:4px;cursor:pointer;font-weight:900;font-size:0.68rem;line-height:1;">−</button>
+        <span class="cnqn" style="font-size:0.7rem;font-weight:800;color:#2563eb;min-width:11px;text-align:center;">${q}</span>
+        <button class="cnq" onclick="${fn}(${i},${n},1)" style="width:17px;height:17px;border:none;background:#dbeafe;color:#1e40af;border-radius:4px;cursor:pointer;font-weight:900;font-size:0.68rem;line-height:1;">+</button>
       </div>`:'<div style="height:17px;"></div>'}
     </div>`;
   }).join('');
@@ -7630,16 +7632,16 @@ function _cbShowBanner(b){
   const line=(rows,ic)=>rows.slice(0,6).map(r=>ic+' '+(r.p||'')+' · '+r.n).join(' &nbsp;·&nbsp; ');
   el.setAttribute('data-id',b.id);
   el.style.display='block';
-  el.innerHTML=`<div style="display:flex;align-items:flex-start;gap:9px;">
+  el.innerHTML=`<div class="em-cb" style="display:flex;align-items:flex-start;gap:9px;">
     <div style="flex:1;min-width:0;text-align:right;">
-      <div style="font-size:0.85rem;font-weight:900;color:#166534;">🎨 تحديث الألوان — ${bits.join(' · ')}</div>
-      <div style="font-size:0.72rem;color:#374151;margin-top:3px;line-height:1.75;">
+      <b>تحديث الألوان — ${bits.join(' · ')}</b>
+      <small>
         ${line(b.arrived||[],'🆕')}${(b.arrived||[]).length&&(b.finished||[]).length?'<br>':''}${line(b.finished||[],'❌')}
-      </div>
-      ${b.note?`<div style="font-size:0.72rem;color:#92400e;margin-top:3px;">📝 ${_clrEsc(b.note)}</div>`:''}
-      <div style="display:flex;gap:6px;margin-top:7px;">
-        <button onclick="cbOpenFromBanner()" style="padding:6px 14px;background:#166534;color:#fff;border:none;border-radius:8px;font-family:'Tajawal',sans-serif;font-size:0.76rem;font-weight:800;cursor:pointer;">🎨 شوف الألوان</button>
-        <button onclick="cbDismiss()" style="padding:6px 12px;background:#fff;color:#374151;border:1.5px solid #d1d5db;border-radius:8px;font-family:'Tajawal',sans-serif;font-size:0.76rem;font-weight:700;cursor:pointer;">تمام</button>
+      </small>
+      ${b.note?`<small class="nt">📝 ${_clrEsc(b.note)}</small>`:''}
+      <div class="em-acts">
+        <button type="button" class="em-btn sage" onclick="cbOpenFromBanner()">شوف الألوان</button>
+        <button type="button" class="em-btn" onclick="cbDismiss()">تمام</button>
       </div>
     </div>
   </div>`;
@@ -8222,9 +8224,9 @@ function onEmpPhoneInput(val){
         .limit(6).get();
       if(snap.empty){if(box)box.style.display='none';return;}
       const items=snap.docs.map(d=>({id:d.id,...d.data()}));
-      box.innerHTML=items.map(c=>`<div onclick='applyEmpCustomer(${JSON.stringify({phone:c.id,name:c.name||'',address:c.address||'',area:c.area||''}).replace(/'/g,"&#39;")})' style="padding:9px 11px;border-bottom:1px solid #f3f4f6;cursor:pointer;" onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='#fff'">
-        <div style="font-weight:700;font-size:0.85rem;color:#1a3a2a;">${c.name||'زبون'} <span style="direction:ltr;color:#6b7280;font-weight:600;">${c.id}</span></div>
-        ${c.address?`<div style="font-size:0.72rem;color:#9ca3af;">📍 ${c.address}</div>`:''}
+      box.innerHTML=items.map(c=>`<div class="em-sug" role="button" tabindex="0" onclick='applyEmpCustomer(${JSON.stringify({phone:c.id,name:c.name||'',address:c.address||'',area:c.area||''}).replace(/'/g,"&#39;")})'>
+        <b>${c.name||'زبون'} <span>${c.id}</span></b>
+        ${c.address?`<small>${c.address}</small>`:''}
       </div>`).join('');
       box.style.display='block';
     }catch(e){if(box)box.style.display='none';}
@@ -8255,13 +8257,13 @@ async function _empShowCRM(phone){
     const lo=sorted[0];
     if(lo){last=(lo.products&&lo.products[0]?.name)||lo.productName||'';}
     // تقييم
-    let badge,bg,bord;
-    if(bad>=2&&bad>=delivered){badge='🔴 زبون يرفض كثيراً ('+bad+' مرتجع/ملغي)';bg='#fef2f2';bord='#fecaca';}
-    else if(delivered>=3){badge='🟢 زبون ممتاز — '+delivered+' طلب مستلَم';bg='#f0fdf4';bord='#bbf7d0';}
-    else{badge='🔵 زبون مسجّل — '+total+' طلب سابق';bg='#eff6ff';bord='#bfdbfe';}
-    banner.innerHTML=`<div style="background:${bg};border:1.5px solid ${bord};border-radius:9px;padding:9px 11px;font-size:0.78rem;color:#374151;">
-      <div style="font-weight:700;margin-bottom:2px;">${badge}</div>
-      <div style="font-size:0.72rem;color:#6b7280;">📦 الكل: ${total} · ✅ مستلَم: ${delivered}${bad?` · ↩️ راجع/ملغي: ${bad}`:''}${last?` · 🏷 آخر منتج: ${last}`:''}</div>
+    let badge,cls;
+    if(bad>=2&&bad>=delivered){badge='زبون يرفض كثيراً ('+bad+' مرتجع/ملغي)';cls='bad';}
+    else if(delivered>=3){badge='زبون ممتاز — '+delivered+' طلب مستلَم';cls='good';}
+    else{badge='زبون مسجّل — '+total+' طلب سابق';cls='';}
+    banner.innerHTML=`<div class="em-crm ${cls}">
+      <b>${badge}</b>
+      <small>الكل: ${total} · مستلَم: ${delivered}${bad?` · راجع/ملغي: ${bad}`:''}${last?` · آخر منتج: ${last}`:''}</small>
     </div>`;
     banner.style.display='block';
   }catch(e){banner.style.display='none';}
@@ -8307,24 +8309,26 @@ function renderEmpOrderCart(){
       const sel={};cns.forEach(c=>{sel[c.num]=c.qty;});
       const totalCN=cns.reduce((s,c)=>s+(c.qty||0),0);
       const grid=_cnGridHtml(cnCodes,sel,'empCartCN',i,false,_prodOwnColors(prod),prod);
-      colorNumbersHtml=`<div style="margin-top:8px;"><div style="font-size:0.74rem;font-weight:700;color:#1e40af;margin-bottom:5px;">${_cnIsSize(prod)?'📏 اختر القياس والعدد':'🎨 اختر اللون والعدد'} ${totalCN?`<span style="color:#166534;">(الإجمالي ${totalCN})</span>`:'<span style="color:#dc2626;font-weight:800;">* إجباري</span>'}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px;max-height:260px;overflow-y:auto;padding:8px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:9px;">${grid}</div></div>`;
+      colorNumbersHtml=`<div class="em-x"><div class="em-xh">${_cnIsSize(prod)?'اختار القياس والعدد':'اختار اللون والعدد'} ${totalCN?`<span class="em-ok">(الإجمالي ${totalCN})</span>`:'<span class="em-req">* إجباري</span>'}</div><div class="em-cngrid">${grid}</div></div>`;
     }
-    const priceOptsHtml=priceOpts.length?`<div style="margin-top:8px;"><div style="font-size:0.74rem;font-weight:700;color:#854d0e;margin-bottom:5px;">💵 السعر</div><div style="display:flex;flex-wrap:wrap;gap:5px;">${priceOpts.map(o=>{const active=Math.abs((item.price||0)-(o.price||0))<0.001;const sl=(o.label||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");return `<button onclick="updateCartItemPrice(${i},${(o.price||0)},'${sl}')" style="padding:4px 12px;border:1.5px solid ${active?'#854d0e':'#fde047'};border-radius:20px;background:${active?'#854d0e':'#fef9c3'};color:${active?'#fff':'#854d0e'};font-family:'Tajawal',sans-serif;font-size:0.78rem;font-weight:700;cursor:pointer;">${o.label} — ${(o.price||0).toFixed(2)}</button>`;}).join('')}</div></div>`:'';
-    const colorHtml=colors.length?`<div style="margin-top:8px;"><div style="font-size:0.74rem;font-weight:700;color:#374151;margin-bottom:5px;">🎨 اللون</div><div style="display:flex;flex-wrap:wrap;gap:5px;">${colors.map(c=>`<button onclick="updateCartItemColor(${i},'${c.replace(/'/g,"\\'")}')" style="padding:4px 12px;border:1.5px solid ${item.color===c?'#1a3a2a':'#cbd5e1'};border-radius:20px;background:${item.color===c?'#1a3a2a':'#fff'};color:${item.color===c?'#fff':'#374151'};font-family:'Tajawal',sans-serif;font-size:0.78rem;cursor:pointer;">${c}</button>`).join('')}</div></div>`:'';
-    const writingHtml=`<div style="margin-top:8px;"><div style="font-size:0.74rem;font-weight:700;color:${req?'#92400e':'#374151'};margin-bottom:4px;">✍️ الكتابة${req?' <span style="color:#dc2626;font-weight:800;">* إجباري</span>':' <span style="font-weight:400;color:#9ca3af;">(اختياري)</span>'}</div><input type="text" id="cart_writing_${i}" value="${(item.writing||'').replace(/"/g,'&quot;')}" placeholder="${req?'اكتب النص هنا... (إجباري)':'اسم الشخص، تاريخ...'}" oninput="updateCartItemWriting(${i},this.value)" style="width:100%;padding:7px 10px;border:1.5px solid ${req&&!item.writing?'#f59e0b':'#e5e7eb'};border-radius:8px;font-family:'Tajawal',sans-serif;font-size:0.82rem;outline:none;box-sizing:border-box;background:${req?'#fffbeb':'#fff'};"></div>`;
+    const priceOptsHtml=priceOpts.length?`<div class="em-x"><div class="em-xh">السعر</div><div class="em-chips">${priceOpts.map(o=>{const active=Math.abs((item.price||0)-(o.price||0))<0.001;const sl=(o.label||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");return `<button type="button" class="em-chip${active?' on':''}" onclick="updateCartItemPrice(${i},${(o.price||0)},'${sl}')">${o.label} — ${(o.price||0).toFixed(2)}</button>`;}).join('')}</div></div>`:'';
+    const colorHtml=colors.length?`<div class="em-x"><div class="em-xh">اللون</div><div class="em-chips">${colors.map(c=>`<button type="button" class="em-chip${item.color===c?' on':''}" onclick="updateCartItemColor(${i},'${c.replace(/'/g,"\\'")}')">${c}</button>`).join('')}</div></div>`:'';
+    const writingHtml=`<div class="em-x"><div class="em-xh">الكتابة${req?' <span class="em-req">* إجباري</span>':' <span class="em-opt">(اختياري)</span>'}</div><input type="text" class="em-in${req&&!item.writing?' need':''}" id="cart_writing_${i}" value="${(item.writing||'').replace(/"/g,'&quot;')}" placeholder="${req?'اكتب النص هنا... (إجباري)':'اسم الشخص، تاريخ...'}" oninput="updateCartItemWriting(${i},this.value)"></div>`;
+    const img=prod.imageDataUrl||(prod.images&&prod.images[0])||prod.img||'';
     return `<div class="bl-ln">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <div style="flex:1;min-width:0;">
-          <div style="font-weight:800;font-size:0.88rem;color:#1f2a24;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.name}</div>
-          <div style="font-size:0.7rem;color:#8a7c62;font-weight:700;">${item.price.toFixed(2)} د.أ للحبّة</div>
+      <div class="em-li">
+        ${img?`<img loading="lazy" decoding="async" src="${img}" alt="">`:''}
+        <div class="m">
+          <b>${item.name}</b>
+          <small>${item.price.toFixed(2)} د.أ للحبّة</small>
         </div>
-        ${hasCN?`<div style="flex-shrink:0;font-weight:800;color:#1e40af;font-size:0.85rem;min-width:44px;text-align:center;">🎨 ${item.qty}</div>`:`<div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
-          <button onclick="changeEmpQty(${i},-1)" style="width:26px;height:26px;border:1.5px solid #e5e7eb;border-radius:7px;background:#fff;cursor:pointer;font-size:0.9rem;font-weight:700;">−</button>
-          <span style="min-width:24px;text-align:center;font-weight:700;font-size:0.88rem;">${item.qty}</span>
-          <button onclick="changeEmpQty(${i},1)" style="width:26px;height:26px;border:1.5px solid #e5e7eb;border-radius:7px;background:#fff;cursor:pointer;font-size:0.9rem;font-weight:700;">+</button>
+        ${hasCN?`<span class="em-cnq">× ${item.qty}</span>`:`<div class="em-qty">
+          <button type="button" onclick="changeEmpQty(${i},-1)" aria-label="نقّص">−</button>
+          <span>${item.qty}</span>
+          <button type="button" onclick="changeEmpQty(${i},1)" aria-label="زيد">+</button>
         </div>`}
-        <div style="font-weight:900;color:#1f2a24;font-size:0.9rem;min-width:48px;text-align:left;">${(item.price*item.qty).toFixed(2)}</div>
-        <button onclick="removeFromEmpCart(${i})" style="width:24px;height:24px;background:none;color:#c0b49c;border:none;cursor:pointer;font-size:0.9rem;flex-shrink:0;">✕</button>
+        <div class="em-lt">${(item.price*item.qty).toFixed(2)}</div>
+        <button type="button" class="em-rm" onclick="removeFromEmpCart(${i})" aria-label="شيل الصنف"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       ${showExtras?priceOptsHtml+colorHtml+writingHtml+colorNumbersHtml:''}
     </div>`;
@@ -8419,19 +8423,20 @@ async function _empLinkPaint(){
   if(isOps){box.style.display='none';return;}
   let phone=_empCurrentUser.phone||'';
   if(!phone){try{const d=await db.collection('employee_workers').doc(_empCurrentUser.id).get();phone=(d.exists&&d.data().phone)||'';}catch(e){}}
-  const F="font-family:'Tajawal',sans-serif;";
-  box.style.display='block';
-  if(!phone){box.innerHTML=`<div style="margin:0 0 12px;padding:11px 13px;border-radius:14px;background:#fffbeb;border:1.5px dashed #f59e0b;font-size:.8rem;color:#92400e;font-weight:700;line-height:1.7;${F}">🔗 رابط الكتالوج تبعك بيطلع هون أوّل ما المحل يربط رقم جوالك بحسابك.</div>`;return;}
+  const hb=document.getElementById('empHeroLink');
+  if(!phone){if(hb)hb.hidden=true;box.style.display='block';
+    box.innerHTML=`<div class="em-hint">رابط الكتالوج تبعك بيطلع هون أوّل ما المحل يربط رقم جوالك بحسابك.</div>`;return;}
   await _catPagesLoad();
   const url=_catLinkUrl('','',_empCurrentUser.id,'');
-  box.innerHTML=`<div style="margin:0 0 12px;padding:12px 13px;border-radius:14px;background:#f0fdf4;border:1.5px solid #86efac;${F}">
-    <div style="display:flex;align-items:center;gap:8px;"><b style="font-size:.9rem;color:#166534;flex:1;">🔗 رابط الكتالوج تبعك</b>
-      <button onclick="empLinkCopy()" style="padding:7px 11px;border:none;border-radius:9px;background:#166534;color:#fff;${F}font-size:.78rem;font-weight:900;cursor:pointer;">📋 انسخ</button>
-      ${navigator.share?`<button onclick="empLinkShare()" style="padding:7px 11px;border:1.5px solid #86efac;border-radius:9px;background:#fff;color:#166534;${F}font-size:.78rem;font-weight:900;cursor:pointer;">📤 ابعت</button>`:''}</div>
-    <div id="empMyLinkUrl" style="margin-top:7px;font-size:.72rem;color:#166534;direction:ltr;text-align:left;word-break:break-all;opacity:.85;">${_clrEsc(url)}</div>
-    <div style="font-size:.7rem;color:#15803d;margin-top:5px;line-height:1.6;">ابعتيه للزباين — كل طلب بيجي منه بيوصلك إنتِ. الزبون ما بيشوف اسمك ولا رقمك.</div></div>`;
+  // الرابط محفوظ هون (مخفي)، والزر بلوحة الترحيب بينسخه أو بيبعته
+  box.style.display='none';
+  box.innerHTML=`<div id="empMyLinkUrl" hidden>${_clrEsc(url)}</div>`;
+  if(hb){hb.hidden=false;hb.title='ابعتيه للزباين — كل طلب بيجي منه بيوصلك إنتِ. الزبون ما بيشوف اسمك ولا رقمك.';}
 }
 function _empLinkUrl(){const e=document.getElementById('empMyLinkUrl');return e?e.textContent:'';}
+// زر «رابط الكتالوج تبعي»: بيفتح المشاركة إذا الجوال بيدعمها، وإلا بينسخ
+function empHeroLink(){if(navigator.share)empLinkShare();else empLinkCopy();}
+window.empHeroLink=empHeroLink;
 async function empLinkCopy(){const u=_empLinkUrl();if(!u)return;try{await navigator.clipboard.writeText(u);toast('📋 انتسخ رابطك');}catch(e){prompt('انسخي الرابط:',u);}}
 async function empLinkShare(){const u=_empLinkUrl();if(!u)return;try{await navigator.share({title:'الكسواني روزميري',url:u});}catch(e){}}
 window.empLinkCopy=empLinkCopy;window.empLinkShare=empLinkShare;
@@ -8719,47 +8724,48 @@ window.catCopyMsg=catCopyMsg;
 // لون بالاسم وكتابة (المباخر مثلاً) — اللي الزبون اختاره
 function _catOptHtml(x){
   const a=[];if(x&&x.color)a.push(`🎨 ${_clrEsc(x.color)}`);if(x&&x.writing)a.push(`✍️ «${_clrEsc(x.writing)}»`);
-  return a.length?` <span style="background:#f5f3ff;color:#5b21b6;border-radius:6px;padding:0 6px;">${a.join(' · ')}</span>`:'';
+  return a.length?` <span class="op" style="background:#f5f3ff;color:#5b21b6;border-radius:6px;padding:0 6px;">${a.join(' · ')}</span>`:'';
 }
-function _empCatItems(r){return (r.items||[]).map(i=>`<bdi dir="ltr" style="background:#fff;border:1px solid #fcd34d;border-radius:6px;padding:0 5px;">${_clrEsc(i.tag!=null?i.tag:i.num)} ×${i.qty}</bdi>`).join(' ');}
+function _empCatItems(r){return (r.items||[]).map(i=>`<bdi dir="ltr" class="cn">${_clrEsc(i.tag!=null?i.tag:i.num)} ×${i.qty}</bdi>`).join(' ');}
+// بطاقات «طلبات الكتالوج» عند الموظفة — شكل روزميري (نفس الأزرار والشروط بالحرف)
 function _empCatPaint(){
   const box=document.getElementById('empCatReqs');if(!box)return;
   const L=_empCatReqs;
   if(!L.length){box.style.display='none';box.innerHTML='';return;}
   box.style.display='block';
-  const F="font-family:'Tajawal',sans-serif;";
   const ago=r=>{const t=r.createdAt?.seconds;if(!t)return 'هلّأ';const m=Math.round((Date.now()/1000-t)/60);return m<1?'هلّأ':m<60?'قبل '+m+' د':m<1440?'قبل '+Math.round(m/60)+' س':'قبل '+Math.round(m/1440)+' يوم';};
-  box.innerHTML=`<div style="background:#fffbeb;border:2px solid #f59e0b;border-radius:14px;margin:0 0 12px;overflow:hidden;${F}">
-    <button type="button" onclick="_empCatOpen=!_empCatOpen;_empCatPaint()" style="${F}width:100%;display:flex;align-items:center;gap:8px;padding:11px 13px;background:none;border:none;cursor:pointer;text-align:right;">
-      <span style="font-size:1.15rem;">🛒</span><b style="flex:1;color:#92400e;font-size:.92rem;">طلبات من الكتالوج</b>
-      <span style="background:#dc2626;color:#fff;border-radius:999px;min-width:24px;padding:2px 8px;font-weight:900;font-size:.8rem;">${L.length}</span>
-      <span style="color:#92400e;font-weight:900;">${_empCatOpen?'▴':'▾'}</span></button>
-    ${_empCatOpen?L.map(r=>{const c=r.customer||{};const on=_empCatReqId===r.id;
-      return `<div style="border-top:1px dashed #f59e0b;padding:10px 13px;background:${on?'#fef3c7':'transparent'};">
-        ${r.addTo?`<div style="font-size:.78rem;font-weight:900;color:#7c3aed;margin-bottom:4px;">➕ إضافة على طلب <bdi>#${_clrEsc(r.addTo.ref||'')}</bdi> — الزبون زاد على طلبه بعد ما انسجّل</div>`
-          :r.editOf?`<div style="font-size:.78rem;font-weight:900;color:#b45309;margin-bottom:4px;">✏️ تعديل على طلب <bdi>#${_clrEsc(r.editOf.ref||'')}</bdi> — هاد طلبه الجديد كامل، طبّقيه على البوليصة</div>`
-          :(r.adds||r.edits)?`<div style="font-size:.76rem;font-weight:900;color:#7c3aed;margin-bottom:4px;">${r.adds?'➕ الزبون زاد على طلبه':''}${r.adds&&r.edits?' · ':''}${r.edits?'✏️ الزبون عدّل طلبه':''}</div>`:''}
-        <div style="display:flex;align-items:center;gap:6px;font-size:.86rem;font-weight:900;color:#1f2937;">
-          <span title="${_catChName(r)}">${_catChIc(r)}</span>
-          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_clrEsc(c.name||'زبون')} · <span style="direction:ltr;unicode-bidi:isolate;">${_clrEsc(c.phone||'')}</span></span>
-          ${r.reserved?`<span title="ألوانه محجوزة من المخزون — بترجع لحالها بعد ${CAT_HOLD_H} ساعة إذا ما انأكّد" style="font-size:.68rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:999px;padding:1px 7px;white-space:nowrap;">🔒 محجوز${(()=>{const a=_catAgeH(r);return a==null?'':' · باقي '+Math.max(1,Math.ceil(CAT_HOLD_H-a))+' س';})()}</span>`
-            :r.holdExpired?'<span title="مرق 24 ساعة بلا تأكيد — الألوان رجعت للمخزون. لو أكّدته، البوليصة بتخصم من الموجود" style="font-size:.68rem;font-weight:800;color:#b45309;background:#fef3c7;border-radius:999px;padding:1px 7px;white-space:nowrap;">⏰ انتهى الحجز</span>':''}
-          <span style="font-size:.7rem;color:#9ca3af;font-weight:700;white-space:nowrap;">${ago(r)}</span></div>
-        ${r.pageName?`<div style="font-size:.72rem;color:#0f766e;font-weight:800;margin-top:2px;">📄 ${_clrEsc(r.pageName)}</div>`:''}
-        <div style="font-size:.78rem;color:#4b5563;font-weight:700;margin-top:3px;line-height:1.6;">${(r.items||[]).length?`📦 <bdi>${_clrEsc(r.productName||'')}</bdi>: ${_empCatItems(r)}<br>`:''}${(r.extras||[]).map(x=>`${(r.items||[]).length?'➕':'📦'} <bdi>${_clrEsc(x.name)}</bdi>${(x.colorNumbers||[]).length?' '+_empCatItems({items:x.colorNumbers}):''}${_catOptHtml(x)} <bdi dir="ltr">×${x.qty}</bdi><br>`).join('')}${r.extraText?`✍️ <b style="color:#92400e;">بدّه كمان:</b> ${_clrEsc(r.extraText)}<br>`:''}<b>(${r.pieces||0} قطعة)</b><br>📍 ${_clrEsc(c.area||'')} — ${_clrEsc(c.address||'')}${c.notes?`<br>📝 ${_clrEsc(c.notes)}`:''}${r.ref?` <span style="color:#9ca3af;">#${_clrEsc(r.ref)}</span>`:''}</div>
-        <div style="display:flex;gap:6px;margin-top:8px;">
+  const ARR='<span class="em-arr"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></span>';
+  const imgOf=r=>{const p=_prodById(r.pid)||{};return p.imageDataUrl||(p.images&&p.images[0])||p.img||'';};
+  box.innerHTML=`<button type="button" class="em-sec" onclick="_empCatOpen=!_empCatOpen;_empCatPaint()" style="width:calc(100% - 8px);background:none;border:0;cursor:pointer;padding:0;text-align:right;color:inherit;">
+      <b>طلبات الكتالوج</b><span>${L.length} جديد ${_empCatOpen?'▴':'▾'}</span></button>
+    ${_empCatOpen?L.map(r=>{const c=r.customer||{};const on=_empCatReqId===r.id;const img=imgOf(r);
+      const head=r.addTo?`<span class="em-tag add">➕ إضافة على طلب <bdi>#${_clrEsc(r.addTo.ref||'')}</bdi> — الزبون زاد على طلبه بعد ما انسجّل</span>`
+          :r.editOf?`<span class="em-tag hold">✏️ تعديل على طلب <bdi>#${_clrEsc(r.editOf.ref||'')}</bdi> — هاد طلبه الجديد كامل، طبّقيه على الطلب</span>`
+          :(r.adds||r.edits)?`<span class="em-tag add">${r.adds?'➕ الزبون زاد على طلبه':''}${r.adds&&r.edits?' · ':''}${r.edits?'✏️ الزبون عدّل طلبه':''}</span>`:'';
+      const hold=r.reserved?`<span class="em-tag hold" title="ألوانه محجوزة من المخزون — بترجع لحالها بعد ${CAT_HOLD_H} ساعة إذا ما انأكّد">محجوز${(()=>{const a=_catAgeH(r);return a==null?'':' · باقي '+Math.max(1,Math.ceil(CAT_HOLD_H-a))+' س';})()}</span>`
+            :r.holdExpired?'<span class="em-tag exp" title="مرق 24 ساعة بلا تأكيد — الألوان رجعت للمخزون. لو أكّدته، الطلب بيخصم من الموجود">انتهى الحجز</span>':'';
+      return `<article class="em-cr${on?' on':''}">
+        ${head?`<div class="em-tags">${head}</div>`:''}
+        <div class="em-cr-top">
+          ${img?`<img loading="lazy" decoding="async" src="${_clrEsc(img)}" alt="">`:''}
+          <div class="em-cr-m">
+            <b><span title="${_catChName(r)}">${_catChIc(r)}</span>${_clrEsc(c.name||'زبون')}<small>· ${r.pieces||0} قطعة · ${ago(r)}</small></b>
+            <div class="em-cr-it">${(r.items||[]).length?`<bdi>${_clrEsc(r.productName||'')}</bdi> · ${_empCatItems(r)}<br>`:''}${(r.extras||[]).map(x=>`${(r.items||[]).length?'➕ ':''}<bdi>${_clrEsc(x.name)}</bdi>${(x.colorNumbers||[]).length?' '+_empCatItems({items:x.colorNumbers}):''}${_catOptHtml(x)} <bdi dir="ltr">×${x.qty}</bdi><br>`).join('')}${r.extraText?`<b style="color:#7A5A1E;">بدّه كمان:</b> ${_clrEsc(r.extraText)}<br>`:''}<span style="direction:ltr;unicode-bidi:isolate;">${_clrEsc(c.phone||'')}</span> · ${_clrEsc(c.area||'')} — ${_clrEsc(c.address||'')}${c.notes?`<br>📝 ${_clrEsc(c.notes)}`:''}${r.pageName?`<br>${_clrEsc(r.pageName)}`:''}${r.ref?` <span style="color:#A9A39A;">#${_clrEsc(r.ref)}</span>`:''}</div>
+            ${hold?`<div class="em-tags">${hold}</div>`:''}
+          </div>
+        </div>
+        <div class="em-cr-acts">
           ${(r.editOf||r.addTo)&&!_canEditOrders()
-            ?(r.editOf?`<div style="flex:1;padding:9px;border-radius:10px;background:#fef3c7;color:#92400e;font-weight:800;font-size:.8rem;text-align:center;">✏️ تعديل على طلب — بتطبّقه الإدارة</div>`
-                      :`<button type="button" onclick="empCatFill('${r.id}')" style="${F}flex:1;padding:9px;border:none;border-radius:10px;background:#166534;color:#fff;font-weight:900;font-size:.84rem;cursor:pointer;">➕ سجّله ببوليصة جديدة</button>`)
-          :r.editOf?`<button type="button" onclick="catApplyEdit('${r.id}')" style="${F}flex:1;padding:9px;border:none;border-radius:10px;background:#b45309;color:#fff;font-weight:900;font-size:.84rem;cursor:pointer;">✏️ طبّق على البوليصة</button>`
-          :r.addTo?`<button type="button" onclick="catAddToOrder('${r.id}')" style="${F}flex:1;padding:9px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:900;font-size:.84rem;cursor:pointer;">➕ ضيفه على البوليصة</button>`
-          :`<button type="button" onclick="empCatFill('${r.id}')" style="${F}flex:1;padding:9px;border:none;border-radius:10px;background:${on?'#92400e':'#166534'};color:#fff;font-weight:900;font-size:.84rem;cursor:pointer;">${on?'✓ بالبوليصة — كمّل واختم':'📝 حطّه بالبوليصة'}</button>`}
+            ?(r.editOf?`<div class="em-note">✏️ تعديل على طلب — بتطبّقه الإدارة</div>`
+                      :`<button type="button" class="em-go" onclick="empCatFill('${r.id}')">سجّله بطلب جديد${ARR}</button>`)
+          :r.editOf?`<button type="button" class="em-go amber" onclick="catApplyEdit('${r.id}')">طبّق على الطلب${ARR}</button>`
+          :r.addTo?`<button type="button" class="em-go" onclick="catAddToOrder('${r.id}')">ضيفه على الطلب${ARR}</button>`
+          :`<button type="button" class="em-go${on?' amber':''}" onclick="empCatFill('${r.id}')">${on?'✓ بالطلب — كمّل واختم':'حطّه بالطلب'}${ARR}</button>`}
           ${r.channel==='messenger'
-            ?`<button type="button" onclick="catCopyMsg('${r.id}')" title="انسخي رسالة للزبون والصقيها بمحادثة الماسنجر" style="${F}padding:9px 11px;border:1.5px solid #bfdbfe;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-weight:800;font-size:.8rem;cursor:pointer;">📋 رسالة</button>`
-            :(_catWaUrl(r)?`<a href="${_catWaUrl(r)}" target="_blank" rel="noopener" title="راسلي الزبون من واتساب المتجر" style="${F}padding:9px 11px;border:1.5px solid #bbf7d0;border-radius:10px;background:#f0fdf4;color:#15803d;font-weight:800;font-size:.8rem;text-decoration:none;white-space:nowrap;">💬 راسليه</a>`:'')}
-          <button type="button" onclick="empCatDismiss('${r.id}')" title="مش طلب حقيقي / مكرّر" style="${F}padding:9px 12px;border:1.5px solid #e5e7eb;border-radius:10px;background:#fff;color:#6b7280;font-weight:800;font-size:.8rem;cursor:pointer;">✕ شيله</button>
-        </div></div>`;}).join(''):''}
-  </div>`;
+            ?`<button type="button" class="em-btn" onclick="catCopyMsg('${r.id}')" title="انسخي رسالة للزبون والصقيها بمحادثة الماسنجر">رسالة</button>`
+            :(_catWaUrl(r)?`<a class="em-btn" href="${_catWaUrl(r)}" target="_blank" rel="noopener" title="راسلي الزبون من واتساب المتجر">راسليه</a>`:'')}
+          <button type="button" class="em-btn" onclick="empCatDismiss('${r.id}')" title="مش طلب حقيقي / مكرّر">شيل</button>
+        </div></article>`;}).join(''):''}`;
 }
 // المتجر بالبوليصة: من الرابط إذا محدّد، وإلا من آخر طلب لنفس الزبون (رقمه)
 async function _catGuessPage(r,pages){
@@ -9043,7 +9049,7 @@ function loadEmpTodayOrders(){
   const wrap=document.getElementById('empOrdersList');
   if(!wrap||!_empCurrentUser)return;
   if(_empTodayUnsub){_empTodayUnsub();_empTodayUnsub=null;}
-  wrap.innerHTML='<div style="text-align:center;color:#9ca3af;font-size:0.82rem;padding:14px;">⏳</div>';
+  wrap.innerHTML='<div class="em-empty">عم نجيب الطلبات…</div>';
   // «عرض الكل» = بلا حصر بصاحب الطلب
   const base=_empCan('canViewAll')
     ? db.collection('employee_orders')
@@ -9069,12 +9075,13 @@ function _renderEmpMyOrders(){
   const all=window._empMyOrdersCache||[];
 
   // شرائح المراحل مع العدّاد
+  _empHeroStats(all);
   const chipsEl=document.getElementById('empMyChips');
   if(chipsEl){
     chipsEl.innerHTML=EMP_MY_GROUPS.map(g=>{
       const n=g.st?all.filter(o=>g.st.includes(o.status)).length:all.length;
       const on=_empMyFilter===g.k;
-      return `<button type="button" onclick="setEmpMyFilter('${g.k}')" style="flex-shrink:0;padding:6px 12px;border-radius:20px;border:1.5px solid ${on?'#166534':'#e5e7eb'};background:${on?'#166534':'#fff'};color:${on?'#fff':'#374151'};font-family:'Tajawal',sans-serif;font-size:0.76rem;font-weight:700;cursor:pointer;white-space:nowrap;">${g.label}${n?` <span style="opacity:.75;">${n}</span>`:''}</button>`;
+      return `<button type="button" class="em-chip${on?' on':''}" onclick="setEmpMyFilter('${g.k}')">${g.label}${n?` <span>${n}</span>`:''}</button>`;
     }).join('');
   }
 
@@ -9085,8 +9092,8 @@ function _renderEmpMyOrders(){
   const cntEl=document.getElementById('empMyCount');
   if(cntEl)cntEl.textContent=all.length?`${orders.length} من ${all.length}`:'';
 
-  if(!all.length){wrap.innerHTML='<div style="text-align:center;color:#9ca3af;font-size:0.82rem;padding:20px;">لا يوجد طلبات بعد</div>';return;}
-  if(!orders.length){wrap.innerHTML='<div style="text-align:center;color:#9ca3af;font-size:0.82rem;padding:20px;">لا توجد نتائج</div>';return;}
+  if(!all.length){wrap.innerHTML='<div class="em-empty">لا يوجد طلبات بعد</div>';return;}
+  if(!orders.length){wrap.innerHTML='<div class="em-empty">لا توجد نتائج</div>';return;}
 
   const shown=orders.slice(0,_empMyCap);
   wrap.innerHTML=shown.map(o=>{
@@ -9103,70 +9110,61 @@ function _renderEmpMyOrders(){
         // شريط الرحلة: جديد ← تجهيز ← جاهز ← تسليم (يختفي على الطلبات الملغاة)
         const dead=['cancelled','returned','refused'].includes(o.status);
         const step=_EMP_MY_STEP[o.status]||0;
-        const track=dead?'':`<div style="display:flex;align-items:center;gap:3px;padding:9px 12px 0;">${
-          ['جديد','تجهيز','جاهز','تسليم'].map((t,i)=>{
-            const on=i+1<=step;
-            return `<div style="flex:1;text-align:center;">
-              <div style="height:4px;border-radius:3px;background:${on?st.color:'#e5e7eb'};"></div>
-              <div style="font-size:0.6rem;margin-top:3px;font-weight:700;color:${on?st.color:'#c9cfd6'};">${t}</div>
-            </div>`;
-          }).join('')}</div>`;
-        return `<div style="background:#fff;border:1.5px solid ${st.border};border-radius:14px;overflow:hidden;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,0.05);">
-          <!-- Header bar -->
-          <div style="background:${st.bg};padding:8px 12px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid ${st.border};">
-            <span style="font-size:0.78rem;font-weight:700;color:${st.color};">${st.label}</span>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <span style="font-size:0.68rem;color:#9ca3af;">${o.date||''}</span>
-              <span style="font-size:0.72rem;color:#9ca3af;">${orderLabel}</span>
-            </div>
+        const pill=_EMP_PILL[o.status]||['#66625B','#F1EDE6'];
+        const track=dead?'':`<div class="em-trk">${
+          ['جديد','تجهيز','جاهز','تسليم'].map((t,i)=>`<div class="${i+1<=step?'on':''}"><i></i><span>${t}</span></div>`).join('')}</div>`;
+        return `<div class="em-oc">
+          <div class="em-oc-h">
+            <span class="em-st" style="color:${pill[0]};background:${pill[1]};">${st.label}</span>
+            <small>${o.date||''} · <bdi>${orderLabel}</bdi></small>
           </div>
-          ${o.needsReview?`<div style="background:#fff7ed;padding:6px 12px;font-size:0.75rem;color:#c2410c;font-weight:700;border-bottom:1px solid #fed7aa;">${o.repIssue?`🔔 المندوب ${_esc0(o.repIssue.by)} بلّغ: ${_esc0(o.repIssue.reason)}`:'✏️ تعديل من الموظف – يحتاج مراجعة'}</div>`:''}
+          ${o.needsReview?`<div class="em-rev">${o.repIssue?`المندوب ${_esc0(o.repIssue.by)} بلّغ: ${_esc0(o.repIssue.reason)}`:'تعديل من الموظف – يحتاج مراجعة'}</div>`:''}
           ${track}
-          <!-- Body -->
-          <div style="padding:12px;">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+          <div class="em-oc-b">
+            <div class="em-oc-top">
               <div>
-                <div style="font-weight:800;color:#1a3a2a;font-size:0.9rem;">📄 ${o.pageName}</div>
-                <div style="font-size:0.76rem;color:#6b7280;margin-top:2px;">📞 ${o.customerPhone}</div>
+                <b>${o.pageName}</b>
+                <small>${o.customerPhone}</small>
               </div>
-              <div style="text-align:left;">
-                <div style="font-weight:900;color:#166534;font-size:1rem;">${final.toFixed(2)} <span style="font-size:0.7rem;">د.أ</span></div>
-                ${dlv>0?`<div style="font-size:0.68rem;color:#9ca3af;">منتجات ${adjProds.toFixed(2)} + توصيل ${dlv.toFixed(2)}</div>`:''}
+              <div class="em-amt">
+                <b class="bl-num">${final.toFixed(2)} <span>د.أ</span></b>
+                ${dlv>0?`<small>منتجات ${adjProds.toFixed(2)} + توصيل ${dlv.toFixed(2)}</small>`:''}
               </div>
             </div>
-            <!-- Products -->
-            <div style="background:#f9fafb;border-radius:8px;padding:8px 10px;margin-bottom:8px;">
-              ${prods.map(p=>`<div style="display:flex;justify-content:space-between;font-size:0.8rem;padding:2px 0;">
-                <span style="color:#374151;">• ${p.name} <span style="color:#9ca3af;">× ${p.qty||1}</span></span>
-                <span style="font-weight:700;color:#1a3a2a;">${(p.price*(p.qty||1)).toFixed(2)} د.أ</span>
-              </div>`).join('')}
+            <div class="em-pl">
+              ${prods.map(p=>`<div><span>${p.name} <span>× ${p.qty||1}</span></span><b>${(p.price*(p.qty||1)).toFixed(2)}</b></div>`).join('')}
             </div>
-            <!-- Address + notes -->
-            <div style="font-size:0.76rem;color:#6b7280;margin-bottom:8px;">📍 ${o.address}${o.notes?` <span style="color:#9ca3af;">· ${o.notes}</span>`:''}</div>
-            <!-- Photo -->
-            ${o.imageDataUrl?`<img loading="lazy" decoding="async" src="${o.imageDataUrl}" style="width:100%;max-height:160px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;margin-bottom:8px;" onclick="this.style.maxHeight=this.style.maxHeight==='none'?'160px':'none'>"` :''}
-            <!-- Edit history -->
-            ${o.editHistory?.length?`<div style="font-size:0.7rem;color:#f97316;margin-bottom:6px;">✏️ تم التعديل ${o.editHistory.length} مرة</div>`:''}
-            <!-- Action buttons — موظف تسجيل الطلبات لا يغيّر حالة الطلب، فقط تعديل أو إلغاء -->
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${canEdit&&_empCan('canEditOrders')?`<button onclick="openEmpOrderEdit('${o.id}')" style="flex:1;padding:7px 10px;background:#fefce8;color:#854d0e;border:1.5px solid #fde68a;border-radius:9px;font-family:'Tajawal',sans-serif;font-size:0.78rem;font-weight:700;cursor:pointer;">✏️ تعديل</button>`:''}
-              ${_empCan('canPrint')?`<button onclick="printEmpOrder('${o.id}',false)" style="padding:7px 12px;background:#eff6ff;color:#1e40af;border:1.5px solid #bfdbfe;border-radius:9px;font-family:'Tajawal',sans-serif;font-size:0.78rem;font-weight:700;cursor:pointer;">🖨 طباعة</button>`:''}
-              ${canCancel?`<button onclick="cancelEmpOrder('${o.id}')" style="padding:7px 14px;background:#fee2e2;color:#dc2626;border:1.5px solid #fecaca;border-radius:9px;font-family:'Tajawal',sans-serif;font-size:0.78rem;font-weight:700;cursor:pointer;">🚫 ملغي</button>`:''}
+            <div class="em-adr">${o.address}${o.notes?` · ${o.notes}`:''}</div>
+            ${o.imageDataUrl?`<img class="em-img" loading="lazy" decoding="async" src="${o.imageDataUrl}" alt="" onclick="this.style.maxHeight=this.style.maxHeight==='none'?'160px':'none'">`:''}
+            ${o.editHistory?.length?`<div class="em-eh">تم التعديل ${o.editHistory.length} مرة</div>`:''}
+            <div class="em-acts">
+              ${canEdit&&_empCan('canEditOrders')?`<button type="button" class="em-btn pri f1" onclick="openEmpOrderEdit('${o.id}')">تعديل</button>`:''}
+              ${_empCan('canPrint')?`<button type="button" class="em-btn" onclick="printEmpOrder('${o.id}',false)">طباعة</button>`:''}
+              ${canCancel?`<button type="button" class="em-btn dng" onclick="cancelEmpOrder('${o.id}')">ملغي</button>`:''}
             </div>
-            ${_empCan('isOperator')?`<div style="margin-top:7px;">
-              <select onchange="if(this.value){updateEmpOrderStatus('${o.id}',this.value);this.selectedIndex=0;}" style="width:100%;padding:8px;border:1.5px solid #c7d2fe;border-radius:9px;font-family:'Tajawal',sans-serif;font-size:0.8rem;background:#eef2ff;color:#3730a3;font-weight:700;cursor:pointer;">
-                <option value="">🔧 غيّر الحالة...</option>
+            ${_empCan('isOperator')?`<select class="em-sel" aria-label="غيّر الحالة" onchange="if(this.value){updateEmpOrderStatus('${o.id}',this.value);this.selectedIndex=0;}">
+                <option value="">غيّر الحالة...</option>
                 ${['pending','preparing','prepared','waiting_rep','delivering','delivered','onhold','cancelled','returned','refused'].filter(x=>x!==o.status).map(x=>`<option value="${x}">${_empSt(x).label}</option>`).join('')}
-              </select>
-            </div>`:''}
-            <div style="display:none;">
-            </div>
+              </select>`:''}
           </div>
         </div>`;
   }).join('')
   +(orders.length>shown.length
-    ?`<button type="button" onclick="empMyShowMore()" style="width:100%;padding:11px;background:#f8fafc;color:#374151;border:1.5px dashed #cbd5e1;border-radius:10px;font-family:'Tajawal',sans-serif;font-size:0.82rem;font-weight:700;cursor:pointer;">⌄ عرض المزيد — ${shown.length} من ${orders.length}</button>`
+    ?`<button type="button" class="em-more" onclick="empMyShowMore()">عرض المزيد — ${shown.length} من ${orders.length}</button>`
     :'');
+}
+// ألوان شارة الحالة عند الموظف (روزميري)
+const _EMP_PILL={pending:['#7A5A1E','#F4E7D2'],preparing:['#8A4B1F','#F6E5D6'],prepared:['#4D5C48','#E4E8DF'],queued:['#3F5F7A','#E3EBF2'],waiting_rep:['#7A5A1E','#F4E7D2'],
+  delivering:['#55514A','#F1EDE6'],onhold:['#9C4A3C','#F6E1DC'],postponed:['#7A5A1E','#F4E7D2'],delivered:['#2F6B45','#E3EFE6'],cancelled:['#A8473A','#F6E1DC'],returned:['#66625B','#F1EDE6'],refused:['#A8473A','#F6E1DC']};
+// أرقام اليوم بلوحة الترحيب: طلباتي أنا (حتى لو الصلاحية «يشوف الكل»)
+function _empHeroStats(all){
+  try{
+    const me=_empCurrentUser&&_empCurrentUser.id,t=jordanDateStr();
+    const mine=(all||[]).filter(o=>!me||o.workerId===me);
+    const a=document.getElementById('empStToday'),b=document.getElementById('empStDone');
+    if(a)a.textContent=mine.filter(o=>o.date===t).length;
+    if(b)b.textContent=mine.filter(o=>o.status==='delivered'&&o.deliveredDate===t).length;
+  }catch(e){}
 }
 
 // ═══ إلغاء طلب — نقطة وحدة لكل أزرار الإلغاء ═══
@@ -10014,39 +10012,38 @@ function closeEmpOrderEdit(){
 function renderEmpEditCart(){
   const wrap=document.getElementById('empEditCartWrap');
   if(!wrap)return;
-  if(!_empEditCart.length){wrap.innerHTML='<div style="color:#9ca3af;font-size:0.82rem;padding:8px;text-align:center;">لا يوجد منتجات</div>';updateEmpEditNet();return;}
-  _keepScroll(wrap,()=>{wrap.innerHTML=`<div style="font-size:0.8rem;font-weight:700;color:#1a3a2a;margin-bottom:6px;">📦 المنتجات</div>`+
+  if(!_empEditCart.length){wrap.innerHTML='<div class="eo-empty">لا يوجد منتجات</div>';updateEmpEditNet();return;}
+  _keepScroll(wrap,()=>{wrap.innerHTML=`<div class="eo-k" style="margin:2px 4px 8px;">الأصناف</div>`+
     _empEditCart.map((item,i)=>{
       const pr=(_opProductsList||[]).find(p=>p.id===item.id)||(_empSharedProducts||[]).find(p=>p.id===item.id)||{};
       const hasCN=!!pr.hasColorNumbers;const cnCount=pr.colorNumbersCount||0;
       const cns=Array.isArray(item.colorNumbers)?item.colorNumbers:[];
       const po=_productPriceChoices(pr);
-      const poHtml=po.length?`<div style="margin-bottom:7px;"><div style="font-size:0.72rem;font-weight:700;color:#854d0e;margin-bottom:4px;">💵 السعر</div><div style="display:flex;flex-wrap:wrap;gap:5px;">${po.map(o=>{const active=Math.abs((item.price||0)-(o.price||0))<0.001;const sl=(o.label||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");return `<button onclick="updateEmpEditPrice(${i},${(o.price||0)},'${sl}')" style="padding:4px 11px;border:1.5px solid ${active?'#854d0e':'#fde047'};border-radius:18px;background:${active?'#854d0e':'#fef9c3'};color:${active?'#fff':'#854d0e'};font-family:'Tajawal',sans-serif;font-size:0.76rem;font-weight:700;cursor:pointer;">${o.label} — ${(o.price||0).toFixed(2)}</button>`;}).join('')}</div></div>`:'';
+      const poHtml=po.length?`<div class="em-x"><div class="em-xh">السعر</div><div class="em-chips">${po.map(o=>{const active=Math.abs((item.price||0)-(o.price||0))<0.001;const sl=(o.label||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");return `<button type="button" class="em-chip${active?' on':''}" onclick="updateEmpEditPrice(${i},${(o.price||0)},'${sl}')">${o.label} — ${(o.price||0).toFixed(2)}</button>`;}).join('')}</div></div>`:'';
       let cnHtml='';
       const cnCodes=hasCN?_prodColorCodes(pr):[];
       if(hasCN&&cnCodes.length){
         const sel={};cns.forEach(c=>{sel[c.num]=c.qty;});
         const total=cns.reduce((s,c)=>s+(c.qty||0),0);
         const grid=_cnGridHtml(cnCodes,sel,'empEditCN',i,true,_prodOwnColors(pr),pr);
-        cnHtml=`<div><div style="font-size:0.72rem;font-weight:700;color:#1e40af;margin-bottom:5px;">🎨 اللون والعدد ${total?`<span style="color:#166534;">(${total})</span>`:'<span style="color:#dc2626;font-weight:800;">*</span>'}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:7px;max-height:230px;overflow-y:auto;padding:7px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;">${grid}</div></div>`;
+        cnHtml=`<div class="em-x"><div class="em-xh">اللون والعدد ${total?`<span class="em-ok">(${total})</span>`:'<span class="em-req">*</span>'}</div><div class="em-cngrid" style="grid-template-columns:repeat(auto-fill,minmax(52px,1fr));max-height:230px;">${grid}</div></div>`;
       }
-      const qtyCtl=hasCN?`<div style="font-weight:800;color:#1e40af;font-size:0.85rem;min-width:40px;text-align:center;">🎨 ${item.qty||1}</div>`:`<div style="display:flex;align-items:center;gap:4px;">
-            <button onclick="changeEmpEditQty(${i},-1)" style="width:26px;height:26px;border-radius:6px;border:1.5px solid #e5e7eb;background:#fff;cursor:pointer;font-size:1rem;line-height:1;display:flex;align-items:center;justify-content:center;">−</button>
-            <span style="min-width:22px;text-align:center;font-weight:700;font-size:0.88rem;">${item.qty||1}</span>
-            <button onclick="changeEmpEditQty(${i},1)" style="width:26px;height:26px;border-radius:6px;border:1.5px solid #1a3a2a;background:#1a3a2a;color:#fff;cursor:pointer;font-size:1rem;line-height:1;display:flex;align-items:center;justify-content:center;">+</button>
+      const qtyCtl=hasCN?`<span class="em-cnq">× ${item.qty||1}</span>`:`<div class="em-qty">
+            <button type="button" onclick="changeEmpEditQty(${i},-1)" aria-label="نقّص">−</button>
+            <span>${item.qty||1}</span>
+            <button type="button" onclick="changeEmpEditQty(${i},1)" aria-label="زيد">+</button>
           </div>`;
       return `
-      <div style="padding:8px 10px;background:#f8fafc;border-radius:8px;margin-bottom:6px;border:1px solid #e5e7eb;">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;">
-          <div style="flex:1;font-size:0.85rem;font-weight:600;color:#1a3a2a;">${item.name}</div>
-          <div style="font-size:0.78rem;color:#6b7280;">${parseFloat(item.price||0).toFixed(2)} د.أ</div>
+      <div class="eo-it">
+        <div class="em-li">
+          <div class="m"><b>${item.name}</b><small>${parseFloat(item.price||0).toFixed(2)} د.أ للحبّة</small></div>
           ${qtyCtl}
-          <button onclick="removeEmpEditItem(${i})" style="background:#fee2e2;color:#dc2626;border:none;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:0.75rem;flex-shrink:0;">✕</button>
+          <button type="button" class="em-rm" onclick="removeEmpEditItem(${i})" aria-label="شيل الصنف"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
         ${poHtml}
-        ${hasCN?cnHtml:`<div style="display:flex;gap:6px;">
-          <input value="${(item.color||'').replace(/"/g,'&quot;')}" placeholder="🎨 اللون" oninput="_empEditCart[${i}].color=this.value" style="flex:1;padding:6px 9px;border:1.5px solid #e5e7eb;border-radius:7px;font-family:'Tajawal',sans-serif;font-size:0.8rem;outline:none;" onfocus="this.style.borderColor='#0369a1'" onblur="this.style.borderColor='#e5e7eb'">
-          <input value="${(item.writing||'').replace(/"/g,'&quot;')}" placeholder="✍️ الكتابة" oninput="_empEditCart[${i}].writing=this.value" style="flex:1;padding:6px 9px;border:1.5px solid #e5e7eb;border-radius:7px;font-family:'Tajawal',sans-serif;font-size:0.8rem;outline:none;" onfocus="this.style.borderColor='#7c3aed'" onblur="this.style.borderColor='#e5e7eb'">
+        ${hasCN?cnHtml:`<div class="eo-two">
+          <input class="em-in" value="${(item.color||'').replace(/"/g,'&quot;')}" placeholder="اللون" aria-label="اللون" oninput="_empEditCart[${i}].color=this.value">
+          <input class="em-in" value="${(item.writing||'').replace(/"/g,'&quot;')}" placeholder="الكتابة" aria-label="الكتابة" oninput="_empEditCart[${i}].writing=this.value">
         </div>`}
       </div>`;}).join('');});
   updateEmpEditNet();
@@ -10148,8 +10145,8 @@ function addItemToEmpEdit(){
 
 function setEmpEditDelivery(val,btn){
   const customEl=document.getElementById('empEdit_delivery_custom');
-  document.querySelectorAll('#empEditDeliveryBtns button').forEach(b=>{b.style.background='#fff';b.style.color='#374151';b.style.borderColor='#e5e7eb';});
-  if(btn){btn.style.background='#1a3a2a';btn.style.color='#fff';btn.style.borderColor='#1a3a2a';}
+  document.querySelectorAll('#empEditDeliveryBtns button').forEach(b=>{b.style.background='#fff';b.style.color='#22211F';b.style.borderColor='#E2DACF';});
+  if(btn){btn.style.background='#22211F';btn.style.color='#fff';btn.style.borderColor='#22211F';}
   if(val===-1){customEl.style.display='block';customEl.focus();_empEditDeliveryFee=parseFloat(customEl.value)||0;}
   else{customEl.style.display='none';_empEditDeliveryFee=val;}
   updateEmpEditNet();
@@ -11818,16 +11815,16 @@ async function loadEmpPoints(){
     if(el1)el1.textContent=earned;
     if(el2)el2.textContent=available;
     if(el3)el3.textContent=(available*pv).toFixed(2);
+    {const hp=document.getElementById('empStPts');if(hp)hp.textContent=available;}
     const reqWrap=document.getElementById('empPointsRequestsList');
     if(reqWrap){
       if(pendingSnap.empty){reqWrap.innerHTML='';return;}
-      reqWrap.innerHTML='<div style="font-size:0.78rem;font-weight:700;color:#374151;margin-bottom:6px;">آخر الطلبات:</div>'+
+      reqWrap.innerHTML='<div class="em-xh" style="margin-top:4px;">آخر الطلبات</div>'+
         pendingSnap.docs.map(d=>{const r=d.data();
-          const st=r.status==='approved'?{l:'✅ مُوافق عليه',c:'#166534',bg:'#f0fdf4'}:r.status==='rejected'?{l:'❌ مرفوض',c:'#dc2626',bg:'#fef2f2'}:{l:'⏳ قيد المراجعة',c:'#d97706',bg:'#fffbeb'};
-          return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:${st.bg};border-radius:8px;margin-bottom:4px;">
-            <div><div style="font-size:0.82rem;font-weight:700;color:${st.c};">${st.l}</div>
-            <div style="font-size:0.72rem;color:#6b7280;">${r.pointsRequested} نقطة = ${(r.amountRequested||0).toFixed(2)} د.أ</div></div>
-            <div style="font-size:0.7rem;color:#9ca3af;">${r.requestedAt?.toDate?.()?.toLocaleDateString('ar-JO')||''}</div></div>`;
+          const st=r.status==='approved'?{l:'مُوافق عليه',c:'ok'}:r.status==='rejected'?{l:'مرفوض',c:'no'}:{l:'قيد المراجعة',c:'wait'};
+          return `<div class="em-pr">
+            <div><b class="${st.c}">${st.l}</b><small>${r.pointsRequested} نقطة = ${(r.amountRequested||0).toFixed(2)} د.أ</small></div>
+            <small>${r.requestedAt?.toDate?.()?.toLocaleDateString('ar-JO')||''}</small></div>`;
         }).join('');
     }
   }catch(e){console.error('loadEmpPoints',e);}
@@ -22812,7 +22809,7 @@ function _empStartLocationShare(){
       {enableHighAccuracy:true,maximumAge:0,timeout:30000}
     );
     _locStartBeat(_empSendLocation);
-    if(btn){btn.textContent='⏹ إيقاف';btn.disabled=false;btn.style.background='#dc2626';}
+    if(btn){btn.textContent='إيقاف';btn.disabled=false;btn.style.background='#A8473A';}
     if(status)status.textContent='✅ موقعك يُشارك الآن — خلّي الشاشة فاتحة';
   },()=>{
     if(btn){btn.textContent='تفعيل';btn.disabled=false;}
@@ -22830,7 +22827,7 @@ function _empStopLocationShare(){
   }
   const btn=document.getElementById('empLocShareBtn');
   const status=document.getElementById('empLocStatus');
-  if(btn){btn.textContent='تفعيل';btn.style.background='#1d4ed8';}
+  if(btn){btn.textContent='تفعيل';btn.style.background='#5F6E59';}
   if(status)status.textContent='شارك موقعك مع الأدمن أثناء التوصيل';
 }
 
