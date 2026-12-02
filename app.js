@@ -2688,7 +2688,7 @@ const ORDERS_PAGE=60;
 let _opRenderCap=ORDERS_PAGE, _empRenderCap=ORDERS_PAGE;
 function _moreBtn(total,shown,fn){
   if(total<=shown)return '';
-  return `<button onclick="${fn}()" style="width:100%;margin:6px 0 4px;padding:13px;background:var(--ro-panel,#fff);color:var(--ro-acc,#11945a);border:1px solid var(--ro-hair,rgba(16,42,31,.13));border-radius:12px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.86rem;font-weight:800;cursor:pointer;">⌄ عرض المزيد — ${shown} من ${total}</button>`;
+  return `<button onclick="${fn}()" style="width:100%;margin:6px 0 4px;padding:13px;background:var(--ro-panel,#fff);color:var(--ro-acc,#5F6E59);border:1px solid var(--ro-hair,rgba(34,33,31,.13));border-radius:12px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.86rem;font-weight:800;cursor:pointer;">⌄ عرض المزيد — ${shown} من ${total}</button>`;
 }
 function opShowMore(){_opRenderCap+=ORDERS_PAGE;_renderOpOrdersView();}
 function empShowMore(){_empRenderCap+=ORDERS_PAGE;_renderEmpOrdersView();}
@@ -4829,15 +4829,15 @@ function _cbRender(){
   const strip=_cbList.map((c,i)=>{
     const d=_cbDone[c.code];
     const face=d?`background-image:url('${d.img}');background-size:cover;background-position:center;`:_clrFace(c);
-    return `<button onclick="cbGo(${i})" title="${_clrEsc(c.name)||('لون '+c.code)}" style="position:relative;flex:0 0 auto;width:36px;height:36px;border-radius:8px;${face}border:2px solid ${i===_cbIdx?'#facc15':d?'#4C9A68':'rgba(255,255,255,.22)'};cursor:pointer;padding:0;overflow:hidden;">
+    return `<button onclick="cbGo(${i})" title="${_clrEsc(c.name)||('لون '+c.code)}" style="position:relative;flex:0 0 auto;width:36px;height:36px;border-radius:8px;${face}border:2px solid ${i===_cbIdx?'#D9B66A':d?'#4C9A68':'rgba(255,255,255,.22)'};cursor:pointer;padding:0;overflow:hidden;">
       <span style="position:absolute;bottom:0;right:0;background:rgba(255,255,255,.92);color:#22211F;font-size:0.56rem;font-weight:900;padding:0 3px;border-radius:5px 0 0 0;">${c.code}</span>
     </button>`;}).join('');
 
   foot.innerHTML=`
     <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px;">
-      <div style="width:38px;height:38px;border-radius:9px;${cur?_clrFace(cur):''}border:2px solid #facc15;flex-shrink:0;"></div>
+      <div style="width:38px;height:38px;border-radius:9px;${cur?_clrFace(cur):''}border:2px solid #D9B66A;flex-shrink:0;"></div>
       <div style="flex:1;min-width:0;">
-        <div style="color:#facc15;font-size:0.7rem;font-weight:700;">هلق:</div>
+        <div style="color:#D9B66A;font-size:0.7rem;font-weight:700;">هلق:</div>
         <div style="color:#fff;font-weight:800;font-size:0.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cur?(_clrEsc(cur.name)||'بلا اسم')+' ('+cur.code+')':'خلّصت الكل ✅'}</div>
       </div>
       <button onclick="cbUndo()" ${nDone?'':'disabled'} style="padding:7px 10px;background:#3A3833;color:#fff;border:none;border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.72rem;font-weight:700;cursor:pointer;${nDone?'':'opacity:.35;'}">↩️ تراجع</button>
@@ -10243,10 +10243,10 @@ function _repeatBadge(phone,customerHist,size){
 
 // ═════════ ROSEMARY ORDERS — درجات لون واحد ═════════
 const RO_C={
-  pending:'#9bf7bb', preparing:'#5ee39c', prepared:'#31c87e', waiting_rep:'#31c87e',
-  queued:'#1da765', delivering:'#1da765', delivered:'#14784a',
-  onhold:'#ff5470', postponed:'#ff5470', cancelled:'#ff5470',
-  returned:'#526458', refused:'#ff5470'
+  pending:'#C9D4BE', preparing:'#A9B99E', prepared:'#8A9B80', waiting_rep:'#8A9B80',
+  queued:'#6B7A65', delivering:'#6B7A65', delivered:'#4D5C48',
+  onhold:'#C25B4C', postponed:'#C25B4C', cancelled:'#C25B4C',
+  returned:'#526458', refused:'#C25B4C'
 };
 function _roC(s){return RO_C[s]||'#526458';}
 // موقع الطلب على مسار المراحل الأربع
@@ -10338,7 +10338,7 @@ function _renderAdminOrderCard(o,isOperator,customerHist){
     ?`<button class="ro-dots" title="إرسال مباشر للمندوب" onclick="event.stopPropagation();_openRepPickerFromDetail('${o.id}')">⚡</button>`:'';
   // الموظف: قائمة تغيير الحالة
   const workerSel=!isOperator
-    ?`<select onchange="updateEmpOrderStatus('${o.id}',this.value)" onclick="event.stopPropagation();" style="padding:5px 8px;border:1px solid rgba(16,42,31,.13);border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:.72rem;font-weight:700;outline:none;background:#f4f8f6;color:#23392f;">${
+    ?`<select onchange="updateEmpOrderStatus('${o.id}',this.value)" onclick="event.stopPropagation();" style="padding:5px 8px;border:1px solid rgba(34,33,31,.13);border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:.72rem;font-weight:700;outline:none;background:#f4f8f6;color:#23392f;">${
         Object.entries(EMP_STATUSES).map(([k,v])=>`<option value="${k}"${o.status===k?' selected':''}>${v.label}</option>`).join('')
       }</select>`:'';
 
@@ -10565,12 +10565,12 @@ function _roHeader(data,isOperator){
   const revenue=doneToday.reduce((s,o)=>s+(o.netPrice!=null?o.netPrice:(o.totalPrice||0)),0);
   const cnt=s=>data.filter(o=>o.status===s).length;
   const stages=[
-    {k:'pending',   lb:'جديد',  n:cnt('pending'),                        c:'#9bf7bb'},
-    {k:'preparing', lb:'تجهيز', n:cnt('preparing'),                      c:'#5ee39c'},
-    {k:'prepared',  lb:'جاهز',  n:cnt('prepared')+cnt('waiting_rep'),    c:'#31c87e'},
-    {k:'delivering',lb:'توصيل', n:cnt('delivering')+cnt('queued'),       c:'#1da765'},
-    {k:'delivered', lb:'تم',    n:cnt('delivered'),                      c:'#14784a'},
-    {k:'onhold',    lb:'عالق',  n:cnt('onhold'),                         c:'#ff5470'}
+    {k:'pending',   lb:'جديد',  n:cnt('pending'),                        c:'#C9D4BE'},
+    {k:'preparing', lb:'تجهيز', n:cnt('preparing'),                      c:'#A9B99E'},
+    {k:'prepared',  lb:'جاهز',  n:cnt('prepared')+cnt('waiting_rep'),    c:'#8A9B80'},
+    {k:'delivering',lb:'توصيل', n:cnt('delivering')+cnt('queued'),       c:'#6B7A65'},
+    {k:'delivered', lb:'تم',    n:cnt('delivered'),                      c:'#4D5C48'},
+    {k:'onhold',    lb:'عالق',  n:cnt('onhold'),                         c:'#C25B4C'}
   ];
   const peak=Math.max(1,...stages.map(s=>s.n));
   const cur=isOperator?_opOrdersFilter:_empOrdersFilter;
@@ -10588,13 +10588,13 @@ function _roHeader(data,isOperator){
     <div class="ro-head-in">
       <div>
         <h2 class="ro-h1">الطلبات</h2>
-        <div class="ro-sub">${active.length} ACTIVE · ${hhmm}</div>
+        <div class="ro-sub">${active.length} طلب شغّال · ${hhmm}</div>
       </div>
       <div class="ro-rev"><b>${revenue.toFixed(2)}</b><span>مبيعات اليوم</span></div>
     </div>
   </div>
   <div class="ro-mon">
-    <span class="ro-mon-tag">ORDER FLOW · 12H</span>
+    <span class="ro-mon-tag">حركة الطلبات · آخر 12 ساعة</span>
     <span class="ro-mon-val">${doneToday.length} ✓</span>
     <span class="ro-sweep"></span>
     <svg class="ro-ekg" viewBox="0 0 400 88" preserveAspectRatio="none" aria-hidden="true">
@@ -12030,7 +12030,7 @@ async function loadDaySheet(){
       <div style="font-size:0.72rem;color:rgba(255,255,255,0.6);margin-bottom:8px;">📊 إجمالي اليوم — ${date}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:${dayExpTotal>0?'8':'0'}px;">
         <div style="color:rgba(255,255,255,0.7);font-size:0.8rem;">✅ ${grandCount} طلب مسلّم · صافي البيع</div>
-        <div style="font-weight:900;color:#a7f3d0;font-size:1.1rem;">${grandSale.toFixed(2)} د.أ</div>
+        <div style="font-weight:900;color:#CFE3D4;font-size:1.1rem;">${grandSale.toFixed(2)} د.أ</div>
       </div>
       ${dayExpTotal>0?`
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
@@ -12158,7 +12158,7 @@ function _renderDaySheet(orders,refunds,date,dayExpenses){
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
           <div style="background:rgba(255,255,255,0.1);border-radius:8px;padding:7px;text-align:center;">
             <div style="font-size:0.6rem;color:rgba(255,255,255,0.6);margin-bottom:2px;">صافي البيع</div>
-            <div style="font-weight:800;color:#a7f3d0;font-size:0.92rem;">${storeSale.toFixed(2)}</div>
+            <div style="font-weight:800;color:#CFE3D4;font-size:0.92rem;">${storeSale.toFixed(2)}</div>
           </div>
           <div style="background:rgba(255,255,255,0.1);border-radius:8px;padding:7px;text-align:center;">
             <div style="font-size:0.6rem;color:rgba(255,255,255,0.6);margin-bottom:2px;">تكلفة المنتجات</div>
@@ -12184,7 +12184,7 @@ function _renderDaySheet(orders,refunds,date,dayExpenses){
     <div style="display:grid;grid-template-columns:${dayExpTotal>0?'1fr 1fr 1fr 1fr':'1fr 1fr 1fr'};gap:8px;margin-bottom:10px;">
       <div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:10px;text-align:center;">
         <div style="font-size:0.6rem;color:rgba(255,255,255,0.5);margin-bottom:3px;">صافي البيع</div>
-        <div style="font-size:1.2rem;font-weight:900;color:#a7f3d0;">${grandSale.toFixed(2)}</div>
+        <div style="font-size:1.2rem;font-weight:900;color:#CFE3D4;">${grandSale.toFixed(2)}</div>
         <div style="font-size:0.6rem;color:rgba(255,255,255,0.4);">د.أ</div>
       </div>
       <div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:10px;text-align:center;">
@@ -12276,7 +12276,7 @@ h1{text-align:center;font-size:1.1rem;color:#22211F;margin:0 0 4px;}
 .subtitle{text-align:center;color:#66625B;font-size:0.78rem;margin-bottom:16px;}
 .page-block{border:1.5px solid #E3EFE6;border-radius:10px;margin-bottom:12px;overflow:hidden;}
 .pg-header{background:#22211F;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;font-weight:700;font-size:0.92rem;}
-.pg-total{color:#a7f3d0;}
+.pg-total{color:#CFE3D4;}
 .pg-stats{padding:8px 14px;display:flex;gap:8px;flex-wrap:wrap;background:#EEF5EF;}
 .chip{padding:3px 10px;border-radius:20px;font-size:0.75rem;font-weight:700;}
 .chip.delivered{background:#E3EFE6;color:#2F6B45;}
@@ -12294,8 +12294,8 @@ h1{text-align:center;font-size:1.1rem;color:#22211F;margin:0 0 4px;}
 <p class="subtitle">كشف الحساب اليومي — ${date}</p>
 ${rows}
 <div class="summary">
-  <div><div class="sum-lbl">طلبات مسلّمة</div><div class="sum-val" style="color:#a7f3d0;">${grandCount} طلب</div></div>
-  <div><div class="sum-lbl">صافي المنتجات</div><div class="sum-val" style="color:#a7f3d0;">${grandTotal.toFixed(2)} د.أ</div></div>
+  <div><div class="sum-lbl">طلبات مسلّمة</div><div class="sum-val" style="color:#CFE3D4;">${grandCount} طلب</div></div>
+  <div><div class="sum-lbl">صافي المنتجات</div><div class="sum-val" style="color:#CFE3D4;">${grandTotal.toFixed(2)} د.أ</div></div>
   ${grandDelivery>0?`<div><div class="sum-lbl">أجور توصيل</div><div class="sum-val">${grandDelivery.toFixed(2)} د.أ</div></div>`:''}
   <div><div class="sum-lbl">إجمالي الطلبات</div><div class="sum-val">${orders.length}</div></div>
 </div>
@@ -17518,8 +17518,8 @@ function renderOperatorDailyView(){
       <div style="background:linear-gradient(135deg,#0f2419,#22211F);border-radius:14px;padding:16px;margin-top:18px;">
         <div style="font-size:0.72rem;color:rgba(255,255,255,0.55);margin-bottom:10px;">📊 ملخص الكشف</div>
         <div style="display:flex;flex-direction:column;gap:7px;">
-          ${totSalesRevenue?`<div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span style="color:rgba(255,255,255,0.7);">💰 إيرادات المبيعات</span><span style="color:#a7f3d0;font-weight:700;">+ ${totSalesRevenue.toFixed(2)} د.أ</span></div>`:''}
-          ${totOrdersRevenue?`<div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span style="color:rgba(255,255,255,0.7);">📦 إيرادات التوصيل</span><span style="color:#a7f3d0;font-weight:700;">+ ${totOrdersRevenue.toFixed(2)} د.أ</span></div>`:''}
+          ${totSalesRevenue?`<div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span style="color:rgba(255,255,255,0.7);">💰 إيرادات المبيعات</span><span style="color:#CFE3D4;font-weight:700;">+ ${totSalesRevenue.toFixed(2)} د.أ</span></div>`:''}
+          ${totOrdersRevenue?`<div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span style="color:rgba(255,255,255,0.7);">📦 إيرادات التوصيل</span><span style="color:#CFE3D4;font-weight:700;">+ ${totOrdersRevenue.toFixed(2)} د.أ</span></div>`:''}
           ${totWd?`<div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span style="color:rgba(255,255,255,0.7);">💸 مسحوبات</span><span style="color:#fca5a5;font-weight:700;">− ${totWd.toFixed(2)} د.أ</span></div>`:''}
           ${totExp?`<div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span style="color:rgba(255,255,255,0.7);">🧾 مصاريف</span><span style="color:#EBD3A8;font-weight:700;">− ${totExp.toFixed(2)} د.أ</span></div>`:''}
           <div style="border-top:1px solid rgba(255,255,255,0.2);padding-top:9px;display:flex;justify-content:space-between;align-items:center;">
@@ -20257,7 +20257,7 @@ function _staffPaint(){
 function _staffLanding(){
   document.body.classList.add('staff-mode');
   document.title='لوحة الشغل · الكسواني روزميري';
-  const back=document.querySelector('.btn-back-store');if(back)back.textContent='← رجوع';
+  const back=document.querySelector('.btn-back-store');if(back)back.textContent='رجوع';
   const {a,e}=_staffPaint();
   // جوال إله حساب واحد محفوظ ⇒ على طول على لوحته
   if(a&&!e)setTimeout(()=>openAdminLogin(),0);
@@ -21722,7 +21722,7 @@ function _renderGroupedByArea(orders,isOperator,customerHist){
   prepared.forEach(o=>{const k=o.area||'بدون منطقة';if(!grouped[k])grouped[k]=[];grouped[k].push(o);});
   const keys=Object.keys(grouped).sort((a,b)=>grouped[b].length-grouped[a].length||a.localeCompare(b,'ar'));
   const batchBar=`<div id="areaBatchBar" style="position:sticky;top:6px;z-index:200;background:linear-gradient(135deg,#22211F,#2d6a4f);border-radius:12px;padding:11px 16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 4px 14px rgba(0,0,0,0.22);">
-    <span id="areaBatchCount" style="color:#a7f3d0;font-weight:700;font-size:0.85rem;">حدد الطلبات للإرسال</span>
+    <span id="areaBatchCount" style="color:#CFE3D4;font-weight:700;font-size:0.85rem;">حدد الطلبات للإرسال</span>
     <button onclick="openBatchDeliveryModal()" id="areaBatchSendBtn" disabled style="padding:8px 16px;background:#25D366;color:#fff;border:none;border-radius:9px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;font-weight:700;cursor:pointer;opacity:0.45;transition:opacity 0.2s;">📱 إرسال للمندوب</button>
   </div>`;
   const areaCards=keys.map(area=>{
@@ -21732,8 +21732,8 @@ function _renderGroupedByArea(orders,isOperator,customerHist){
       const label=o.orderNum?`#${o.orderNum}`:'#'+o.id.slice(-6).toUpperCase();
       const net=o.netPrice!=null?o.netPrice:(o.totalPrice||0);
       const prodsStr=(o.products||[]).map(p=>`${p.name} × ${p.qty||1}`).join(' · ');
-      return `<label for="chk_${o.id}" style="display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid rgba(16,42,31,.13);border-radius:11px;padding:12px 14px;margin-bottom:8px;cursor:pointer;transition:border-color 0.15s;" onmouseover="this.style.borderColor='#11945a'" onmouseout="this.style.borderColor='rgba(16,42,31,.13)'">
-        <input type="checkbox" id="chk_${o.id}" value="${o.id}" onchange="updateBatchBar()" style="width:19px;height:19px;margin-top:2px;accent-color:#11945a;flex-shrink:0;cursor:pointer;">
+      return `<label for="chk_${o.id}" style="display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid rgba(34,33,31,.13);border-radius:11px;padding:12px 14px;margin-bottom:8px;cursor:pointer;transition:border-color 0.15s;" onmouseover="this.style.borderColor='#5F6E59'" onmouseout="this.style.borderColor='rgba(34,33,31,.13)'">
+        <input type="checkbox" id="chk_${o.id}" value="${o.id}" onchange="updateBatchBar()" style="width:19px;height:19px;margin-top:2px;accent-color:#5F6E59;flex-shrink:0;cursor:pointer;">
         <div style="flex:1;min-width:0;">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
             <div>
@@ -21742,7 +21742,7 @@ function _renderGroupedByArea(orders,isOperator,customerHist){
               ${_repeatBadge(o.customerPhone,customerHist,'sm')}
               <div style="font-size:0.75rem;color:#4d675a;">📍 ${o.address||''}</div>
             </div>
-            <div style="font-weight:800;color:#11945a;font-size:0.9rem;flex-shrink:0;">${net.toFixed(2)} د.أ</div>
+            <div style="font-weight:800;color:#5F6E59;font-size:0.9rem;flex-shrink:0;">${net.toFixed(2)} د.أ</div>
           </div>
           <div style="font-size:0.77rem;color:#23392f;margin-top:4px;">${prodsStr}</div>
           ${o.notes?`<div style="font-size:0.72rem;color:#7b9187;margin-top:2px;">📝 ${o.notes}</div>`:''}
@@ -21751,7 +21751,7 @@ function _renderGroupedByArea(orders,isOperator,customerHist){
     }).join('');
     return `<div style="margin-bottom:18px;">
       <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:linear-gradient(135deg,#22211F,#2d6a4f);border-radius:10px;margin-bottom:8px;">
-        <span style="color:#a7f3d0;font-size:0.88rem;font-weight:700;">🗺 ${area} <span style="font-weight:400;font-size:0.76rem;opacity:0.8;">(${list.length} طلب)</span></span>
+        <span style="color:#CFE3D4;font-size:0.88rem;font-weight:700;">🗺 ${area} <span style="font-weight:400;font-size:0.76rem;opacity:0.8;">(${list.length} طلب)</span></span>
         <button onclick="selectAreaOrders('${safeArea}')" style="padding:4px 11px;background:rgba(255,255,255,0.18);color:#fff;border:none;border-radius:7px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.75rem;cursor:pointer;font-weight:600;">اختر الكل</button>
       </div>
       ${cards}
@@ -22009,7 +22009,7 @@ async function _loadWorkerTxnHistory(){
     const snap=await db.collection('operator_worker_transactions').where('workerId','==',_activeWorkerTxnId).get();
     const txns=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()??0)-(a.createdAt?.toMillis?.()??0));
     const totalBalance=txns.reduce((s,t)=>t.type==='deposit'?s+t.amount:s-t.amount,0);
-    const balColor=totalBalance>=0?'#a7f3d0':'#fca5a5';
+    const balColor=totalBalance>=0?'#CFE3D4':'#fca5a5';
     if(balEl)balEl.innerHTML=`الرصيد الإجمالي: <span style="font-weight:900;color:${balColor};">${totalBalance.toFixed(2)} د.أ</span>`;
     if(!txns.length){histEl.innerHTML='<div style="text-align:center;color:#9C968D;font-size:0.82rem;padding:20px;">لا يوجد حركات بعد</div>';return;}
     histEl.innerHTML=txns.map(t=>{
@@ -25510,7 +25510,7 @@ function renderRosemaryWallet(){
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px;">
         <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:9px;text-align:center;">
           <div style="font-size:0.64rem;color:rgba(255,255,255,.8);">💚 أرباح المبيعات</div>
-          <div style="font-weight:900;font-size:0.95rem;color:#a7f3d0;font-variant-numeric:tabular-nums;">${_rwSalesProfit.toFixed(2)}</div>
+          <div style="font-weight:900;font-size:0.95rem;color:#CFE3D4;font-variant-numeric:tabular-nums;">${_rwSalesProfit.toFixed(2)}</div>
           <div style="font-size:0.6rem;color:rgba(255,255,255,.5);">${_rwSalesCount} مبيعة</div>
         </div>
         <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:9px;text-align:center;">
@@ -25685,7 +25685,7 @@ function renderRentCard(){
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <div>
           <div style="font-size:0.78rem;color:#C49A7C;font-weight:700;margin-bottom:6px;">🏠 إجار المحل — المستحق علينا</div>
-          <div style="font-size:1.9rem;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:${t.due>0?'#f5d78e':'#a7f3d0'};">${t.due.toFixed(2)} <span style="font-size:0.8rem;font-weight:700;color:#E3C6AB;">د.أ</span></div>
+          <div style="font-size:1.9rem;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:${t.due>0?'#f5d78e':'#CFE3D4'};">${t.due.toFixed(2)} <span style="font-size:0.8rem;font-weight:700;color:#E3C6AB;">د.أ</span></div>
         </div>
         <button onclick="toggleRentSetup()" style="background:rgba(196,154,124,.2);color:#f2e9d3;border:1px solid rgba(196,154,124,.3);padding:5px 10px;border-radius:9px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.72rem;font-weight:700;cursor:pointer;white-space:nowrap;">⚙️ إعداد الإجار</button>
       </div>
@@ -25700,7 +25700,7 @@ function renderRentCard(){
         </div>
         <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:9px;text-align:center;">
           <div style="font-size:0.64rem;color:rgba(255,255,255,.8);">💚 مدفوع هذا الشهر</div>
-          <div style="font-weight:900;font-size:0.95rem;color:#a7f3d0;font-variant-numeric:tabular-nums;">${paidThisMonth.toFixed(2)}</div>
+          <div style="font-weight:900;font-size:0.95rem;color:#CFE3D4;font-variant-numeric:tabular-nums;">${paidThisMonth.toFixed(2)}</div>
         </div>
       </div>`:''}
       <div style="font-size:0.64rem;color:rgba(255,255,255,.5);margin-top:9px;">كل دفعة إجار تُخصم من التحصيل (الكاش) — لا تسجّلها كمصروف مرّة ثانية</div>
@@ -25847,7 +25847,7 @@ function renderDebtCard(){
   card.innerHTML=`
     <div style="background:linear-gradient(150deg,#3b1d3d 0%,#5b2a5e 55%,#7a3a7e 100%);border-radius:20px;padding:16px;color:#fff;box-shadow:0 12px 30px rgba(59,29,61,.3);border:1px solid rgba(236,180,240,.25);">
       <div style="font-size:0.78rem;color:#f0c8f4;font-weight:700;margin-bottom:6px;">🤝 السداد — ديون علينا لأشخاص</div>
-      <div style="font-size:1.9rem;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:${t.remaining>0?'#f5d0f7':'#a7f3d0'};">${t.remaining.toFixed(2)} <span style="font-size:0.8rem;font-weight:700;color:#e9b8ee;">د.أ</span></div>
+      <div style="font-size:1.9rem;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:${t.remaining>0?'#f5d0f7':'#CFE3D4'};">${t.remaining.toFixed(2)} <span style="font-size:0.8rem;font-weight:700;color:#e9b8ee;">د.أ</span></div>
       ${_debtPeople.length?`<div style="font-size:0.68rem;color:rgba(255,255,255,.68);margin-top:6px;">
         ${_debtPeople.length} شخص · إجمالي الدَّين ${t.owed.toFixed(2)} − دفعنا ${t.paid.toFixed(2)}
       </div>
@@ -25858,7 +25858,7 @@ function renderDebtCard(){
         </div>
         <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:9px;text-align:center;">
           <div style="font-size:0.64rem;color:rgba(255,255,255,.8);">🌐 دفع خارجي</div>
-          <div style="font-weight:900;font-size:0.95rem;color:#a7f3d0;font-variant-numeric:tabular-nums;">${t.paidOutside.toFixed(2)}</div>
+          <div style="font-weight:900;font-size:0.95rem;color:#CFE3D4;font-variant-numeric:tabular-nums;">${t.paidOutside.toFixed(2)}</div>
         </div>
       </div>`
       :'<div style="font-size:0.68rem;color:rgba(255,255,255,.68);margin-top:6px;">ما في أشخاص بعد — أضف شخصاً والمبلغ الذي له علينا</div>'}
@@ -28438,42 +28438,42 @@ window._sdPerChg=_sdPerChg;window._sdDir=_sdDir;window._sdClose=_sdClose;window.
 function _szCss(){
   if(document.getElementById('szCss'))return;
   const s=document.createElement('style');s.id='szCss';
-  s.textContent=`.szOv{position:fixed;inset:0;z-index:9000;background:radial-gradient(120% 40% at 100% 0%,#1a3326 0%,transparent 60%),#0b1210;color:#eef2ee;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;direction:rtl;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  s.textContent=`.szOv{position:fixed;inset:0;z-index:9000;background:radial-gradient(120% 40% at 100% 0%,#2B2A27 0%,transparent 60%),#1A1917;color:#F3EEE7;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;direction:rtl;overflow-y:auto;-webkit-overflow-scrolling:touch}
   .szOv *{box-sizing:border-box}
   .szW{max-width:560px;margin:0 auto;padding:14px 16px calc(30px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
-  .szTop{display:flex;align-items:center;gap:10px;position:sticky;top:0;padding:8px 0;background:#0b1210;z-index:2}
+  .szTop{display:flex;align-items:center;gap:10px;position:sticky;top:0;padding:8px 0;background:#1A1917;z-index:2}
   .szTop h2{flex:1;margin:0;font-size:1.1rem;font-weight:800;min-width:0}
-  .szX{width:44px;height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:#eef2ee;font-size:1rem;cursor:pointer;flex-shrink:0}
-  .szL{font-size:12px;color:#9fb0a6}
+  .szX{width:44px;height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:#F3EEE7;font-size:1rem;cursor:pointer;flex-shrink:0}
+  .szL{font-size:12px;color:#A9A39A}
   .szN{font-variant-numeric:tabular-nums}
-  .szCard{background:linear-gradient(160deg,#18241e,#131d18);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .szCard{background:linear-gradient(160deg,#262522,#22211F);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px}
   .szRow{display:flex;align-items:flex-start;gap:12px}
   .szIc{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex-shrink:0;font-size:1rem}
-  .szRow b{display:block;font-weight:800;font-size:.95rem}.szRow p{margin:2px 0 0;font-size:.84rem;color:#9fb0a6;line-height:1.6}
+  .szRow b{display:block;font-weight:800;font-size:.95rem}.szRow p{margin:2px 0 0;font-size:.84rem;color:#A9A39A;line-height:1.6}
   .szSafe{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .szSafe div{border-radius:14px;padding:10px 12px;background:rgba(143,217,182,.07);border:1px solid rgba(143,217,182,.2);font-size:.85rem}
+  .szSafe div{border-radius:14px;padding:10px 12px;background:rgba(184,212,191,.07);border:1px solid rgba(184,212,191,.2);font-size:.85rem}
   .szSafe b{display:block}
   .szBtn{border:0;border-radius:14px;padding:13px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-weight:800;font-size:.92rem;cursor:pointer;min-height:48px;width:100%}
   .szBtn:disabled{opacity:.45;cursor:not-allowed}
-  .szMint{background:#8fd9b6;color:#0b1d14}.szGhost{background:rgba(255,255,255,.05);color:#eef2ee;border:1px solid rgba(255,255,255,.1)}.szDanger{background:#3a1c19;color:#f2a49b;border:1px solid rgba(242,164,155,.35)}
+  .szMint{background:#B8D4BF;color:#1C1B19}.szGhost{background:rgba(255,255,255,.05);color:#F3EEE7;border:1px solid rgba(255,255,255,.1)}.szDanger{background:#3A2420;color:#E3A797;border:1px solid rgba(227,167,151,.35)}
   .szGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .szSt{border-radius:18px;overflow:hidden;background:#0f1814;border:1px solid rgba(255,255,255,.08);padding:0;text-align:right;color:#eef2ee;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;cursor:pointer}
+  .szSt{border-radius:18px;overflow:hidden;background:#1C1B19;border:1px solid rgba(255,255,255,.08);padding:0;text-align:right;color:#F3EEE7;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;cursor:pointer}
   .szSt .t{height:58px;display:flex;align-items:flex-end;padding:8px 12px;font-weight:800}
   .szSt .b{padding:9px 12px 11px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
-  .szChip{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:#cfd8d2;white-space:nowrap}
-  .szYou{color:#8fd9b6;border-color:rgba(143,217,182,.3);background:rgba(143,217,182,.08)}.szThem{color:#f2a49b;border-color:rgba(242,164,155,.3);background:rgba(242,164,155,.08)}
-  .szBand{border-radius:20px;padding:16px;background:linear-gradient(150deg,#1d4a33,#12301f);border:1px solid rgba(143,217,182,.25);display:flex;flex-direction:column;gap:6px}
+  .szChip{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:#D9D4CC;white-space:nowrap}
+  .szYou{color:#B8D4BF;border-color:rgba(184,212,191,.3);background:rgba(184,212,191,.08)}.szThem{color:#E3A797;border-color:rgba(227,167,151,.3);background:rgba(227,167,151,.08)}
+  .szBand{border-radius:20px;padding:16px;background:linear-gradient(150deg,#4D5C48,#3E4A3A);border:1px solid rgba(184,212,191,.25);display:flex;flex-direction:column;gap:6px}
   .szBig{font-size:1.7rem;font-weight:900}
   .szActs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .szActs button{border:1px solid rgba(255,255,255,.08);background:#131d18;color:#eef2ee;border-radius:14px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:.82rem;font-weight:800;padding:10px 4px;min-height:56px;cursor:pointer}
+  .szActs button{border:1px solid rgba(255,255,255,.08);background:#22211F;color:#F3EEE7;border-radius:14px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:.82rem;font-weight:800;padding:10px 4px;min-height:56px;cursor:pointer}
   .szLn{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px 0;border-top:1px solid rgba(255,255,255,.07)}
   .szLn:first-child{border-top:0}
-  .szLn .t b{display:block;font-weight:800;font-size:.9rem}.szLn .t small{display:block;color:#9fb0a6;font-size:.76rem}
+  .szLn .t b{display:block;font-weight:800;font-size:.9rem}.szLn .t small{display:block;color:#A9A39A;font-size:.76rem}
   .szTrio{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
-  .szTrio span{font-size:.72rem;background:rgba(255,255,255,.05);border-radius:7px;padding:1px 7px;color:#9fb0a6}.szTrio span b{display:inline;color:#eef2ee}
-  .szA{text-align:left;white-space:nowrap}.szA b{display:block;font-weight:800}.szA small{display:block;color:#9fb0a6;font-size:.72rem}
-  .szUp{color:#f2a49b}.szDn{color:#8fd9b6}
-  .szEnd{display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:12px 14px;background:rgba(143,217,182,.08);border:1px solid rgba(143,217,182,.22)}
+  .szTrio span{font-size:.72rem;background:rgba(255,255,255,.05);border-radius:7px;padding:1px 7px;color:#A9A39A}.szTrio span b{display:inline;color:#F3EEE7}
+  .szA{text-align:left;white-space:nowrap}.szA b{display:block;font-weight:800}.szA small{display:block;color:#A9A39A;font-size:.72rem}
+  .szUp{color:#E3A797}.szDn{color:#B8D4BF}
+  .szEnd{display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:12px 14px;background:rgba(184,212,191,.08);border:1px solid rgba(184,212,191,.22)}
   .szEnd b{font-size:1.25rem}
   .szWa{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;font-size:.84rem;white-space:pre-wrap;line-height:1.8}`;
   document.head.appendChild(s);
