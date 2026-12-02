@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path');
 const KEY = 'AIzaSyAD1KJbggqncxkiqMWna8HaZdtjWHIvzpU';
 const SITE = 'https://alkiswanirosemary.com';
-const OUT = path.join(__dirname, '..', 'c');
+const OUT = process.env.CATALOG_OUT || path.join(__dirname, '..', 'c');
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const val = v => v == null ? undefined : 'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue)
@@ -46,17 +46,46 @@ async function collage(list) {
   return { url: `${SITE}/c/img/_catalog.jpg?v=${v}`, size: { w: W, h: H } };
 }
 
+// 🖼️ نسخة صغيرة من صورة كل منتج على نفس الدومين: c/pi/<المنتج>.jpg — «صورة الطلب» باللوحة
+// بترسم صور المنتجات على canvas، وصور فايربيس ستوردج ما بتسمح بهيك من دومين ثاني (CORS).
+// لو تعذّر تنزيل صورة هالمرّة منخلّي النسخة القديمة (ما بنحذف ونرجع نضيف كل ساعتين).
+async function mirror(all) {
+  let sharp; try { sharp = require('sharp'); } catch (e) { return; }
+  const dir = path.join(OUT, 'pi');
+  fs.mkdirSync(dir, { recursive: true });
+  const want = new Set();
+  for (const p of all) {
+    if (p.raw) continue;
+    const src = p.img || p.url, file = path.join(dir, p.id + '.jpg');
+    if (!src) continue;
+    try {
+      let buf;
+      const m = /^data:image\/[a-z+.-]+;base64,(.+)$/i.exec(src);
+      if (m) buf = Buffer.from(m[1], 'base64');
+      else if (/^https:\/\//.test(src)) { const r = await fetch(src); if (!r.ok) throw new Error('http ' + r.status); buf = Buffer.from(await r.arrayBuffer()); }
+      else continue;
+      const out = await sharp(buf).rotate().resize(480, 480, { fit: 'inside', withoutEnlargement: true })
+        .flatten({ background: '#ffffff' }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
+      if (!fs.existsSync(file) || !fs.readFileSync(file).equals(out)) fs.writeFileSync(file, out);
+      want.add(p.id + '.jpg');
+    } catch (e) { if (fs.existsSync(file)) want.add(p.id + '.jpg'); console.error('pi', p.id, e.message); }
+  }
+  for (const f of fs.readdirSync(dir)) if (!want.has(f)) fs.unlinkSync(path.join(dir, f));
+  console.log('🖼️', want.size, 'صورة منتج (c/pi)');
+}
+
 async function main() {
   const res = await fetch(`https://firestore.googleapis.com/v1/projects/alkiswani-store/databases/(default)/documents:runQuery?key=${KEY}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'operator_products' }],
-      select: { fields: ['name', 'hasColorNumbers', 'isRawMaterial', 'imageDataUrl', 'sellPrice'].map(f => ({ fieldPath: f })) } } })
+      select: { fields: ['name', 'hasColorNumbers', 'isRawMaterial', 'imageDataUrl', 'images', 'sellPrice'].map(f => ({ fieldPath: f })) } } })
   });
   if (!res.ok) throw new Error('firestore ' + res.status);
   const all = (await res.json()).filter(r => r.document).map(r => {
     const f = r.document.fields || {};
     return { id: r.document.name.split('/').pop(), name: val(f.name) || '', has: val(f.hasColorNumbers) === true,
-      raw: val(f.isRawMaterial) === true, img: val(f.imageDataUrl) || '', price: Number(val(f.sellPrice)) || 0 };
+      raw: val(f.isRawMaterial) === true, img: val(f.imageDataUrl) || '', price: Number(val(f.sellPrice)) || 0,
+      url: (f.images && f.images.arrayValue && val((f.images.arrayValue.values || [])[0])) || '' };
   });
   const rows = all.filter(p => p.has && !p.raw && p.name);
   // إعدادات الكتالوج الموحّد: اسمه ومنتجاته
@@ -140,6 +169,7 @@ ${cover.size ? `<meta property="og:image:width" content="${cover.size.w}">\n<met
   // منتج انحذف أو انشالت ألوانه ⇒ منشيل صفحته
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.html') && !keep.has(f)) fs.unlinkSync(path.join(OUT, f));
   for (const f of fs.readdirSync(path.join(OUT, 'img'))) if (!keep.has('img/' + f)) fs.unlinkSync(path.join(OUT, 'img', f));
+  try { await mirror(all); } catch (e) { console.error('pi:', e.message); }
   console.log('✓', rows.length, 'صفحة:', rows.map(p => p.name).join('، '), '| الكتالوج:', hTitle, '—', home.map(p => p.name).join('، '));
 }
 main().catch(e => { console.error(e); process.exit(1); });
