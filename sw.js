@@ -22,14 +22,14 @@ try {
     const { title, body } = payload.notification;
     self.registration.showNotification(title, {
       body,
-      icon: '/icon-192.png'
+      icon: '/icon-192.png?v2'
     });
   });
 } catch (e) {
   // بلا إشعارات خلفية — لكنّ التخزين المؤقّت أدناه يعمل، وهو الأهم للسرعة.
 }
 
-const CACHE = 'alkiswani-v442';
+const CACHE = 'alkiswani-v443';
 // كاش ثابت لملفات لا تتغيّر أبداً (رابطها يحمل رقم إصدارها).
 // اسمه لا يتغيّر مع رفع النسخة، فلا يُعاد تنزيل Firebase SDK في كل مرة.
 const STATIC = 'alkiswani-static-1';
