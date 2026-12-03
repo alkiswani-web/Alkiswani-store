@@ -20540,23 +20540,63 @@ if('serviceWorker' in navigator){
       .then(()=>console.log('✅ PWA ready'))
       .catch(e=>console.log('SW:',e));
   });
-  // المستند يُعرض من الكاش فوراً ويُحدَّث بالخلفية؛ إن جاء مختلفاً نُظهر زرّ
-  // تحديث بدل أن يبقى المالك على نسخة قديمة دون أن يدري.
+  // المستند تغيّر (أو انزل service worker جديد): منفحص النسخة ومنحدّث لحالنا بلحظة آمنة — بلا زرّ ولا رسالة
   navigator.serviceWorker.addEventListener('message',ev=>{
-    if(!ev.data||ev.data.type!=='html-updated')return;
-    if(document.getElementById('_swUpdBar'))return;
-    const b=document.createElement('div');
-    b.id='_swUpdBar';
-    b.style.cssText='position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:100000;background:#22211F;color:#f2e9d3;border:1px solid rgba(230,207,146,.35);border-radius:12px;padding:9px 14px;font-family:IBM Plex Sans Arabic,Tajawal,sans-serif;font-size:0.82rem;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;align-items:center;gap:10px;';
-    b.innerHTML='<span>🔄 في نسخة جديدة</span>'
-      +'<button style="background:#E3C6AB;color:#22211F;border:none;border-radius:8px;padding:5px 11px;font-family:IBM Plex Sans Arabic,Tajawal,sans-serif;font-weight:800;font-size:0.8rem;cursor:pointer;">تحديث</button>'
-      +'<button style="background:none;border:none;color:rgba(242,233,211,.6);font-size:1rem;cursor:pointer;line-height:1;">✕</button>';
-    const [go,close]=b.querySelectorAll('button');
-    go.onclick=()=>location.reload();
-    close.onclick=()=>b.remove();
-    document.body.appendChild(b);
+    if(!ev.data||(ev.data.type!=='html-updated'&&ev.data.type!=='sw-updated'))return;
+    _updCheck();
   });
 }
+
+// ═══ 🔄 تحديث صامت ═══
+// التلفون اللي بيضل فاتح التطبيق بالخلفية (أيام أحياناً) ما بيفتح من جديد، فما بياخد النسخة الجديدة.
+// منفحص كل ٥ دقايق ولما التطبيق يرجع قدّام: لو في نسخة أحدث، بيتحدّث لحاله بلحظة آمنة —
+// وهو بالخلفية (مثلاً الموظفة فتحت الواتساب)، أو ما حدا لمسه ٥ دقايق — وبس لما ما في شغل مفتوح
+// (سلّة، نموذج طلب، بيع مباشر، جرد، نافذة). فما بيضيع إشي وما حدا بيحسّ.
+const _APP_V=(()=>{try{const s=[...document.scripts].find(x=>/app\.js\?v(\d+)/.test(x.src||''));return s?Number(s.src.match(/app\.js\?v(\d+)/)[1]):0;}catch(e){return 0;}})();
+let _updV=0,_updT=null,_updAct=Date.now(),_updBusyT=0;
+['pointerdown','keydown','input','scroll'].forEach(ev=>document.addEventListener(ev,()=>{_updAct=Date.now();},{passive:true,capture:true}));
+async function _updCheck(){
+  if(!_APP_V||_updV)return;
+  try{
+    // نفس رابط الصفحة — فالـservice worker بيحفظ النسخة الجديدة بنفس المفتاح، والفتحة الجاية بتطلع جديدة
+    const r=await fetch(location.pathname+location.search,{cache:'no-store',credentials:'same-origin'});
+    if(!r||!r.ok)return;
+    const m=(await r.text()).match(/app\.js\?v(\d+)/),v=m?Number(m[1]):0;
+    if(v>_APP_V){
+      // حماية من الدوران: لو حاولنا لنفس النسخة قبل أقل من ١٠ دقايق ورجعنا قدام (الشبكة بطيئة) — منستنى
+      let last='';try{last=sessionStorage.getItem('_updTo')||'';}catch(e){}
+      const [lv,lt]=last.split('|');if(Number(lv)===v&&Date.now()-Number(lt)<10*60e3)return;
+      _updV=v;_updTry();
+    }
+  }catch(e){}
+}
+function _updBusy(){
+  try{
+    if(typeof _empOrderCart!=='undefined'&&(_empOrderCart||[]).length)return true;
+    if(typeof _posCart!=='undefined'&&(_posCart||[]).length)return true;
+    if(typeof _editingProductId!=='undefined'&&_editingProductId)return true;
+    if(['pnStockModal','clrStockModal','clrIntakeModal','cfSheet','pnAsk','mvModal','oiModal','opCardMenuModal'].some(id=>document.getElementById(id)))return true;
+    const em=document.getElementById('empOrderEditModal');if(em&&getComputedStyle(em).display!=='none')return true;
+    if(['emp_phone','emp_address','emp_customer_name','emp_notes','empEdit_phone'].some(id=>{const e=document.getElementById(id);return e&&e.offsetParent!==null&&String(e.value||'').trim();}))return true;
+    const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&String(ae.value||'').trim())return true;
+  }catch(e){}
+  return false;
+}
+function _updReload(){location.reload();}
+function _updTry(){
+  if(!_updV)return;
+  clearTimeout(_updT);
+  const hidden=document.visibilityState==='hidden',idle=Date.now()-_updAct>5*60e3;
+  if((hidden||idle)&&!_updBusy()){
+    try{sessionStorage.setItem('_updTo',_updV+'|'+Date.now());}catch(e){}
+    _updReload();return;
+  }
+  _updT=setTimeout(_updTry,30000);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')_updCheck();else _updTry();});
+window.addEventListener('online',()=>_updCheck());
+setInterval(()=>_updCheck(),5*60e3);
+setTimeout(()=>_updCheck(),30000);
 
 // ===== SOCIAL PROOF NOTIFICATIONS (REAL ORDERS) =====
 let spTimer=null;

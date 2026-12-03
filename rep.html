@@ -1187,6 +1187,29 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(!window.firebase){document.body.innerHTML='<div class="empty" style="margin:40px 16px">ما قدرنا نحمّل التطبيق — تأكّد من النت وافتحه كمان مرّة</div>';return;}
   boot();
 });
+// 🔄 تحديث صامت (نفس لوحة الإدارة): كل ٥ دقايق ولما يرجع التطبيق قدّام — لو rep.html بالسيرفر أحدث، بيتحدّث
+// لحاله وهو بالخلفية أو ما حدا لمسه ٥ دقايق، وبس لما ما في نافذة مفتوحة أو كتابة. ⚠️ زيد REP_V مع كل تعديل على هالملف
+const REP_V=20261204;
+let _ruV=0,_ruAct=Date.now();
+['pointerdown','keydown','input','scroll'].forEach(ev=>document.addEventListener(ev,()=>{_ruAct=Date.now();},{passive:true,capture:true}));
+async function _ruCheck(){
+  if(_ruV)return;
+  try{const r=await fetch(location.pathname+location.search,{cache:'no-store',credentials:'same-origin'});if(!r||!r.ok)return;
+    const m=(await r.text()).match(/const REP_V=(\d+)/),v=m?Number(m[1]):0;
+    if(v>REP_V){let last='';try{last=sessionStorage.getItem('_ruTo')||'';}catch(e){}const [lv,lt]=last.split('|');
+      if(Number(lv)===v&&Date.now()-Number(lt)<10*60e3)return;_ruV=v;_ruTry();}}catch(e){}
+}
+function _ruBusy(){try{if(shOpen)return true;const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&String(ae.value||'').trim())return true;}catch(e){}return false;}
+function _ruTry(){
+  if(!_ruV)return;
+  const hidden=document.visibilityState==='hidden',idle=Date.now()-_ruAct>5*60e3;
+  if((hidden||idle)&&!_ruBusy()){try{sessionStorage.setItem('_ruTo',_ruV+'|'+Date.now());}catch(e){}location.reload();return;}
+  setTimeout(_ruTry,30000);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')_ruCheck();else _ruTry();});
+window.addEventListener('online',()=>_ruCheck());
+setInterval(()=>_ruCheck(),5*60e3);setTimeout(()=>_ruCheck(),30000);
+if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('message',ev=>{if(ev.data&&(ev.data.type==='html-updated'||ev.data.type==='sw-updated'))_ruCheck();});}
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(()=>{});});}
 })();
 </script>
