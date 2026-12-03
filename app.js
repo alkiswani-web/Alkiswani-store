@@ -13782,7 +13782,7 @@ const OP_FAM=[
                                       ['@barcode','🏷️ باركود','openBarcodes()'],
                                       ['@cbcast','📢 تحديث الألوان','openColorBroadcast()'],
                                       ['@shopedit','🛍️ الواجهة','openShopEditor()'],['stores','🏪 المتاجر']]},
-  {k:'team', label:'👥 الفريق',   tabs:[['workers','👥 موظفون'],['emppoints','🏆 نقاط'],['settings','⚙️ إعدادات'],['@security','🔐 الحماية','openSecurity()']]}
+  {k:'team', label:'👥 الفريق',   tabs:[['workers','👥 موظفون'],['crafts','🔨 صنايعية'],['emppoints','🏆 نقاط'],['settings','⚙️ إعدادات'],['@security','🔐 الحماية','openSecurity()']]}
 ];
 function _opFamOf(tab){
   return OP_FAM.find(f=>f.tabs.some(t=>t[0]===tab&&t[0][0]!=='@'))
@@ -13800,7 +13800,7 @@ const _OPF_IC={work:'<path d="M8 4h8v3H8zM6 5.5H5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1
 const _opNoEmo=s=>String(s||'').replace(/^[^\p{L}\p{N}]+/u,'').trim()||String(s||'');
 // عناوين الصفحات (كلمة + كلمة ملوّنة)
 const _OP_TTL={oporders:['الطلبات'],sales:['المبيعات'],reps:['المناديب'],balance:['الرصيد'],expenses:['المصاريف'],daysheet:['الكشف','اليومي'],
-  empwages:['أجور','الموظفين'],products:['المنتجات'],stores:['المتاجر'],workers:['الموظفين'],emppoints:['نقاط','الموظفين'],settings:['الإعدادات']};
+  empwages:['أجور','الموظفين'],products:['المنتجات'],stores:['المتاجر'],workers:['الموظفين'],crafts:['صنايعية','الشغل'],emppoints:['نقاط','الموظفين'],settings:['الإعدادات']};
 const _OPH_IC={qr:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>',
   truck:'<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   dots:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'};
@@ -13837,7 +13837,7 @@ function _renderOpTabs(active){
 }
 // ═══ الرئيسية «يومك بالأرقام» ═══
 let _opHomeActive=false;
-const _OP_PANELS=['emp-subtab-operator','optab-products','optab-stores','optab-sales','optab-balance','optab-reps','emp-subtab-daysheet','emp-subtab-workers','emp-subtab-empwages','emp-subtab-expenses','emp-subtab-emppoints','emp-subtab-settings'];
+const _OP_PANELS=['emp-subtab-operator','optab-products','optab-stores','optab-sales','optab-balance','optab-reps','emp-subtab-daysheet','emp-subtab-workers','emp-subtab-empwages','emp-subtab-expenses','emp-subtab-emppoints','emp-subtab-settings','optab-crafts'];
 function opGoHome(){
   _opHomeActive=true;
   try{_catAdmWatch();_rwWatch();}catch(e){}
@@ -14334,7 +14334,7 @@ function switchOpTab(tab){
   _opHomeActive=false;{const h=document.getElementById('op-home');if(h)h.style.display='none';}
   _catAdmWatch();_rwWatch();if(_sf.list===null)_sfLoad();
   _renderOpTabs(tab);
-  const allTabs=['oporders','products','stores','sales','balance','reps','daysheet','workers','empwages','expenses','emppoints','settings'];
+  const allTabs=['oporders','products','stores','sales','balance','reps','daysheet','workers','crafts','empwages','expenses','emppoints','settings'];
   allTabs.forEach(t=>{
     const panelId=t==='oporders'?'emp-subtab-operator':
                   ['daysheet','workers','empwages','expenses','emppoints','settings'].includes(t)?'emp-subtab-'+t:
@@ -14354,6 +14354,7 @@ function switchOpTab(tab){
   if(tab==='daysheet'){const d=document.getElementById('daysheet_date');if(d&&!d.value)d.value=jordanDateStr();loadDaySheet();}
   if(tab==='workers'){loadEmpWorkers();if(typeof loadWorkerAccounts==='function')loadWorkerAccounts();}
   if(tab==='empwages')loadEmpWages();
+  if(tab==='crafts')loadCrafts();
   if(tab==='expenses'){const d=document.getElementById('expDate');if(d&&!d.value)d.value=jordanDateStr();loadExpenses();}
   if(tab==='emppoints')loadAdminEmpPoints();
   if(tab==='settings'){loadEmpPagesAdmin();_initAreaFeesUI();loadFCMSettings();renderLabelCategories();}
@@ -29920,3 +29921,242 @@ async function _saleSwapTx(id,pid,O,I,next,entry){
   if(moved){_stkLocalOwn(moved);if(Object.keys(moved.lib).length){_colorLibLoaded=false;await _autoColorStatus();}}
   return moved;
 }
+
+// ═════════ 🔨 الصنايعية: أجرة الشغل ═════════
+// شخص بيصنّع أو بيركّب، وكل شغلة إلها مبلغ بتتفقوا عليه. الشغلات (craft_jobs) بتسجّل شو عمل وكم
+// إله؛ «💳 دفعتله» مصروف من الكاش (operator_expenses مع craftId) — فبينخصم من كشف الكاش وبينحسب
+// بالمصاريف والربح، والدفعة نفسها هي المصدر الوحيد (لو انحذفت من المصاريف بتختفي من حسابه كمان).
+// اللي إله = مجموع الشغلات − مجموع الدفعات.
+const _cf={workers:[],jobs:[],pays:[],open:null,loaded:false};
+const _CF_CAT='أجرة شغل';
+const _cfMonth=()=>jordanDateStr().slice(0,7);
+function _cfDay(s){
+  if(!s)return '';if(s===jordanDateStr())return 'اليوم';
+  const [y,m,d]=s.split('-').map(Number),dt=new Date(Date.UTC(y,m-1,d));
+  return ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][dt.getUTCDay()]+' '+d+'/'+m;
+}
+const _cfN=v=>{const n=Math.round((Number(v)||0)*100)/100;return n%1?n.toFixed(2):String(n);};
+function _cfStats(id){
+  const J=_cf.jobs.filter(j=>j.craftId===id),P=_cf.pays.filter(p=>p.craftId===id),M=_cfMonth();
+  const earned=J.reduce((s,j)=>s+(Number(j.amount)||0),0),paid=P.reduce((s,p)=>s+(Number(p.amount)||0),0);
+  const JM=J.filter(j=>(j.date||'').slice(0,7)===M);
+  return {earned,paid,owed:earned-paid,mAmt:JM.reduce((s,j)=>s+(Number(j.amount)||0),0),mJobs:JM.length,mPcs:JM.reduce((s,j)=>s+(Number(j.qty)||0),0),J,P};
+}
+async function loadCrafts(keepOpen){
+  const box=document.getElementById('optab-crafts');if(!box)return;
+  if(!_cf.loaded)box.innerHTML='<div class="cf-empty">⏳ جاري التحميل…</div>';
+  try{
+    const [w,j,p]=await Promise.all([
+      db.collection('craft_workers').get(),
+      db.collection('craft_jobs').get(),
+      db.collection('operator_expenses').where('category','==',_CF_CAT).get()]);
+    _cf.workers=w.docs.map(d=>({id:d.id,...d.data()})).filter(x=>!x.archived).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar'));
+    _cf.jobs=j.docs.map(d=>({id:d.id,...d.data()}));
+    _cf.pays=p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.craftId);
+    _cf.loaded=true;
+  }catch(e){box.innerHTML='<div class="cf-empty">❌ '+_clrEsc(e.message)+'</div>';return;}
+  if(!keepOpen)_cf.open=null;
+  _cfPaint();
+}
+function _cfPaint(){
+  const box=document.getElementById('optab-crafts');if(!box)return;
+  if(_cf.open&&_cf.workers.some(w=>w.id===_cf.open)){_cfPaintOne(box,_cf.open);return;}
+  _cf.open=null;
+  const rows=_cf.workers.map(w=>{const s=_cfStats(w.id);
+    return `<button type="button" class="cf-card cf-who" onclick="craftOpen('${w.id}')">
+      <span class="cf-av">${_clrEsc(String(w.name||'؟').trim().charAt(0))}</span>
+      <span class="cf-nm"><b>${_clrEsc(w.name||'')}</b><small>${_clrEsc([w.work,w.phone].filter(Boolean).join(' · '))}</small></span>
+      <span class="cf-amt">${s.owed>0.004?`<b>${_cfN(s.owed)}</b> <small>د.أ</small><small>إله عندك</small>`:`<b>${_cfN(s.mAmt)}</b> <small>د.أ</small><small>هالشهر · ${s.mJobs} ${s.mJobs===1?'شغلة':'شغلات'}</small>`}</span>
+    </button>`;}).join('');
+  box.innerHTML=`<div class="cf-wrap">${rows||'<div class="cf-empty">لسّا ما في صنايعية — ضيف أوّل واحد 👇<br><small>كل شخص بتعطيه أجرة شغل بس: تسجّل شغلاته وكم دفعتله.</small></div>'}
+    <button type="button" class="cf-add" onclick="craftNew()">＋ صنايعي جديد</button></div>`;
+}
+function _cfThumb(pid){
+  const p=pid?_prodById(pid):null,img=p&&(p.imageDataUrl||(p.images&&p.images[0])||'');
+  return img?`<span class="cf-ic" style="background-image:url('${_clrEsc(img)}')"></span>`:`<span class="cf-ic">${pid?'📦':'🔨'}</span>`;
+}
+function _cfPaintOne(box,id){
+  const w=_cf.workers.find(x=>x.id===id),s=_cfStats(id);
+  const L=[...s.J.map(j=>({t:'j',d:j.date||'',at:(j.createdAt&&j.createdAt.seconds)||0,x:j})),...s.P.map(p=>({t:'p',d:p.date||'',at:(p.createdAt&&p.createdAt.seconds)||0,x:p}))]
+    .sort((a,b)=>b.d.localeCompare(a.d)||b.at-a.at);
+  const days=[];L.forEach(e=>{let g=days.find(x=>x.d===e.d);if(!g)days.push(g={d:e.d,L:[]});g.L.push(e);});
+  const row=e=>e.t==='j'
+    ?`<div class="cf-job">${_cfThumb(e.x.pid)}<div class="cf-jt"><b>${_clrEsc(e.x.what||'شغلة')}</b><small>${e.x.qty?_cfN(e.x.qty)+' قطعة':'شغلة لحالها'}${e.x.notes?' · '+_clrEsc(e.x.notes):''}</small>${Number(e.x.stockAdded)>0?`<span class="cf-tag">📦 انضافوا للكمية</span>`:''}</div>
+       <span class="cf-p">${_cfN(e.x.amount)} د.أ</span><button type="button" class="cf-x" onclick="craftDelJob('${e.x.id}')" aria-label="احذف الشغلة">✕</button></div>`
+    :`<div class="cf-job pay"><span class="cf-ic">💳</span><div class="cf-jt"><b>دفعة</b><small>من الكاش${e.x.notes&&e.x.notes!==w.name?' · '+_clrEsc(String(e.x.notes).replace((w.name||'')+' — ','')):''}</small></div>
+       <span class="cf-p">−${_cfN(e.x.amount)} د.أ</span><button type="button" class="cf-x" onclick="craftDelPay('${e.x.id}')" aria-label="احذف الدفعة">✕</button></div>`;
+  box.innerHTML=`<div class="cf-wrap">
+    <div class="cf-head"><button type="button" class="cf-back" onclick="craftBack()" aria-label="رجوع">→</button>
+      <div class="cf-hn"><b>${_clrEsc(w.name||'')}</b><small>${_clrEsc([w.work,w.phone].filter(Boolean).join(' · '))}</small></div>
+      <button type="button" class="cf-back" onclick="craftEdit('${id}')" aria-label="عدّل">✎</button></div>
+    <div class="cf-sum"><div><small>إله عندك</small><b>${_cfN(Math.max(0,s.owed))}</b><small>د.أ${s.owed<-0.004?' · دافعله زيادة '+_cfN(-s.owed):''}</small></div>
+      <div><small>هالشهر</small><b>${_cfN(s.mAmt)}</b><small>د.أ</small></div><div><small>شغلات الشهر</small><b>${s.mJobs}</b><small>${_cfN(s.mPcs)} قطعة</small></div></div>
+    <div class="cf-btns"><button type="button" class="cf-go" onclick="craftJobSheet()">سجّل شغلة<i>＋</i></button>
+      <button type="button" class="cf-pay" onclick="craftPaySheet()">💳 دفعتله</button></div>
+    ${days.map(g=>`<div class="cf-day">${_cfDay(g.d)}</div><div class="cf-card cf-list">${g.L.map(row).join('')}</div>`).join('')||'<div class="cf-empty">لسّا ما في شغلات — اضغط «سجّل شغلة» أوّل ما يسلّمك شغل.</div>'}
+    ${L.length?`<button type="button" class="cf-share" onclick="craftShare('${id}')">📤 ابعتله كشف حسابه</button>`:''}
+  </div>`;
+}
+function craftOpen(id){_cf.open=id;_cfPaint();try{document.getElementById('adminPanel').scrollTo(0,0);}catch(e){}}
+function craftBack(){_cf.open=null;_cfPaint();}
+// ── الورقة (sheet) ──
+function _cfSheet(title,body){
+  document.getElementById('cfSheet')?.remove();
+  const ov=document.createElement('div');ov.id='cfSheet';
+  ov.innerHTML=`<div class="cf-dim" onclick="craftCloseSheet()"></div><div class="cf-sh" role="dialog" aria-label="${_clrEsc(title)}"><div class="cf-grab"></div>
+    <div class="cf-sht"><b>${_clrEsc(title)}</b><button type="button" class="cf-back" onclick="craftCloseSheet()" aria-label="سكّر">✕</button></div>${body}</div>`;
+  document.body.appendChild(ov);
+}
+function craftCloseSheet(){document.getElementById('cfSheet')?.remove();}
+function craftNew(){_cfWorkerSheet(null);}
+function craftEdit(id){_cfWorkerSheet(_cf.workers.find(w=>w.id===id)||null);}
+function _cfWorkerSheet(w){
+  _cfSheet(w?'عدّل الصنايعي':'صنايعي جديد',`
+    <div class="cf-lbl">الاسم</div><input id="cfName" class="cf-in" value="${_clrEsc(w&&w.name||'')}" placeholder="مثلاً: أبو محمد">
+    <div class="cf-lbl">شو بيشتغل؟ (اختياري)</div><input id="cfWork" class="cf-in" value="${_clrEsc(w&&w.work||'')}" placeholder="مثلاً: تركيب مباخر وبراويز">
+    <div class="cf-lbl">رقمه (اختياري)</div><input id="cfPhone" class="cf-in" inputmode="tel" value="${_clrEsc(w&&w.phone||'')}" placeholder="07xxxxxxxx">
+    <button type="button" class="cf-go wide" onclick="craftSaveWorker('${w?w.id:''}')">احفظ<i>✓</i></button>
+    ${w?`<button type="button" class="cf-del" onclick="craftArchive('${w.id}')">شيله من القائمة</button>`:''}`);
+  setTimeout(()=>document.getElementById('cfName')?.focus(),50);
+}
+async function craftSaveWorker(id){
+  const name=(document.getElementById('cfName')?.value||'').trim(),work=(document.getElementById('cfWork')?.value||'').trim(),phone=(document.getElementById('cfPhone')?.value||'').trim();
+  if(!name){toast('⚠️ اكتب الاسم');return;}
+  try{
+    if(id)await db.collection('craft_workers').doc(id).update({name,work,phone});
+    else{const r=await db.collection('craft_workers').add({name,work,phone,archived:false,createdAt:firebase.firestore.FieldValue.serverTimestamp(),by:_currentAdminUser||''});_cf.open=r.id;}
+    craftCloseSheet();toast('✅ انحفظ');await loadCrafts(true);
+  }catch(e){toast('❌ '+e.message);}
+}
+async function craftArchive(id){
+  const s=_cfStats(id);
+  if(!confirm(s.owed>0.004?`إله عندك ${_cfN(s.owed)} د.أ — متأكد بدك تشيله من القائمة؟ (شغلاته ودفعاته بتضل محفوظة)`:'نشيله من القائمة؟ (شغلاته ودفعاته بتضل محفوظة)'))return;
+  try{await db.collection('craft_workers').doc(id).update({archived:true});craftCloseSheet();_cf.open=null;await loadCrafts();toast('تمام');}catch(e){toast('❌ '+e.message);}
+}
+// ── سجّل شغلة ──
+let _cfJ={pid:'',other:false,q:''};
+async function craftJobSheet(){
+  if(!(_opProductsList||[]).length&&typeof loadOpProducts==='function'){try{await loadOpProducts(true);}catch(e){}}
+  _cfJ={pid:'',other:false,q:''};
+  _cfSheet('سجّل شغلة',`
+    <div class="cf-lbl">شو عمل؟</div>
+    <input id="cfQ" class="cf-in" placeholder="دوّر على منتج…" oninput="_cfJ.q=this.value;_cfPaintPicks()">
+    <div id="cfPicks" class="cf-pp"></div>
+    <input id="cfWhat" class="cf-in" style="display:none;margin-top:8px" placeholder="شو الشغلة؟ مثلاً: تصليح رفّ المعرض">
+    <div class="cf-two"><div><div class="cf-lbl">كم قطعة؟</div><div class="cf-step"><button type="button" onclick="_cfQty(-1)">−</button><input id="cfQty" type="number" inputmode="numeric" min="0" value="1" oninput="_cfStockHint()"><button type="button" onclick="_cfQty(1)">＋</button></div></div>
+      <div><div class="cf-lbl">المبلغ المتفق عليه</div><div class="cf-money"><input id="cfAmt" type="number" inputmode="decimal" min="0" step="0.25" placeholder="0"><span>د.أ</span></div></div></div>
+    <div class="cf-two"><div><div class="cf-lbl">اليوم</div><input id="cfDate" class="cf-in" type="date" value="${jordanDateStr()}"></div>
+      <div><div class="cf-lbl">ملاحظة (اختياري)</div><input id="cfNote" class="cf-in" placeholder="…"></div></div>
+    <label id="cfStockW" class="cf-tog" style="display:none"><input type="checkbox" id="cfStock" checked onchange="_cfStockHint()"><span id="cfStockT"></span></label>
+    <button type="button" class="cf-go wide" onclick="craftSaveJob()">احفظ الشغلة<i>✓</i></button>`);
+  _cfPaintPicks();
+}
+function _cfPaintPicks(){
+  const el=document.getElementById('cfPicks');if(!el)return;
+  const q=String(_cfJ.q||'').trim().toLowerCase();
+  let L=(_opProductsList||[]).filter(p=>p&&String(p.name||'').trim());
+  if(q)L=L.filter(p=>String(p.name).toLowerCase().includes(q));
+  // اللي اشتغلهم قبل أوّل، وبعدين الأبجدية
+  const done={};_cf.jobs.filter(j=>j.craftId===_cf.open&&j.pid).forEach(j=>{done[j.pid]=(done[j.pid]||0)+1;});
+  L=L.slice().sort((a,b)=>(done[b.id]||0)-(done[a.id]||0)||String(a.name).localeCompare(String(b.name),'ar'));
+  const sel=_cfJ.pid&&!L.slice(0,8).some(p=>p.id===_cfJ.pid)?[_prodById(_cfJ.pid)].filter(Boolean):[];
+  el.innerHTML=[...sel,...L.slice(0,8)].map(p=>`<button type="button" class="${_cfJ.pid===p.id?'on':''}" onclick="_cfPick('${p.id}')">${_clrEsc(p.name)}</button>`).join('')
+    +`<button type="button" class="${_cfJ.other?'on':''}" onclick="_cfPick('')">✏️ إشي تاني</button>`;
+}
+function _cfPick(pid){
+  _cfJ.pid=pid;_cfJ.other=!pid;
+  const w=document.getElementById('cfWhat');if(w){w.style.display=pid?'none':'';if(!pid)w.focus();}
+  _cfPaintPicks();_cfStockHint();
+}
+function _cfQty(d){const el=document.getElementById('cfQty');if(!el)return;el.value=Math.max(0,(parseInt(el.value)||0)+d);_cfStockHint();}
+function _cfStockHint(){
+  const w=document.getElementById('cfStockW'),t=document.getElementById('cfStockT');if(!w||!t)return;
+  const p=_cfJ.pid?_prodById(_cfJ.pid):null,q=parseInt(document.getElementById('cfQty')?.value)||0;
+  if(!_prdTracked(p)||q<=0){w.style.display='none';return;}
+  w.style.display='';
+  t.innerHTML=`زيد الـ${q} على كمية «${_clrEsc(p.name)}» بالمنتجات<br><b>باقي ${_cfN(p.stockQty)} ⇐ ${_cfN(p.stockQty+q)}</b>`;
+}
+async function craftSaveJob(){
+  const id=_cf.open,w=_cf.workers.find(x=>x.id===id);if(!w)return;
+  const p=_cfJ.pid?_prodById(_cfJ.pid):null;
+  const what=p?String(p.name||''):(document.getElementById('cfWhat')?.value||'').trim();
+  const qty=Math.max(0,parseInt(document.getElementById('cfQty')?.value)||0);
+  const amount=parseFloat(document.getElementById('cfAmt')?.value);
+  const date=document.getElementById('cfDate')?.value||jordanDateStr();
+  const notes=(document.getElementById('cfNote')?.value||'').trim();
+  if(!p&&!_cfJ.other){toast('⚠️ اختار شو عمل');return;}
+  if(!what){toast('⚠️ اكتب شو الشغلة');return;}
+  if(isNaN(amount)||amount<0){toast('⚠️ اكتب المبلغ اللي اتفقتوا عليه');return;}
+  const addStock=!!(p&&_prdTracked(p)&&qty>0&&document.getElementById('cfStock')?.checked);
+  try{
+    const ref=db.collection('craft_jobs').doc();
+    await ref.set({craftId:id,craftName:w.name||'',date,pid:p?p.id:'',what,qty,amount,notes,stockAdded:0,
+      by:_currentAdminUser||'',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    // 📦 القطع اللي صنّعها بتنضاف لكمية المنتج (بس لو إله كمية بالقاعدة هلّق)
+    if(addStock){
+      await _applyPrdStock({[p.id]:qty});
+      const now=_prodById(p.id);
+      if(_prdTracked(now))await ref.update({stockAdded:qty});
+    }
+    craftCloseSheet();toast('✅ انسجّلت الشغلة'+(addStock?' — والكمية زادت '+qty:''));
+    await loadCrafts(true);
+  }catch(e){toast('❌ '+e.message);}
+}
+async function craftDelJob(jid){
+  const j=_cf.jobs.find(x=>x.id===jid);if(!j)return;
+  const back=Number(j.stockAdded)>0&&j.pid;
+  if(!confirm(`نحذف «${j.what||'الشغلة'}» (${_cfN(j.amount)} د.أ)؟`+(back?`\nوالـ${j.stockAdded} قطعة بتنشال من كمية المنتج.`:'')))return;
+  try{
+    await db.collection('craft_jobs').doc(jid).delete();
+    if(back)await _applyPrdStock({[j.pid]:-Number(j.stockAdded)});
+    toast('🗑 انحذفت');await loadCrafts(true);
+  }catch(e){toast('❌ '+e.message);}
+}
+// ── 💳 دفعتله: مصروف من الكاش ──
+function craftPaySheet(){
+  const s=_cfStats(_cf.open);
+  _cfSheet('دفعتله',`
+    <div class="cf-lbl">المبلغ</div><div class="cf-money"><input id="cfPay" type="number" inputmode="decimal" min="0" step="0.25" value="${s.owed>0.004?_cfN(s.owed):''}" placeholder="0"><span>د.أ</span></div>
+    ${s.owed>0.004?`<div class="cf-hint">إله عندك ${_cfN(s.owed)} د.أ</div>`:''}
+    <div class="cf-two"><div><div class="cf-lbl">اليوم</div><input id="cfPayDate" class="cf-in" type="date" value="${jordanDateStr()}"></div>
+      <div><div class="cf-lbl">ملاحظة (اختياري)</div><input id="cfPayNote" class="cf-in" placeholder="…"></div></div>
+    <div class="cf-tog info">💵 بتنخصم من الكاش، وبتنحسب بالمصاريف (أجرة شغل)</div>
+    <button type="button" class="cf-go wide" onclick="craftSavePay()">سجّل الدفعة<i>✓</i></button>`);
+  setTimeout(()=>{const e=document.getElementById('cfPay');if(e){e.focus();e.select&&e.select();}},50);
+}
+async function craftSavePay(){
+  const id=_cf.open,w=_cf.workers.find(x=>x.id===id);if(!w)return;
+  const amount=parseFloat(document.getElementById('cfPay')?.value);
+  if(isNaN(amount)||amount<=0){toast('⚠️ اكتب المبلغ');return;}
+  const date=document.getElementById('cfPayDate')?.value||jordanDateStr();
+  const note=(document.getElementById('cfPayNote')?.value||'').trim();
+  if(!await _needSession()){toast('❌ تعذّر فتح فترة الحساب — جرّب كمان مرّة');return;}
+  try{
+    await db.collection('operator_expenses').add({
+      amount,category:_CF_CAT,notes:(w.name||'')+(note?' — '+note:''),date,
+      sessionId:_opCurrentSession.id,craftId:id,craftName:w.name||'',
+      addedBy:_currentAdminUser||'أدمن',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    // كشف الكاش المفتوح يشوفها فوراً
+    try{if(_opCurrentSession&&Array.isArray(_opDayExpenses)){const from=_opCurrentSession.openedDate,to=jordanDateStr();
+      const s=await db.collection('operator_expenses').where('date','>=',from).where('date','<=',to).get();_opDayExpenses=s.docs.map(d=>({id:d.id,...d.data()}));}}catch(e){}
+    craftCloseSheet();toast('✅ انسجّلت الدفعة — انخصمت من الكاش');await loadCrafts(true);
+  }catch(e){toast('❌ '+e.message);}
+}
+async function craftDelPay(pid){
+  const p=_cf.pays.find(x=>x.id===pid);if(!p)return;
+  if(!confirm(`نحذف الدفعة (${_cfN(p.amount)} د.أ)؟ بترجع للكاش وبتنشال من المصاريف.`))return;
+  try{await db.collection('operator_expenses').doc(pid).delete();toast('🗑 انحذفت');await loadCrafts(true);}catch(e){toast('❌ '+e.message);}
+}
+// ── 📤 كشف حسابه ──
+async function craftShare(id){
+  const w=_cf.workers.find(x=>x.id===id),s=_cfStats(id);if(!w)return;
+  const L=[...s.J.map(j=>({d:j.date||'',t:`• ${_fmtDate(j.date)} — ${j.what||'شغلة'}${j.qty?' ×'+_cfN(j.qty):''}: ${_cfN(j.amount)} د.أ`})),
+           ...s.P.map(p=>({d:p.date||'',t:`💳 ${_fmtDate(p.date)} — دفعة: −${_cfN(p.amount)} د.أ`}))].sort((a,b)=>a.d.localeCompare(b.d));
+  const txt=`مرحبا ${w.name||''} 👋\nكشف حسابك مع روزميري:\n\n${L.map(x=>x.t).join('\n')}\n\nمجموع الشغل: ${_cfN(s.earned)} د.أ\nالمدفوع: ${_cfN(s.paid)} د.أ\n${s.owed>=0?'الباقي إلك: '+_cfN(s.owed):'دافعينلك زيادة: '+_cfN(-s.owed)} د.أ`;
+  const ph=String(w.phone||'').replace(/\D/g,''),intl=ph.startsWith('0')?'962'+ph.slice(1):ph;
+  if(intl){window.open('https://wa.me/'+intl+'?text='+encodeURIComponent(txt),'_blank');return;}
+  try{if(navigator.share){await navigator.share({text:txt});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  try{await navigator.clipboard.writeText(txt);toast('📋 انسخ الكشف — الصقه بمحادثته');}catch(e){window.prompt('انسخ الكشف:',txt);}
+}
+Object.assign(window,{loadCrafts,craftOpen,craftBack,craftNew,craftEdit,craftSaveWorker,craftArchive,craftJobSheet,craftSaveJob,craftDelJob,
+  craftPaySheet,craftSavePay,craftDelPay,craftShare,craftCloseSheet,_cfPick,_cfQty,_cfStockHint,_cfPaintPicks});

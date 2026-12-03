@@ -27,7 +27,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-<script defer src="app.js?v445"></script>
+<script defer src="app.js?v446"></script>
 
 <!-- الخطوط لا تحجب الرسم: تُحمَّل كـprint ثم تُفعَّل عند الجهوز.
      كان وسم stylesheet عادياً يمنع أول رسم حتى تعود رحلة شبكة خارجية. -->
@@ -2985,6 +2985,9 @@ input,select,textarea{min-width:0;}
         <div id="opp_list"></div>
       </div>
 
+      <!-- ========== 🔨 الصنايعية (أجرة الشغل) ========== -->
+      <div id="optab-crafts" style="display:none;"></div>
+
       <!-- ========== STORES SUB-TAB ========== -->
       <div id="optab-stores" style="display:none;">
         <!-- Store list view -->
@@ -4538,6 +4541,62 @@ input,select,textarea{min-width:0;}
 #empPanel input[type=number]{-moz-appearance:textfield;}
 @media (max-width:360px){:is(#empPanel,#empOrderEditModal) .em-sg b{font-size:1.7rem;}#empPanel .bl-stamp{padding:0 12px 0 6px;}}
 @media (prefers-reduced-motion:reduce){#empPanel .bl-ink.on{animation:none;opacity:0;}#empPanel *{transition:none!important;}}
+
+/* ═══ 🔨 الصنايعية ═══ */
+#optab-crafts,#cfSheet{--cf-bg:#F3EEE7;--cf-ch:#22211F;--cf-panel:#5F6E59;--cf-word:#A27C64;--cf-mu:#66625B;--cf-mu2:#8C8780;--cf-soft:#E4E8DF;--cf-fill:#F5F1EB;--cf-line:#E2DACF;--cf-fd:'Alexandria','IBM Plex Sans Arabic',sans-serif;font-family:'IBM Plex Sans Arabic','Tajawal',sans-serif;color:var(--cf-ch)}
+#optab-crafts .cf-wrap{padding:2px 0 120px}
+#optab-crafts .cf-card{display:block;width:100%;background:#fff;border:0;border-radius:26px;padding:14px;margin:0 0 10px;text-align:start;font:inherit;color:inherit}
+#optab-crafts .cf-who{display:flex;align-items:center;gap:12px;cursor:pointer}
+#optab-crafts .cf-av{width:46px;height:46px;border-radius:50%;background:var(--cf-soft);display:grid;place-items:center;font-family:var(--cf-fd);font-weight:700;color:var(--cf-panel);font-size:18px;flex-shrink:0}
+#optab-crafts .cf-nm{min-width:0;flex:1}#optab-crafts .cf-nm b{font-family:var(--cf-fd);font-size:16px;display:block}
+#optab-crafts .cf-nm small,#optab-crafts .cf-amt small{display:block;color:var(--cf-mu);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#optab-crafts .cf-amt{text-align:left;flex-shrink:0}#optab-crafts .cf-amt b{font-family:var(--cf-fd);font-size:18px}#optab-crafts .cf-amt small:first-of-type{display:inline}
+#optab-crafts .cf-add{display:block;width:100%;border:1.5px dashed #cfc5b8;background:none;border-radius:22px;padding:14px;font-weight:700;font-size:14px;font-family:inherit;color:var(--cf-mu);cursor:pointer;margin-top:4px}
+#optab-crafts .cf-empty{text-align:center;color:var(--cf-mu);padding:26px 10px;line-height:1.8;font-size:14px}#optab-crafts .cf-empty small{color:var(--cf-mu2)}
+#optab-crafts .cf-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+#optab-crafts .cf-hn{flex:1;min-width:0}#optab-crafts .cf-hn b{font-family:var(--cf-fd);font-size:22px;font-weight:800;display:block}#optab-crafts .cf-hn small{color:var(--cf-mu);font-size:12.5px}
+.cf-back{width:42px;height:42px;border-radius:50%;background:#fff;border:1px solid #E2DACF;display:grid;place-items:center;font-size:17px;cursor:pointer;flex-shrink:0;color:#22211F}
+#optab-crafts .cf-sum{background:var(--cf-panel);color:#fff;border-radius:26px;padding:16px 8px;display:flex;margin-bottom:12px}
+#optab-crafts .cf-sum>div{flex:1;text-align:center}#optab-crafts .cf-sum>div+div{border-right:1px solid rgba(255,255,255,.25)}
+#optab-crafts .cf-sum small{display:block;font-size:11.5px;opacity:.85}#optab-crafts .cf-sum b{font-family:var(--cf-fd);font-size:24px;display:block;line-height:1.3}
+#optab-crafts .cf-btns{display:flex;gap:8px;margin-bottom:6px}
+.cf-go{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#22211F;color:#fff;border:0;border-radius:999px;padding:7px 7px 7px 18px;font:700 15px 'IBM Plex Sans Arabic',sans-serif;cursor:pointer}
+.cf-go i{width:40px;height:40px;border-radius:50%;background:#5F6E59;display:grid;place-items:center;font-style:normal;font-size:19px}
+.cf-go.wide{width:100%;margin-top:14px}
+#optab-crafts .cf-pay{background:#fff;border:1px solid var(--cf-line);border-radius:999px;padding:0 18px;font-weight:700;font-size:14.5px;font-family:inherit;color:var(--cf-ch);cursor:pointer}
+#optab-crafts .cf-day{font-size:12px;color:var(--cf-mu2);font-weight:700;margin:12px 8px 6px}
+#optab-crafts .cf-list{padding:2px 14px}
+#optab-crafts .cf-job{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #F0EBE3}#optab-crafts .cf-job:last-child{border:0}
+#optab-crafts .cf-ic{width:42px;height:42px;border-radius:14px;background:var(--cf-fill) center/cover no-repeat;display:grid;place-items:center;font-size:18px;flex-shrink:0}
+#optab-crafts .cf-jt{flex:1;min-width:0}#optab-crafts .cf-jt b{font-size:14px;font-weight:700;display:block}#optab-crafts .cf-jt small{display:block;font-size:11.5px;color:var(--cf-mu);margin-top:1px}
+#optab-crafts .cf-tag{display:inline-block;background:#EEF5EF;color:#2F6B45;border-radius:999px;font-size:10.5px;padding:1px 7px;margin-top:3px;font-weight:600}
+#optab-crafts .cf-p{font-family:var(--cf-fd);font-weight:700;font-size:15px;white-space:nowrap}
+#optab-crafts .cf-job.pay .cf-p{color:#8F6420}
+#optab-crafts .cf-x{width:26px;height:26px;border-radius:50%;border:0;background:#F6E1DC;color:#B5483A;font-size:11px;cursor:pointer;flex-shrink:0}
+#optab-crafts .cf-share{display:block;margin:14px auto 0;background:#fff;border:1px solid var(--cf-line);border-radius:999px;padding:10px 18px;font-weight:700;font-size:13.5px;font-family:inherit;color:var(--cf-ch);cursor:pointer}
+#cfSheet{position:fixed;inset:0;z-index:100050}
+#cfSheet .cf-dim{position:absolute;inset:0;background:rgba(34,33,31,.45)}
+#cfSheet .cf-sh{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;max-height:92vh;overflow:auto;background:var(--cf-bg);border-radius:30px 30px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom))}
+#cfSheet .cf-grab{width:44px;height:5px;border-radius:9px;background:#d5ccc0;margin:0 auto 10px}
+#cfSheet .cf-sht{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#cfSheet .cf-sht b{font-family:var(--cf-fd);font-size:22px}
+#cfSheet .cf-lbl{font-size:12.5px;font-weight:700;color:var(--cf-mu);margin:10px 4px 6px}
+#cfSheet .cf-in{width:100%;box-sizing:border-box;background:#fff;border:1px solid var(--cf-line);border-radius:18px;padding:12px 14px;font:15px 'IBM Plex Sans Arabic',sans-serif;color:var(--cf-ch);outline:none}
+#cfSheet .cf-in:focus,#cfSheet .cf-money:focus-within,#cfSheet .cf-step:focus-within{border-color:var(--cf-panel)}
+#cfSheet .cf-pp{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#cfSheet .cf-pp button{background:#fff;border:1px solid var(--cf-line);border-radius:999px;padding:7px 12px;font:600 13px 'IBM Plex Sans Arabic',sans-serif;color:var(--cf-ch);cursor:pointer}
+#cfSheet .cf-pp button.on{background:var(--cf-ch);color:#fff;border-color:var(--cf-ch)}
+#cfSheet .cf-two{display:flex;gap:8px}#cfSheet .cf-two>div{flex:1;min-width:0}
+#cfSheet .cf-step{display:flex;align-items:center;background:#fff;border:1px solid var(--cf-line);border-radius:18px;padding:5px}
+#cfSheet .cf-step button{width:36px;height:36px;border-radius:50%;border:0;background:var(--cf-fill);font-size:18px;cursor:pointer;flex-shrink:0}
+#cfSheet .cf-step input{flex:1;min-width:0;width:100%;border:0;text-align:center;font:700 18px var(--cf-fd);background:none;outline:none;-moz-appearance:textfield}
+#cfSheet .cf-money{display:flex;align-items:center;background:#fff;border:1px solid var(--cf-line);border-radius:18px;padding:0 14px}
+#cfSheet .cf-money input{flex:1;min-width:0;width:100%;border:0;padding:12px 0;font:700 18px var(--cf-fd);background:none;outline:none}
+#cfSheet .cf-money span{color:var(--cf-mu);font-size:13px}
+#cfSheet .cf-hint{font-size:12px;color:var(--cf-mu);margin:6px 6px 0}
+#cfSheet .cf-tog{display:flex;gap:10px;align-items:flex-start;background:#EEF5EF;border:1px solid #CFE3D4;border-radius:18px;padding:11px 12px;margin-top:12px;font-size:13px;line-height:1.6;color:#2F6B45}
+#cfSheet .cf-tog input{width:20px;height:20px;accent-color:#2F6B45;flex-shrink:0;margin-top:2px}
+#cfSheet .cf-tog.info{background:#FBF5EA;border-color:#EBD3A8;color:#8F6420;display:block}
+#cfSheet .cf-del{display:block;margin:12px auto 0;background:none;border:0;color:#B5483A;font:700 13px 'IBM Plex Sans Arabic',sans-serif;cursor:pointer}
 </style>
 <div id="empPanel" style="position:fixed;inset:0;z-index:910;overflow-y:auto;display:none;">
   <!-- الشريط السفلي: المبلغ + الناقص + ختم «اختم وسجّل» -->
