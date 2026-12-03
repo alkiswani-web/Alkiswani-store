@@ -27,7 +27,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-<script defer src="app.js?v444"></script>
+<script defer src="app.js?v445"></script>
 
 <!-- الخطوط لا تحجب الرسم: تُحمَّل كـprint ثم تُفعَّل عند الجهوز.
      كان وسم stylesheet عادياً يمنع أول رسم حتى تعود رحلة شبكة خارجية. -->
@@ -2848,6 +2848,12 @@ input,select,textarea{min-width:0;}
             <input type="text" id="opp_category" list="opp_category_list" placeholder="مثال: مباخر، أكريليك، هدايا..." style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.88rem;outline:none;background:var(--card-bg);color:var(--text-dark);box-sizing:border-box;" onfocus="this.style.borderColor='var(--green-dark)'" onblur="this.style.borderColor='var(--border)'">
             <datalist id="opp_category_list"></datalist>
           </div>
+          <!-- 📦 كمية المنتج (اختيارية): فاضية = ما بينعدّ. للمنتج بألوان أو قياسات الكمية لكل لون تحت -->
+          <div class="fg" id="opp_stock_wrap" style="margin-bottom:10px;">
+            <label style="font-size:0.8rem;font-weight:600;color:var(--text-mid);display:block;margin-bottom:4px;">📦 الكمية المتوفّرة (اختياري)</label>
+            <input type="number" id="opp_stock" min="0" step="1" inputmode="numeric" placeholder="فاضي = بدون عدّ" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.88rem;outline:none;background:var(--card-bg);color:var(--text-dark);box-sizing:border-box;" onfocus="this.style.borderColor='var(--green-dark)'" onblur="this.style.borderColor='var(--border)'">
+            <div id="opp_stock_hint" style="font-size:0.72rem;color:var(--text-mid);margin-top:4px;line-height:1.7;">للمنتج اللي كميته قليلة: بتنقص مع كل طلب وبترجع إذا انلغى، وبيطلع «خلص» بالموقع لما تخلص.</div>
+          </div>
           <div class="form-row" style="grid-template-columns:1fr 1fr;">
             <div class="fg">
               <label>🧱 تكلفة المواد الخام</label>
@@ -2918,7 +2924,7 @@ input,select,textarea{min-width:0;}
           <!-- Color numbers toggle -->
           <div style="margin-bottom:14px;background:#EEF3F7;border:1.5px solid #D3DEE8;border-radius:10px;padding:12px 14px;">
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
-              <input type="checkbox" id="opp_has_color_numbers" onchange="document.getElementById('opp_color_numbers_wrap').style.display=this.checked?'block':'none';if(this.checked)renderOppCNPicker();" style="width:18px;height:18px;accent-color:#4D6E8A;cursor:pointer;flex-shrink:0;">
+              <input type="checkbox" id="opp_has_color_numbers" onchange="document.getElementById('opp_color_numbers_wrap').style.display=this.checked?'block':'none';if(this.checked)renderOppCNPicker();_oppStockVis();" style="width:18px;height:18px;accent-color:#4D6E8A;cursor:pointer;flex-shrink:0;">
               <div>
                 <div style="font-size:0.88rem;font-weight:700;color:#3F5F7A;">🎨 منتج بأرقام ألوان أو 📏 قياسات</div>
                 <div style="font-size:0.74rem;color:#4D6E8A;margin-top:2px;">الموظف يختار رقم اللون أو القياس والعدد عند الطلب (إلزامي)</div>
@@ -4388,6 +4394,10 @@ input,select,textarea{min-width:0;}
 :is(#empPanel,#empOrderEditModal) .em-pc>img,:is(#empPanel,#empOrderEditModal) .em-pc>.ph{width:100%;aspect-ratio:1/1;height:auto;object-fit:cover;border-radius:16px;background:#F7F4EF;display:grid;place-items:center;color:#B9B2A8;}
 :is(#empPanel,#empOrderEditModal) .em-pc>b{font-size:.76rem;font-weight:700;text-align:center;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
 :is(#empPanel,#empOrderEditModal) .em-pc>span{font-family:var(--fd)!important;font-size:.76rem;font-weight:700;color:var(--panel);}
+:is(#empPanel,#empOrderEditModal) .em-pc>i.st{font-style:normal;font-size:.64rem;font-weight:700;color:var(--panel);background:#E4E8DF;border-radius:999px;padding:1px 8px;}
+:is(#empPanel,#empOrderEditModal) .em-pc>i.st.lo{background:#FBF5EA;color:#8F6420;}
+:is(#empPanel,#empOrderEditModal) .em-pc>i.st.out{background:#F6E1DC;color:#B5483A;}
+:is(#empPanel,#empOrderEditModal) .em-pc.out>img,:is(#empPanel,#empOrderEditModal) .em-pc.out>.ph{opacity:.45;filter:grayscale(1);}
 :is(#empPanel,#empOrderEditModal) .em-pc>em{font-style:normal;font-size:.66rem;font-weight:700;color:#fff;background:var(--ch);border-radius:999px;padding:1px 9px;}
 :is(#empPanel,#empOrderEditModal) .em-selbar{background:var(--ch);color:#fff;border-radius:26px;padding:8px 8px 8px 8px;align-items:center;gap:10px;flex-shrink:0;}
 :is(#empPanel,#empOrderEditModal) .em-selbar img{width:42px;height:42px;border-radius:14px;object-fit:cover;display:block;}
