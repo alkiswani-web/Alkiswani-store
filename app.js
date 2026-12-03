@@ -2875,10 +2875,14 @@ function renderEmpProductPicker(){
   grid.innerHTML=prods.map(p=>{
     const img=p.imageDataUrl||(p.images&&p.images[0])||p.img||'';
     const isSelected=_selectedEmpProductId===p.id;
-    return `<div onclick="selectEmpProduct('${p.id}')" id="emp_prod_card_${p.id}" class="em-pc${isSelected?' on':''}" role="button" tabindex="0">
+    // 📦 كم باقي (ناقص اللي بالسلّة، زائد المحجوز لزبون الكتالوج)
+    const av=_prdTracked(p)?p.stockQty+_empCatHeldPrd(p.id)-_prdCartUsed(_empOrderCart,p.id,-1):null;
+    const stTag=av==null?'':av<=0?'<i class="st out">خلص</i>':`<i class="st${av<=3?' lo':''}">باقي ${av}</i>`;
+    return `<div onclick="selectEmpProduct('${p.id}')" id="emp_prod_card_${p.id}" class="em-pc${isSelected?' on':''}${av!=null&&av<=0?' out':''}" role="button" tabindex="0">
       ${img?`<img loading="lazy" decoding="async" src="${img}" alt="">`:`<div class="ph"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/></svg></div>`}
       <b>${p.name}</b>
       <span>${(p.sellPrice||0).toFixed(2)} د.أ</span>
+      ${stTag}
       ${isSelected?'<em>✓ مختار</em>':''}
     </div>`;
   }).join('');
@@ -2919,6 +2923,9 @@ function addToEmpCart(){
   if(!prod){toast('⚠️ المنتج غير موجود');return;}
   const qtyEl=document.getElementById('emp_cart_qty');
   const qty=Math.max(1,parseInt(qtyEl?.value||1));
+  // 📦 المنتج إله كمية: ما منضيف فوق الموجود
+  if(!prod.hasColorNumbers&&_prdBlocked(prod.id,_prdUnits(prod,{qty,price:parseFloat(prod.sellPrice||0)}),
+    {others:_prdCartUsed(_empOrderCart,prod.id,-1),held:_empCatHeldPrd(prod.id)}))return;
   _empOrderCart.push({id:prod.id,name:prod.name||'',price:parseFloat(prod.sellPrice||0),qty,color:'',writing:''});
   _selectedEmpProductId=null;
   _selectedEmpColor=null;
@@ -2934,6 +2941,9 @@ function addToEmpCart(){
 function removeFromEmpCart(idx){_empOrderCart.splice(idx,1);renderEmpOrderCart();}
 
 function changeEmpQty(idx,delta){
+  const it=_empOrderCart[idx];if(!it)return;
+  if(delta>0&&!(it.colorNumbers||[]).length&&_prdBlocked(it.id,_prdUnits(_prodById(it.id),{...it,qty:(it.qty||1)+delta}),
+    {others:_prdCartUsed(_empOrderCart,it.id,idx),held:_empCatHeldPrd(it.id)}))return;
   _empOrderCart[idx].qty=Math.max(1,(_empOrderCart[idx].qty||1)+delta);
   renderEmpOrderCart();
 }
@@ -3835,6 +3845,41 @@ function _ownCnMapOf(products){
   });
   return m;
 }
+// 📦 كمية المنتج (اختيارية): منتج بلا ألوان ولا قياسات إله stockQty. فاضية = ما بينعدّ (زي قبل).
+// الطلب بيخصم منها والإلغاء بيرجّع — بنفس محرّك الألوان (النوع prd بالبصمة).
+function _prdTracked(p){return !!p&&!p.hasColorNumbers&&typeof p.stockQty==='number'&&isFinite(p.stockQty);}
+function _prdQty(p){return _prdTracked(p)?p.stockQty:null;}
+// كم حبّة من المنتج بالبند — الخيار «دزينة» = ١٢ حبّة
+function _prdUnits(prod,line){return Math.max(0,Number(line&&line.qty)||0)*_poUnits(prod,line);}
+function _prdMapOf(products){
+  const m={};
+  (products||[]).forEach(p=>{
+    if(!p||!p.id||(Array.isArray(p.colorNumbers)&&p.colorNumbers.length))return;
+    const pr=_prodById(p.id);if(!pr||pr.hasColorNumbers)return;
+    const q=_prdUnits(pr,p);if(q>0)m[p.id]=(m[p.id]||0)+q;
+  });
+  return m;
+}
+// ناقص اللي رجع بإرجاع جزئي (مسجّل «prd|منتج» بـcolorStockReturned)
+function _prdFootprint(o){
+  const m=_prdMapOf((o&&o.products)||[]),back=(o&&o.colorStockReturned)||{};
+  Object.keys(back).forEach(bk=>{if(!bk.startsWith('prd|'))return;const k=bk.slice(4);if(m[k]==null)return;
+    const v=m[k]-(Number(back[bk])||0);if(v>0)m[k]=v;else delete m[k];});
+  return m;
+}
+// كم حبّة من المنتج بالسلّة (غير البند skipIdx)
+function _prdCartUsed(cart,pid,skipIdx){
+  const pr=_prodById(pid);let t=0;
+  (cart||[]).forEach((it,i)=>{if(i===skipIdx||!it||it.id!==pid||(it.colorNumbers||[]).length)return;t+=_prdUnits(pr,it);});
+  return t;
+}
+// بيمنع زيادة فوق الموجود. held = محجوز أصلاً لهالطلب (وقت التعديل أو حجز الكتالوج)
+function _prdBlocked(pid,want,ctx){
+  const pr=_prodById(pid);if(!_prdTracked(pr))return false;
+  const avail=pr.stockQty+((ctx&&Number(ctx.held))||0)-((ctx&&Number(ctx.others))||0);
+  if(want>avail){toast(avail<=0?`⚠️ ${pr.name||'المنتج'} خلص`:`⚠️ ${pr.name||'المنتج'}: الموجود ${avail} بس`);return true;}
+  return false;
+}
 function _ownCnFootprint(o){
   const m=_ownCnMapOf((o&&o.products)||[]);
   const back=(o&&o.colorStockReturned)||{};
@@ -3886,6 +3931,17 @@ async function _applyOwnColorStock(delta){
     });
   }catch(e){console.error('own color stock:',e);}
 }
+// البيع المباشر (بلا طلب): كمية المنتج — بس للمنتج اللي إله كمية
+async function _applyPrdStock(delta){
+  const keys=Object.keys(delta||{}).filter(k=>Math.abs(delta[k])>0.0001&&_stkPrdCounted(k));
+  if(!keys.length)return;
+  try{
+    const batch=db.batch();
+    keys.forEach(k=>batch.update(db.collection('operator_products').doc(k),{stockQty:firebase.firestore.FieldValue.increment(delta[k])}));
+    await batch.commit();
+    const m={};keys.forEach(k=>m[k]=delta[k]);_prdLocal(m);
+  }catch(e){console.error('prd stock:',e);}
+}
 function _orderCnFootprint(o){
   const m=_cnMapOf((o&&o.products)||[]);
   const back=(o&&o.colorStockReturned)||{};
@@ -3907,10 +3963,12 @@ function _orderCnFootprint(o){
 //  • لون ما كان مجرود وقت دخوله: بيتسجّل بـskip — ما انخصم، فما بيرجع إله اشي لو انجرد بعدين.
 //  • نت قطع بالنص: يا انكتب الكل يا ولا اشي، والفحص الدوري (_stockHeal) بيكمّل اللي ما خلص.
 // شكل البصمة: {lib:{رقم:كمية}, own:{'منتج|رقم':كمية}, skip:{lib:{رقم:كمية ما انخصمت}, own:{...}}}
-const _STK_EMPTY=()=>({lib:{},own:{},skip:{lib:{},own:{}}});
+//  • prd = كمية المنتج نفسه (منتج بلا ألوان إله stockQty) — {منتج:حبّات}. بتنحسب بس لطلب عليه
+//    stockP:1 (انعمل أو انلمس بعد ما صار في كمية للمنتجات) — الطلبات الأقدم ما انخصم منها اشي.
+const _STK_EMPTY=()=>({lib:{},own:{},prd:{},skip:{lib:{},own:{},prd:{}}});
 function _stkNorm(f){
   f=f||{};const sk=f.skip||{},o=_STK_EMPTY();
-  ['lib','own'].forEach(k=>{
+  ['lib','own','prd'].forEach(k=>{
     Object.keys(f[k]||{}).forEach(x=>{const v=Number(f[k][x])||0;if(v)o[k][x]=v;});
     Object.keys(sk[k]||{}).forEach(x=>{const v=sk[k][x]===true?1e9:Number(sk[k][x])||0;if(v>0)o.skip[k][x]=v;});
   });
@@ -3918,14 +3976,15 @@ function _stkNorm(f){
 }
 function _stkSame(a,b){
   const eqM=(x,y)=>{const kx=Object.keys(x),ky=Object.keys(y);return kx.length===ky.length&&kx.every(k=>y[k]!==undefined&&String(y[k])===String(x[k]));};
-  return eqM(a.lib,b.lib)&&eqM(a.own,b.own)&&eqM(a.skip.lib,b.skip.lib)&&eqM(a.skip.own,b.skip.own);
+  return eqM(a.lib,b.lib)&&eqM(a.own,b.own)&&eqM(a.prd,b.prd)&&eqM(a.skip.lib,b.skip.lib)&&eqM(a.skip.own,b.skip.own)&&eqM(a.skip.prd,b.skip.prd);
 }
 function _stkLibCounted(code){const c=_clr(code);return !!(c&&c.counted===true);}
 function _stkOwnCounted(key){const i=key.lastIndexOf('|'),p=_prodById(key.slice(0,i));return !!(p&&_prodOwnColors(p)&&_ownQty(p,key.slice(i+1))!==null);}
+function _stkPrdCounted(pid){return _prdTracked(_prodById(pid));}
 // بصمة الطلب من بنوده (ناقص المرتجع) — المنتج المش موجود ما بنخمّن مخزونه
 function _stkFootOf(o){
   const known={...(o||{}),products:((o&&o.products)||[]).filter(p=>p&&_prodById(p.id))};
-  return {lib:_orderCnFootprint(known),own:_ownCnFootprint(known)};
+  return {lib:_orderCnFootprint(known),own:_ownCnFootprint(known),prd:_prdFootprint(known)};
 }
 // اللي لازم يكون محجوز للطلب هلّق
 function _stkWant(o,applied,release){
@@ -3942,14 +4001,17 @@ function _stkWant(o,applied,release){
     if(wa>0)want[kind][k]=wa;if(ws>0)want.skip[kind][k]=ws;
   });
   side('lib',_stkLibCounted);side('own',_stkOwnCounted);
+  if(o&&o.stockP===1)side('prd',_stkPrdCounted);
   return want;
 }
-// طلب قديم (قبل البصمة): اللي انخصم منه = بنوده قبل التغيير، بالألوان المجرودة بس
+// طلب قديم (قبل البصمة): اللي انخصم منه = بنوده قبل التغيير، بالألوان المجرودة بس.
+// كمية المنتج ما كانت موجودة وقتها ⇒ بنوده كلّها «ما انخصمت»
 function _stkLegacy(prev){
   const a=_STK_EMPTY();if(!prev)return a;
   const F=_stkFootOf(prev),libOk=!_colorLibError&&_colorLib.length>0;
   Object.keys(F.lib).forEach(k=>{if(!libOk||_stkLibCounted(k))a.lib[k]=F.lib[k];else a.skip.lib[k]=F.lib[k];});
   Object.keys(F.own).forEach(k=>{if(_stkOwnCounted(k))a.own[k]=F.own[k];else a.skip.own[k]=F.own[k];});
+  Object.keys(F.prd).forEach(k=>{a.skip.prd[k]=F.prd[k];});
   return a;
 }
 // كتابة الفرق جوّا المعاملة (موجب = بيرجع للمخزون). القراءة لازم قبل أي كتابة بالمعاملة:
@@ -3959,6 +4021,9 @@ async function _stkPrep(tx,d){
   Object.keys(d.lib).forEach(code=>{const c=_clr(code);if(c&&c.counted===true&&d.lib[code])libT.push([code,db.collection('color_library').doc(c.id),d.lib[code]]);});
   Object.keys(d.own).forEach(k=>{if(!d.own[k]||!_stkOwnCounted(k))return;const i=k.lastIndexOf('|'),pid=k.slice(0,i);
     (ownT[pid]=ownT[pid]||{ref:db.collection('operator_products').doc(pid),u:{}}).u['ownColorQty.'+k.slice(i+1)]=d.own[k];});
+  // كمية المنتج: بس للمنتج اللي إله كمية هلّق (اللي انمسحت كميته ما منرجّعله اشي)
+  Object.keys(d.prd||{}).forEach(pid=>{if(!d.prd[pid]||!_stkPrdCounted(pid))return;
+    (ownT[pid]=ownT[pid]||{ref:db.collection('operator_products').doc(pid),u:{}}).u.stockQty=d.prd[pid];});
   const ok=new Set();
   for(const [code,ref] of libT){const sn=await tx.get(ref);if(sn.exists)ok.add('l'+code);}
   for(const pid of Object.keys(ownT)){const sn=await tx.get(ownT[pid].ref);if(sn.exists)ok.add('p'+pid);}
@@ -3966,10 +4031,11 @@ async function _stkPrep(tx,d){
 }
 // بعد _stkPrep: الزيادة/النقص على الوثائق الموجودة بس. بيرجّع الفرق اللي انكتب فعلاً
 function _stkWrites(tx,P){
-  const INC=firebase.firestore.FieldValue.increment,done={lib:{},own:{}};
+  const INC=firebase.firestore.FieldValue.increment,done={lib:{},own:{},prd:{}};
   P.libT.forEach(([code,ref,v])=>{if(!P.ok.has('l'+code))return;tx.update(ref,{qty:INC(v)});done.lib[code]=v;});
   Object.keys(P.ownT).forEach(pid=>{if(!P.ok.has('p'+pid))return;const u={};
-    Object.keys(P.ownT[pid].u).forEach(f=>{const v=P.ownT[pid].u[f];u[f]=INC(v);done.own[pid+'|'+f.slice('ownColorQty.'.length)]=v;});
+    Object.keys(P.ownT[pid].u).forEach(f=>{const v=P.ownT[pid].u[f];u[f]=INC(v);
+      if(f==='stockQty')done.prd[pid]=v;else done.own[pid+'|'+f.slice('ownColorQty.'.length)]=v;});
     tx.update(P.ownT[pid].ref,u);});
   return done;
 }
@@ -3982,6 +4048,13 @@ function _stkLocalOwn(d){
       if(pr.id!==pid||seen.has(pr)||!pr.ownColorQty)return;seen.add(pr);
       if(pr.ownColorQty[num]!=null)pr.ownColorQty[num]=(Number(pr.ownColorQty[num])||0)+d.own[k];}));
   });
+  _prdLocal(d.prd);
+}
+// كمية المنتج بالنسخة اللي بالذاكرة (القائمتان والمحمّل لحاله أحياناً نفس الكائن)
+function _prdLocal(m){
+  Object.keys(m||{}).forEach(pid=>{const v=Number(m[pid])||0;if(!v)return;const seen=new Set();
+    [_opProductsList,_empSharedProducts,[_prodXtra[pid]]].forEach(arr=>(arr||[]).forEach(pr=>{
+      if(!pr||pr.id!==pid||seen.has(pr)||typeof pr.stockQty!=='number')return;seen.add(pr);pr.stockQty+=v;}));});
 }
 // «أساس» البصمة: بنود الطلب الملوّنة + المرتجع + هل هو ماسك مخزون. بيتغيّر بس لما الطلب نفسه يتغيّر
 function _stkBasis(o){
@@ -3989,7 +4062,13 @@ function _stkBasis(o){
   ((o&&o.products)||[]).forEach(p=>(p&&Array.isArray(p.colorNumbers)?p.colorNumbers:[]).forEach(c=>{
     const n=Number(c.num)||0,q=Number(c.qty)||0;if(n>0&&q>0)L.push((p.id||'')+':'+n+':'+q);}));
   const R=(o&&o.colorStockReturned)||{};
-  return (_cnShouldHold(o&&o.status)?'H':'D')+'|'+L.sort().join(',')+'|'+Object.keys(R).sort().map(k=>k+'='+R[k]).join(',');
+  let b=(_cnShouldHold(o&&o.status)?'H':'D')+'|'+L.sort().join(',')+'|'+Object.keys(R).sort().map(k=>k+'='+R[k]).join(',');
+  // بنود المنتجات بلا ألوان — بس لطلب بيعدّ كمية المنتج (الطلبات الأقدم أساسها ما بيتغيّر)
+  if(o&&o.stockP===1){const P=[];
+    (o.products||[]).forEach(p=>{if(!p||!p.id||(Array.isArray(p.colorNumbers)&&p.colorNumbers.length))return;
+      const q=Number(p.qty)||0;if(q>0)P.push(p.id+':'+q+':'+(p.priceLabel||''));});
+    b+='|P:'+P.sort().join(',');}
+  return b;
 }
 const _stkTokNew=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 // ختم لكل تغيير على طلب من هالنسخة: stockTok جديد (فالمحرّك بيعرف إنّ التغيير لسّا ما انطبّق على
@@ -3998,17 +4077,32 @@ const _stkTokNew=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(
 // اللي انخصم فعلاً من طلب لمسته نسخة قديمة: محرّكها القديم بيخلّي colorStockApplied صادق
 // (true = بنوده المجرودة مخصومة، false = كلّه راجع) — فمنبلّش من هون
 function _stkFromFlag(o){return o&&o.colorStockApplied===true?_stkLegacy(o):_STK_EMPTY();}
+// النسخة القديمة ما بتعرف كمية المنتج ولا بتحرّكها ⇒ اللي انخصم منها هو المسجّل بالبصمة
+function _stkKeepPrd(a,o){
+  if(!o||o.stockP!==1)return a;
+  const s=_stkNorm(o.stockFoot);a.prd=s.prd;a.skip.prd=s.skip.prd;return a;
+}
 function _stkOldTouched(o){return !!o&&o.stockV===1&&o.stockBase!==_stkBasis(o)&&(o.stockTok||'')===(o.stockSeen||'');}
 async function _stkStamp(prev){
   const t={stockTok:_stkTokNew()};
   if(!prev)return t;
-  const legacy=prev.stockV!==1,old=_stkOldTouched(prev);
-  if(!legacy&&!old)return t;
+  const legacy=prev.stockV!==1,old=_stkOldTouched(prev),needP=prev.stockP!==1;
+  if(!legacy&&!old&&!needP)return t;
   try{await loadColorLibrary();await _ensureProds((prev.products||[]).map(p=>p&&p.id));}catch(e){}
+  // طلب من قبل كمية المنتج: بنوده الموجودة ما انخصم منها اشي ⇒ بتنسجّل «ما انخصمت»، وأي زيادة
+  // بعد هيك بتنخصم. (stockP بينكتب بنفس التعديل — فالمحرّك بيعرف من وين يبلّش)
+  const P=needP?{stockP:1}:{};
   const unknown=(prev.products||[]).some(p=>p&&(p.colorNumbers||[]).length&&!_prodById(p.id));
-  if(unknown)return t;   // ما منخمّن — المحرّك بيتصرّف وقت المزامنة
-  // طلب قديم بلا بصمة، أو نسخة قديمة غيّرته بعد آخر مزامنة: نقطة البداية بتنحفظ مع التغيير نفسه
-  return {...t,stockV:1,stockFoot:_stkFromFlag(prev),stockBase:_stkBasis(prev),stockSeen:''};
+  if((legacy||old)&&!unknown){
+    // طلب قديم بلا بصمة، أو نسخة قديمة غيّرته بعد آخر مزامنة: نقطة البداية بتنحفظ مع التغيير نفسه
+    const f=_stkKeepPrd(_stkFromFlag(prev),prev);
+    if(needP){f.prd={};f.skip.prd=_prdFootprint(prev);}
+    return {...t,...P,stockV:1,stockFoot:f,stockBase:_stkBasis({...prev,...P}),stockSeen:''};
+  }
+  // ما منخمّن ألوان منتج مش مقروء — المحرّك بيتصرّف وقت المزامنة
+  if(!needP||legacy)return t;
+  const F=_prdFootprint(prev);
+  return {...t,...P,...(Object.keys(F).length?{'stockFoot.skip.prd':F}:{})};
 }
 // opts: release = كل المحجوز يرجع (حذف)، del = احذف الطلب بنفس المعاملة، force = طبّق الفرق حتى لو
 // التغيير مش من هالنسخة (تسوية إلغاء المندوب، أداة الطلبات العالقة)
@@ -4034,17 +4128,19 @@ async function _orderStockTx(orderId,legacyApplied,opts){
       // اللي انخصم فعلاً: البصمة — إلا لو نسخة قديمة غيّرت الطلب بعد آخر مزامنة (محرّكها حرّك المخزون
       // لحاله) ⇒ منحسبه من colorStockApplied اللي هي بتحدّثه. طلب بلا بصمة ⇒ من prev تبع المستدعي
       const applied=o.stockV!==1?_stkNorm(legacyApplied)
-        :(!opts.force&&_stkOldTouched(o))?_stkFromFlag(o):_stkNorm(o.stockFoot);
+        :(!opts.force&&_stkOldTouched(o))?_stkKeepPrd(_stkFromFlag(o),o):_stkNorm(o.stockFoot);
       if(libBad&&(Object.keys(applied.lib).length||Object.keys(applied.skip.lib).length||Object.keys(_stkFootOf(o).lib).length))throw new Error('library-unavailable');
       const want=_stkWant(o,applied,release);
       // منتج مش مقروء بطلب ملغي: حصّته بتضل بالبصمة (الفحص بيرجّعها لما ينقرا)
       if(unk.size)Object.keys(applied.own).forEach(k=>{if(unk.has(k.slice(0,k.lastIndexOf('|'))))want.own[k]=applied.own[k];});
-      const d={lib:{},own:{}};
-      ['lib','own'].forEach(kind=>new Set([...Object.keys(applied[kind]),...Object.keys(want[kind])]).forEach(k=>{
+      // كمية منتج مش مقروء (انحذف أو ما انجاب): اللي انخصم منه بيضل بالبصمة — ما منرجّع لمجهول
+      Object.keys(applied.prd).forEach(k=>{if(!_prodById(k))want.prd[k]=applied.prd[k];});
+      const d={lib:{},own:{},prd:{}};
+      ['lib','own','prd'].forEach(kind=>new Set([...Object.keys(applied[kind]),...Object.keys(want[kind])]).forEach(k=>{
         const v=(Number(applied[kind][k])||0)-(Number(want[kind][k])||0);if(v)d[kind][k]=v;}));
       const P=await _stkPrep(tx,d);   // قراءات قبل أي كتابة
       const done=_stkWrites(tx,P);
-      const leftover=Object.keys(want.lib).length+Object.keys(want.own).length>0;
+      const leftover=Object.keys(want.lib).length+Object.keys(want.own).length+Object.keys(want.prd).filter(k=>_prodById(k)).length>0;
       const flag=hold||(!release&&leftover);   // ملغي وبصمته مش فاضية ⇒ الفحص الدوري بيرجعله
       if(release&&opts.del)tx.delete(ref);
       else if(!(o.stockV===1&&_stkSame(_stkNorm(o.stockFoot),want)&&o.stockBase===basisNow&&(o.stockSeen||'')===tok&&o.colorStockApplied===flag))
@@ -4055,7 +4151,7 @@ async function _orderStockTx(orderId,legacyApplied,opts){
       _stkLocalOwn(moved);
       if(Object.keys(moved.lib).length){_colorLibLoaded=false;await _autoColorStatus();}
     }
-    return moved||{lib:{},own:{}};   // نجحت (حتى لو ما تحرّك اشي)؛ false = فشلت
+    return moved||{lib:{},own:{},prd:{}};   // نجحت (حتى لو ما تحرّك اشي)؛ false = فشلت
   }catch(e){console.error('_orderStockTx:',e);return false;}
 }
 // نقطة الدخول الوحيدة. للطلبات: المحرّك فوق (حالة الطلب بقاعدة البيانات هي المرجع —
@@ -4083,6 +4179,7 @@ async function _orderStockSync(orderId,prevOrder,nextOrder,wasApplied,shouldAppl
     await _applyOwnColorStock(_diff(
       wasApplied?_ownCnFootprint(prevOrder):{},
       shouldApply?_ownCnFootprint(nextOrder):{}));
+    await _applyPrdStock(_diff(wasApplied?_prdFootprint(prevOrder):{},shouldApply?_prdFootprint(nextOrder):{}));
     if(!_colorLib.length)return;
     await _applyColorStock(_diff(wasApplied?_orderCnFootprint(prevOrder):{},shouldApply?_orderCnFootprint(nextOrder):{}));
     await _autoColorStatus();
@@ -4104,10 +4201,11 @@ async function _stockHeal(list,force){
     for(const o of L){
       if(o.cancelSettle===true)continue;
       const dirty=o.stockBase!==_stkBasis(o)||(o.stockTok||'')!==(o.stockSeen||'');
-      const leftover=_cnShouldHold(o.status)?false:Object.keys(_stkNorm(o.stockFoot).lib).length+Object.keys(_stkNorm(o.stockFoot).own).length>0;
+      const _f=_stkNorm(o.stockFoot);
+      const leftover=_cnShouldHold(o.status)?false:Object.keys(_f.lib).length+Object.keys(_f.own).length+Object.keys(_f.prd).filter(k=>_prodById(k)).length>0;
       if(!dirty&&!leftover)continue;
       const r=await _orderStockTx(o.id,null,{});
-      if(r&&(Object.keys(r.lib).length||Object.keys(r.own).length))n++;
+      if(r&&(Object.keys(r.lib).length||Object.keys(r.own).length||Object.keys(r.prd||{}).length))n++;
     }
   }catch(e){console.error('_stockHeal:',e);}
   finally{_stockHealBusy=false;}
@@ -4126,7 +4224,11 @@ function _cnShouldHold(status){return !_CN_DEAD.includes(status);}
 // وأحياناً كان يرجع لشنيل بنفس الرقم.
 function _cnReturnDelta(p,qty,remAfter,picked){
   const cns=(Array.isArray(p&&p.colorNumbers)?p.colorNumbers:[]).filter(c=>(Number(c.num)||0)>0&&(Number(c.qty)||0)>0);
-  if(!cns.length) return {map:{},note:''};
+  if(!cns.length){
+    // منتج بلا ألوان: الحبّات اللي رجعت بترجع لكميته («prd|منتج»)
+    const pr=_prodById(p&&p.id),u=pr&&!pr.hasColorNumbers?_prdUnits(pr,{...p,qty}):0;
+    return {map:u>0?{['prd|'+p.id]:u}:{},note:''};
+  }
   const own=_prodOwnColors(_prodById(p.id));
   const key=n=>own?(p.id+'|'+n):('lib|'+n);
   const m={};
@@ -5278,7 +5380,7 @@ function _posTotals(){
 }
 // بصمة ألوان السلّة — بنفس شكل الطلب عشان نعيد استعمال محرّك المخزون
 function _posFootprint(){
-  return {products:_posCart.map(it=>({id:it.id,colorNumbers:it.colorNumbers||[]}))};
+  return {products:_posCart.map(it=>({id:it.id,colorNumbers:it.colorNumbers||[],qty:Number(it.qty)||0}))};
 }
 
 // ─── «لوحة التاجر»: فوق زجاجٌ بيعرض وبس، وتحت لوحةٌ ثابتة ما بتتحرّك ───
@@ -6191,6 +6293,8 @@ function posAdd(id){
   if(_posIsYarn(p)){_posEnsure(id);_posActive=id;_posMinus=false;_posBuzz(14);posRender();return;}
   const it=_posEnsure(id); if(!it)return;
   it.qty=(Number(it.qty)||0)+1;
+  // 📦 البيع المباشر: البضاعة بإيد الزبون — منبيع حتى لو الكمية المسجّلة خلصت، بس منبّه
+  if(_prdTracked(p)&&p.stockQty-it.qty<0)toast(`⚠️ ${p.name||'المنتج'} صار بالسالب (${p.stockQty-it.qty}) — صحّح الكمية من المنتجات`);
   _posBeep('ok');_posBuzz(20);_posFlash(id);posRender();
 }
 function posSet(i,field,v){
@@ -6337,7 +6441,7 @@ async function posSave(){
         listPrice:Number(it.list)||0,
         discount:Math.max(0,(Number(it.list)||0)-(Number(it.price)||0)),
         colorNumbers:(it.colorNumbers||[]),
-        stockFoot:_saleFootOf(it.id,it.colorNumbers||[]),
+        stockFoot:_saleFootOf(it.id,it.colorNumbers||[],Number(it.qty)||0),
         // المعرض: ربح البيعة (سعر الزبون − سعر المعرض) بيتقسم بالنص على متجرين
         ...(_posStore?{}:_showroomRow(it,date)),
         date, delivered:true, sessionId:(_opCurrentSession&&_opCurrentSession.id)||null,
@@ -8284,6 +8388,8 @@ function updateCartItemWriting(idx,value){
 
 function updateCartItemPrice(idx,price,label){
   if(!_empOrderCart[idx])return;
+  {const it=_empOrderCart[idx],nx={...it,price:parseFloat(price)||0,...(label!==undefined?{priceLabel:label}:{})};
+   if(!(it.colorNumbers||[]).length&&_prdBlocked(it.id,_prdUnits(_prodById(it.id),nx),{others:_prdCartUsed(_empOrderCart,it.id,idx),held:_empCatHeldPrd(it.id)})){renderEmpOrderCart();return;}}
   _empOrderCart[idx].price=parseFloat(price)||0;
   if(label!==undefined) _empOrderCart[idx].priceLabel=label;
   renderEmpOrderCart();
@@ -8805,6 +8911,7 @@ async function submitEmpOrder(){
   {const e=phoneError(phone);if(e){toast(e);return;}}
   if(!address){toast('⚠️ أدخل العنوان');return;}
   if(!areaInput){toast('⚠️ اختار المحافظة');return;}
+  {const m=await _prdCheckCart(_empOrderCart,_empCatHeldPrd);if(m){toast(m);renderEmpProductPicker();return;}}
   const prodsTotal=parseFloat(document.getElementById('emp_total')?.value)||0;
   const deliveryFee=_empDeliveryFee||0;
   const totalPrice=prodsTotal+deliveryFee;
@@ -8836,7 +8943,7 @@ async function submitEmpOrder(){
       createdAt:firebase.firestore.FieldValue.serverTimestamp(),
       editHistory:[],
       // بصمة المخزون فاضية — المحرّك بيخصم ويكتبها، ولو انقطع النت الفحص الدوري بيكمّل
-      stockV:1,stockFoot:_STK_EMPTY(),stockBase:'',stockTok:_stkTokNew(),stockSeen:'',colorStockApplied:false
+      stockV:1,stockP:1,stockFoot:_STK_EMPTY(),stockBase:'',stockTok:_stkTokNew(),stockSeen:'',colorStockApplied:false
     });
     // طلب من الكتالوج: ألوانه محجوزة من لما الزبون ثبّت — منفكّ الحجز أوّل، وبعدين البوليصة
     // بتخصم اللي فيها فعلاً (لو الموظف عدّل الألوان بيطلع المخزون صح)
@@ -8912,6 +9019,34 @@ function _empCatHeld(pid,num){
   const p=_prodById(pid);
   if(p&&_prodOwnColors(p))return Number((r.reservation.own||{})[pid+'|'+num])||0;
   return Number((r.reservation.lib||{})[num])||0;
+}
+// كمية المنتج المحجوزة للزبون من طلب الكتالوج اللي بالبوليصة
+function _empCatHeldPrd(pid){
+  if(!_empCatReqId)return 0;
+  const r=(_empCatReqs||[]).find(x=>x.id===_empCatReqId);
+  if(!r||!r.reserved||!r.reservation)return 0;
+  return Number((r.reservation.prd||{})[pid])||0;
+}
+// قبل ما ينحفظ الطلب: منجيب كمية المنتجات من القاعدة (يمكن حدا باع آخر قطعة هلّق) وبنقارن.
+// heldFn = اللي محجوز أصلاً لهالطلب. بيرجّع رسالة لو في نقص، أو '' لو تمام
+async function _prdCheckCart(cart,heldFn){
+  const ids=[...new Set((cart||[]).filter(it=>it&&it.id&&!(it.colorNumbers||[]).length).map(it=>it.id))];
+  if(!ids.length)return '';
+  await _ensureProds(ids);
+  const tracked=ids.filter(id=>_stkPrdCounted(id));
+  if(!tracked.length)return '';
+  try{
+    const ss=await Promise.all(tracked.map(id=>db.collection('operator_products').doc(id).get()));
+    ss.forEach((sn,i)=>{if(!sn.exists)return;const q=sn.data().stockQty,id=tracked[i];
+      if(typeof q!=='number')return;const seen=new Set();
+      [_opProductsList,_empSharedProducts,[_prodXtra[id]]].forEach(a=>(a||[]).forEach(pr=>{if(pr&&pr.id===id&&!seen.has(pr)){seen.add(pr);pr.stockQty=q;}}));});
+  }catch(e){}
+  for(const id of tracked){
+    const pr=_prodById(id);if(!_prdTracked(pr))continue;
+    const used=_prdCartUsed(cart,id,-1),avail=pr.stockQty+((heldFn&&Number(heldFn(id)))||0);
+    if(used>avail)return avail<=0?`⚠️ ${pr.name||'المنتج'} خلص — شيله من الطلب`:`⚠️ ${pr.name||'المنتج'}: الموجود ${avail} بس وبالطلب ${used}`;
+  }
+  return '';
 }
 // رسالة جاهزة للزبون: الموظفة هي اللي بتأكّد معه من محادثة المتجر نفسه (واتساب أو ماسنجر)
 function _catMsg(r){
@@ -9032,20 +9167,26 @@ async function _catRelease(rid,extra){
   // الرجوع للمخزون بنفس المعاملة اللي بتفكّ الحجز: يا الاثنين يا ولا واحد — ولا مرّتين
   try{await loadColorLibrary();}catch(e){}
   const INC=firebase.firestore.FieldValue.increment;
-  let own=null;
+  let own=null,prd=null;
   try{
     await db.runTransaction(async tx=>{
       const ref=db.collection('catalog_requests').doc(rid),sn=await tx.get(ref),v=sn.exists?sn.data():null;
-      own=null;
+      own=null;prd=null;
       if(!v||!v.reserved)return;
       const res=v.reservation||{},o=res.own||{},l=res.lib||{},byP={};
+      // 📦 كمية المنتج المحجوزة: بترجع بس لمنتج لسّا إله كمية (قراءة قبل أي كتابة)
+      const pr=res.prd||{},pIds=Object.keys(pr).filter(k=>Number(pr[k])>0),pOk={};
+      for(const pid of pIds){const ps=await tx.get(db.collection('operator_products').doc(pid));
+        if(ps.exists&&typeof ps.data().stockQty==='number'&&!ps.data().hasColorNumbers)pOk[pid]=Number(pr[pid]);}
       Object.keys(o).forEach(k=>{const [pid,num]=k.split('|');(byP[pid]=byP[pid]||{})['ownColorQty.'+num]=INC(Number(o[k])||0);});
+      Object.keys(pOk).forEach(pid=>{(byP[pid]=byP[pid]||{}).stockQty=INC(pOk[pid]);});
       tx.update(ref,Object.assign({reserved:false,releasedAt:firebase.firestore.FieldValue.serverTimestamp()},extra||{}));
       Object.keys(byP).forEach(pid=>tx.update(db.collection('operator_products').doc(pid),byP[pid]));
       Object.keys(l).forEach(code=>{const c=_clr(code);if(c)tx.update(db.collection('color_library').doc(c.id),{qty:INC(Number(l[code])||0)});});
-      own=o;
+      own=o;prd=pOk;
     });
   }catch(e){console.error('catRelease',e);return false;}
+  if(prd)_prdLocal(prd);
   if(own&&Object.keys(own).length){
     // النسخة اللي بالذاكرة (القائمتان أحياناً بيشاركوا نفس الكائن)
     const seen=new Set();
@@ -10110,6 +10251,8 @@ function _fillEmpEditForm(o){
   // شو هالطلب حاجزه فعلاً من المخزون هلأ — عشان تعديله ما ينرفض عليه
   _empEditHeld=(o&&o.colorStockApplied===true)
     ?{lib:_orderCnFootprint(o),own:_ownCnFootprint(o)}:{lib:{},own:{}};
+  // كمية المنتج: اللي انخصم فعلاً لهالطلب (البصمة) — بيرجع إله لو نقّص أو بدّل
+  _empEditHeld.prd=(o&&o.stockP===1&&_cnShouldHold(o.status))?_stkNorm(o.stockFoot).prd:{};
   _empEditDeliveryFee=o.deliveryFee??2;
   // Show/hide delivery fee section based on admin status
   const editDlvSec=document.getElementById('empEditDeliverySection');
@@ -10292,6 +10435,8 @@ function empEditCN(i,num,delta){
 
 function updateEmpEditPrice(i,price,label){
   if(!_empEditCart[i])return;
+  {const it=_empEditCart[i],nx={...it,price:parseFloat(price)||0,...(label!==undefined?{priceLabel:label}:{})};
+   if(!(it.colorNumbers||[]).length&&_prdBlocked(it.id,_prdUnits(_prodById(it.id),nx),{others:_prdCartUsed(_empEditCart,it.id,i),held:(_empEditHeld.prd||{})[it.id]||0})){renderEmpEditCart();return;}}
   const newPrice=parseFloat(price)||0;
   const oldPrice=parseFloat(_empEditCart[i].price||0);
   const qty=_empEditCart[i].qty||1;
@@ -10307,6 +10452,9 @@ function updateEmpEditPrice(i,price,label){
 
 function changeEmpEditQty(i,delta){
   if(!_empEditCart[i])return;
+  {const it=_empEditCart[i];
+   if(delta>0&&!(it.colorNumbers||[]).length&&_prdBlocked(it.id,_prdUnits(_prodById(it.id),{...it,qty:(it.qty||1)+delta}),
+     {others:_prdCartUsed(_empEditCart,it.id,i),held:(_empEditHeld.prd||{})[it.id]||0}))return;}
   const oldQty=_empEditCart[i].qty||1;
   const newQty=Math.max(1,oldQty+delta);
   _empEditCart[i].qty=newQty;
@@ -10350,6 +10498,8 @@ function addItemToEmpEdit(){
   const name=opt?opt.text.trim():'منتج مخصص';
   const qty=Math.max(1,parseInt(qtyEl.value)||1);
   const finalPrice=isNaN(price)?0:price;
+  if(sel.value&&_prdBlocked(sel.value,_prdUnits(_prodById(sel.value),{qty,price:finalPrice}),
+    {others:_prdCartUsed(_empEditCart,sel.value,-1),held:(_empEditHeld.prd||{})[sel.value]||0}))return;
   _empEditCart.push({id:sel.value||'',name,price:finalPrice,qty});
   // Add product price × qty to the total field
   const totalEl=document.getElementById('empEditTotalInput');
@@ -10391,6 +10541,7 @@ async function saveEmpOrderEdit(){
   {const e=phoneError(phone);if(e){toast(e);return;}}
   if(!area){toast('⚠️ اختار المحافظة');return;}
   if(!address){toast('⚠️ أدخل العنوان');return;}
+  {const m=await _prdCheckCart(_empEditCart,id=>(_empEditHeld.prd||{})[id]||0);if(m){toast(m);return;}}
   const notes=document.getElementById('empEdit_notes').value.trim();
   const prodsTotal=parseFloat(document.getElementById('empEditTotalInput')?.value)||0;
   const deliveryFee=_empEditDeliveryFee;
@@ -13886,7 +14037,7 @@ async function catAdmRegGo(rid){
       status:'pending',totalPrice:sub+fee,deliveryFee:fee,netPrice:sub+fee,
       date:jordanDateStr(),createdAt:firebase.firestore.FieldValue.serverTimestamp(),editHistory:[],
       createdByAdmin:_currentAdminUser||'admin',
-      stockV:1,stockFoot:_STK_EMPTY(),stockBase:'',stockTok:_stkTokNew(),stockSeen:'',colorStockApplied:false
+      stockV:1,stockP:1,stockFoot:_STK_EMPTY(),stockBase:'',stockTok:_stkTokNew(),stockSeen:'',colorStockApplied:false
     });
     await _stkWait(_orderStockSync(ref.id,null,{products},false,true));
     _empUpsertCustomer(phone,c.name||'',c.address||'',c.area||'',products[0]?.name||'');
@@ -14869,7 +15020,7 @@ function renderOpProductsList(){
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;">
         <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
           ${prodImg?`<img loading="lazy" decoding="async" src="${prodImg}" style="width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;">`:`<div style="width:46px;height:46px;background:#F1ECE4;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;">📦</div>`}
-          <div style="font-weight:700;color:var(--green-dark);font-size:0.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}${p.requiresWriting?` <span style="background:#F4E7D2;color:#7A5A1E;border:1px solid #EBD3A8;border-radius:6px;padding:1px 6px;font-size:0.68rem;font-weight:700;">✍️ كتابة</span>`:''}${p.isRawMaterial?` <span style="background:#faf5ff;color:#5E4F86;border:1px solid #e9d5ff;border-radius:6px;padding:1px 6px;font-size:0.68rem;font-weight:700;">🏭 خام</span>`:''}${p.hasColorNumbers?` <span style="background:#EEF3F7;color:#3F5F7A;border:1px solid #D3DEE8;border-radius:6px;padding:1px 6px;font-size:0.68rem;font-weight:700;">🎨 أرقام (${p.colorNumbersCount||0})</span>`:''}${(()=>{const n=(_bcOf(p)?1:0)+Object.keys(_bcColors(p)).length;return n?` <span style="background:#F4F2F8;color:#5E4F86;border:1px solid #DDD8EC;border-radius:6px;padding:1px 6px;font-size:0.68rem;font-weight:700;">🏷️ ${n} باركود</span>`:'';})()}${p.category?` <span style="background:#EEF5EF;color:#2F6B45;border:1px solid #B8D4BF;border-radius:6px;padding:1px 6px;font-size:0.68rem;font-weight:700;">📂 ${p.category}</span>`:''}</div>
+          <div style="font-weight:700;color:var(--green-dark);font-size:0.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}${_prdBadge(p)}${p.requiresWriting?` <span style="background:#F4E7D2;color:#7A5A1E;border:1px solid #EBD3A8;border-radius:6px;padding:1px 6px;font-size:0.68rem;font-weight:700;">✍️ كتابة</span>`:''}${p.isRawMaterial?` <span style="background:#faf5ff;color:#5E4F86;border:1px solid #e9d5ff;border-radius:6px;padding:1px 6px;font-size:0.68rem;font-weight:700;">🏭 خام</span>`:''}${p.hasColorNumbers?` <span style="background:#EEF3F7;color:#3F5F7A;border:1px solid #D3DEE8;border-radius:6px;padding:1px 6px;font-size:0.68rem;font-weight:700;">🎨 أرقام (${p.colorNumbersCount||0})</span>`:''}${(()=>{const n=(_bcOf(p)?1:0)+Object.keys(_bcColors(p)).length;return n?` <span style="background:#F4F2F8;color:#5E4F86;border:1px solid #DDD8EC;border-radius:6px;padding:1px 6px;font-size:0.68rem;font-weight:700;">🏷️ ${n} باركود</span>`:'';})()}${p.category?` <span style="background:#EEF5EF;color:#2F6B45;border:1px solid #B8D4BF;border-radius:6px;padding:1px 6px;font-size:0.68rem;font-weight:700;">📂 ${p.category}</span>`:''}</div>
         </div>
         <div style="display:flex;gap:5px;flex-shrink:0;">
           <button onclick="openBarcodes('${p.id}')" title="الباركود" style="background:#F4F2F8;color:#5E4F86;border:none;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:0.8rem;">🏷️</button>
@@ -14935,6 +15086,20 @@ function renderStorePricesForm(){
     </div>`;
 }
 
+// 📦 خانة الكمية بتختفي لما المنتج إله ألوان أو قياسات (كميته لكل لون)
+let _oppStock0='';
+function _oppStockVis(){
+  const w=document.getElementById('opp_stock_wrap');if(!w)return;
+  w.style.display=document.getElementById('opp_has_color_numbers')?.checked?'none':'';
+}
+// شارة الكمية على كرت المنتج
+function _prdBadge(p){
+  if(!_prdTracked(p))return '';
+  const q=p.stockQty,st='border-radius:6px;padding:1px 6px;font-size:0.68rem;font-weight:700;';
+  if(q<=0)return ` <span style="background:#F6E1DC;color:#B5483A;border:1px solid #EBC4BB;${st}">📦 خلص</span>`;
+  if(q<=3)return ` <span style="background:#FBF5EA;color:#8F6420;border:1px solid #EBD3A8;${st}">📦 باقي ${q}</span>`;
+  return ` <span style="background:#EEF5EF;color:#2F6B45;border:1px solid #B8D4BF;${st}">📦 باقي ${q}</span>`;
+}
 function editOpProduct(id){
   const p=_opProductsList.find(x=>x.id===id);
   if(!p) return;
@@ -14983,6 +15148,10 @@ function editOpProduct(id){
   if(hcnCount) hcnCount.value=p.colorNumbersCount||'';
   const catEl=document.getElementById('opp_category');
   if(catEl) catEl.value=p.category||'';
+  // الكمية: منحفظ شو كانت وقت الفتح — لو ما تغيّرت ما منكتبها (عشان ما نمسح خصم طلب إجا بالنص)
+  _oppStock0=typeof p.stockQty==='number'&&isFinite(p.stockQty)?String(p.stockQty):'';
+  const stEl=document.getElementById('opp_stock');if(stEl)stEl.value=_oppStock0;
+  _oppStockVis();
   document.getElementById('opp_form_title').textContent='✏️ تعديل المنتج';
   document.getElementById('opp_save_btn').textContent='💾 حفظ التعديلات';
   document.getElementById('opp_cancel_btn').style.display='block';
@@ -15026,6 +15195,9 @@ function cancelEditProduct(){
   renderOppCNPicker();
   const catEl=document.getElementById('opp_category');
   if(catEl) catEl.value='';
+  _oppStock0='';
+  const stEl=document.getElementById('opp_stock');if(stEl)stEl.value='';
+  _oppStockVis();
   document.getElementById('opp_form_title').textContent='➕ إضافة منتج جديد';
   document.getElementById('opp_save_btn').textContent='💾 حفظ المنتج';
   document.getElementById('opp_cancel_btn').style.display='none';
@@ -15062,6 +15234,16 @@ async function saveOpProduct(){
     if(hasColorNumbers&&ownColorNumbers&&!_ownCount&&colorNumbersCount<1){
       toast('⚠️ أضف رقم لون واحد ع الأقل للترقيم المستقل');return;}
     const category=(document.getElementById('opp_category')?.value||'').trim();
+    // 📦 الكمية (اختيارية): فاضية = ما بينعدّ. منتج بألوان/قياسات كميته لكل لون — فهاي ما إلها معنى عليه
+    const _stRaw=hasColorNumbers?'':String(document.getElementById('opp_stock')?.value||'').trim();
+    const _had=!!_editingProductId&&_oppStock0!=='';
+    let stockPart={};
+    if(_stRaw===''){if(_had)stockPart={stockQty:firebase.firestore.FieldValue.delete()};}
+    else{
+      const v=Number(_stRaw);
+      if(!isFinite(v)||v<0||Math.floor(v)!==v){toast('⚠️ الكمية لازم رقم صحيح (0 أو أكثر)');return;}
+      if(!_editingProductId||_stRaw!==_oppStock0)stockPart={stockQty:v};
+    }
     // صورة المنتج → التخزين السحابي (رابط خفيف بدل base64 داخل الوثيقة)، مع fallback آمن
     if(_oppCurrentImageUrl&&_oppCurrentImageUrl.startsWith('data:')){
       const [up]=await _uploadImagesToStorage([_oppCurrentImageUrl],'product-images');
@@ -15072,7 +15254,7 @@ async function saveOpProduct(){
         name,rawMaterialCost:raw,treeCost:tree,machineWorkerWage:machine,
         assemblyWorkerWage:assembly,sellPrice:sell,storePrices,
         colors:_oppColors,requiresWriting,isRawMaterial,isTree,hasColorNumbers,colorNumbersCount:(_ownCount?_ownCount:colorNumbersCount),ownColorNumbers,ownColorQty,colorCodes:(hasColorNumbers&&!ownColorNumbers)?_oppColorCodes:[],category,imageDataUrl:_oppCurrentImageUrl||'',priceOptions:_oppPriceOptions,
-        cnKind,sizeLabels,hideInStore
+        cnKind,sizeLabels,hideInStore,...stockPart
       });
       toast('✅ تم حفظ التعديلات');
     } else {
@@ -15080,7 +15262,7 @@ async function saveOpProduct(){
         name,rawMaterialCost:raw,treeCost:tree,machineWorkerWage:machine,
         assemblyWorkerWage:assembly,sellPrice:sell,
         storePrices,colors:_oppColors,requiresWriting,isRawMaterial,isTree,hasColorNumbers,colorNumbersCount:(_ownCount?_ownCount:colorNumbersCount),ownColorNumbers,ownColorQty,colorCodes:(hasColorNumbers&&!ownColorNumbers)?_oppColorCodes:[],category,imageDataUrl:_oppCurrentImageUrl||'',priceOptions:_oppPriceOptions,
-        cnKind,sizeLabels,hideInStore,
+        cnKind,sizeLabels,hideInStore,...stockPart,
         createdAt:firebase.firestore.FieldValue.serverTimestamp()
       });
       toast('✅ تم حفظ المنتج');
@@ -29576,22 +29758,26 @@ window.openAdminNewOrder=openAdminNewOrder;
 
 // ═════════ مخزون البيع المباشر ═════════
 // بصمة البيعة = اللي انخصم منها فعلاً وقت البيع (الألوان المجرودة بس) — فالإرجاع بيرجّعها هي بالضبط
-function _saleFootOf(pid,cns){
+function _saleFootOf(pid,cns,qty){
   const f=_STK_EMPTY(),p=_prodById(pid),own=_prodOwnColors(p);
   (cns||[]).forEach(c=>{const n=Number(c.num)||0,q=Number(c.qty)||0;if(!(n>0&&q>0))return;
     if(own){const k=pid+'|'+n;if(_stkOwnCounted(k))f.own[k]=(f.own[k]||0)+q;}
     else if(p&&_stkLibCounted(n))f.lib[n]=(f.lib[n]||0)+q;});
+  // منتج بلا ألوان إله كمية: انخصم منه عدد الحبّات
+  if(!(cns||[]).length&&_stkPrdCounted(pid)&&Number(qty)>0)f.prd[pid]=Number(qty);
   return f;
 }
 // إرجاع/حذف بيعات مباشرة: قراءة البيعة + رجوع البضاعة + علامتها (أو حذفها) بمعاملة وحدة.
 // mode: 'return' = مرتجعة (بتطلع من الكاش)، 'delete' = بترجع بضاعتها وبتنحذف بنفس المعاملة
 // بصمة البيعة لازم تطابق ألوانها؛ لو ما طابقت (تبديل من نسخة قديمة) منرجع لألوانها نفسها
 function _saleFootFor(s){
+  // بيعة قديمة بلا بصمة: كمية المنتج ما كانت موجودة وقتها ⇒ ما انخصم منها اشي
   const fresh=_saleFootOf(s.productId,s.colorNumbers);
   if(!s.stockFoot)return fresh;
   const f=_stkNorm(s.stockFoot),cn={};
   (s.colorNumbers||[]).forEach(c=>{const n=Number(c.num)||0;cn[n]=(cn[n]||0)+(Number(c.qty)||0);});
-  const ok=Object.keys(f.lib).every(k=>f.lib[k]<=(cn[k]||0))&&Object.keys(f.own).every(k=>f.own[k]<=(cn[k.slice(k.lastIndexOf('|')+1)]||0));
+  const ok=Object.keys(f.lib).every(k=>f.lib[k]<=(cn[k]||0))&&Object.keys(f.own).every(k=>f.own[k]<=(cn[k.slice(k.lastIndexOf('|')+1)]||0))
+    &&Object.keys(f.prd).every(k=>k===s.productId&&f.prd[k]<=(Number(s.qty)||0));
   return ok?f:fresh;
 }
 async function _saleRestoreTx(ids,mode){
@@ -29602,13 +29788,13 @@ async function _saleRestoreTx(ids,mode){
   await _ensureProds(pre.filter(d=>d&&d.exists).map(d=>d.data().productId));
   let moved=null;
   await db.runTransaction(async tx=>{
-    moved=null;const d={lib:{},own:{}},rows=[];
+    moved=null;const d={lib:{},own:{},prd:{}},rows=[];
     for(const r of refs)rows.push([r,await tx.get(r)]);
     rows.forEach(([r,sn])=>{
       if(!sn.exists)return;const s=sn.data()||{};
       if(s.returned===true||s.stockBack===true||!(s.posSale||s.posStoreSale))return;
       const f=_saleFootFor(s);
-      ['lib','own'].forEach(k=>Object.keys(f[k]).forEach(x=>{d[k][x]=(d[k][x]||0)+(Number(f[k][x])||0);}));
+      ['lib','own','prd'].forEach(k=>Object.keys(f[k]).forEach(x=>{d[k][x]=(d[k][x]||0)+(Number(f[k][x])||0);}));
     });
     const P=await _stkPrep(tx,d);   // قراءات قبل أي كتابة
     const done=_stkWrites(tx,P);
@@ -29619,11 +29805,11 @@ async function _saleRestoreTx(ids,mode){
     moved=done;
   });
   if(moved){_stkLocalOwn(moved);if(Object.keys(moved.lib).length){_colorLibLoaded=false;await _autoColorStatus();}}
-  return moved||{lib:{},own:{}};
+  return moved||{lib:{},own:{},prd:{}};
 }
 // حذف بيعة: البضاعة بترجع والبيعة بتنحذف سوا — يا الاثنين يا ولا واحد
 async function _saleDelete(id){
-  try{const d=await _saleRestoreTx([id],'delete');return {ok:true,back:!!(d&&(Object.keys(d.lib).length||Object.keys(d.own).length))};}
+  try{const d=await _saleRestoreTx([id],'delete');return {ok:true,back:!!(d&&(Object.keys(d.lib).length||Object.keys(d.own).length||Object.keys(d.prd||{}).length))};}
   catch(e){console.error('saleDelete',e);return {ok:false,back:false};}
 }
 // تبديل ألوان بيعة: اللي رجع (بحدود اللي انخصم منه فعلاً) بيرجع، واللي انأخد بينخصم، والبصمة بتتحدّث.

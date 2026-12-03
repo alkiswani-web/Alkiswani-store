@@ -29,8 +29,9 @@ service cloud.firestore {
     // ── الكتالوج: قراءة للكل ──
     match /operator_products/{id} {
       allow read: if true;
-      // حجز الألوان وقت طلب الكتالوج بيعدّل عدد ألوان المنتج بس
-      allow update: if onlyKeys(['ownColorQty']);
+      // حجز الألوان وقت طلب الكتالوج بيعدّل عدد ألوان المنتج بس — وكمية المنتج (رقم) لو إله كمية
+      allow update: if onlyKeys(['ownColorQty'])
+        || (onlyKeys(['stockQty']) && request.resource.data.stockQty is number && resource.data.stockQty is number);
     }
     match /color_library/{id} {
       allow read: if true;
