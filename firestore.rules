@@ -31,7 +31,8 @@ service cloud.firestore {
       allow read: if true;
       // حجز الألوان وقت طلب الكتالوج بيعدّل عدد ألوان المنتج بس — وكمية المنتج (رقم) لو إله كمية
       allow update: if onlyKeys(['ownColorQty'])
-        || (onlyKeys(['stockQty']) && request.resource.data.stockQty is number && resource.data.stockQty is number);
+        || (onlyKeys(['stockQty']) && request.resource.data.stockQty is int
+            && request.resource.data.stockQty >= 0 && resource.data.stockQty is number);
     }
     match /color_library/{id} {
       allow read: if true;
@@ -63,7 +64,7 @@ service cloud.firestore {
       allow update: if resource.data.status == 'new'
         && request.resource.data.status == 'new'
         && onlyKeys(['extras', 'items', 'productName', 'pieces', 'customer', 'pageId', 'pageName',
-                     'reservation', 'reserved', 'edits', 'editedAt']);
+                     'reservation', 'reserved', 'edits', 'editedAt', 'adds', 'addedAt']);
     }
 
     // «خبّروني لما يرجع اللون»

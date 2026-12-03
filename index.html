@@ -1251,10 +1251,12 @@ function prepReserve(XL){
 }
 // 📦 حجز كمية المنتج بيحتاج قواعد الحماية الجديدة (stockQty). لو لسّا ما انحطّت، الكتابة بتنرفض —
 // منكمّل بلا حجز (بس منضل نتأكّد إنّ الكمية بتكفي) عشان الطلب ما يوقف أبداً
-let PRDW=true;
+let PRDW=true,PRDTRY=false;
 async function prdTx(fn){
+  PRDTRY=false;
   try{return await fn();}
-  catch(e){if(PRDW&&e&&e.code==='permission-denied'){PRDW=false;return await fn();}throw e;}
+  // بس لو المعاملة كان فيها كتابة كمية — رفض لسبب تاني ما بيوقّف الحجز
+  catch(e){if(PRDW&&PRDTRY&&e&&e.code==='permission-denied'){PRDW=false;return await fn();}throw e;}
 }
 async function reserveIn(tx,XL,P){
   const short=[],res={own:{},lib:{}},upd=[];
@@ -1267,7 +1269,7 @@ async function reserveIn(tx,XL,P){
   qs.forEach((sn,i)=>{const id=prdIds[i],v=(sn.exists&&sn.data())||{},q=v.stockQty;if(typeof q!=='number'||v.hasColorNumbers)return;
     const h=Math.max(0,q),need=P.prdNeed[id];
     if(h<need){const x=XL.find(z=>z.pid===id);short.push({pid:id,prd:true,name:(x&&x.name)||'',have:h});return;}
-    if(PRDW){upd.push([prdRefs[i],{stockQty:q-need}]);res.prd[id]=need;}});
+    if(PRDW){upd.push([prdRefs[i],{stockQty:q-need}]);res.prd[id]=need;PRDTRY=true;}});
   os.forEach((sn,i)=>{const id=P.ownIds[i],qm=(sn.exists&&sn.data().ownColorQty)||{},u={};
     XL.filter(x=>x.pid===id).forEach(x=>x.colorNumbers.forEach(c=>{const have=qm[String(c.num)];
       if(have==null)return;
@@ -1452,7 +1454,7 @@ async function reserveDelta(tx,oldRes,XL){
     if(typeof q!=='number'||v.hasColorNumbers)return;          // انمسحت كميته: ما في وين نرجّع
     if(n>q+o&&n>o){const x=XL.find(z=>z.pid===id);short.push({pid:id,prd:true,name:(x&&x.name)||'',have:Math.max(0,q+o)});return;}
     if(!PRDW){if(o>0)res.prd[id]=o;return;}                   // بلا حجز: المحجوز قبل بيضل زي ما هو
-    if(n!==o)upd.push([qRefs[i],{stockQty:q+o-n}]);if(n>0)res.prd[id]=n;});
+    if(n!==o){upd.push([qRefs[i],{stockQty:q+o-n}]);PRDTRY=true;}if(n>0)res.prd[id]=n;});
   pids.forEach((pid,i)=>{const qm=(ps[i].exists&&ps[i].data().ownColorQty)||{},u={};
     const keys=[...new Set([...Object.keys(need.own),...Object.keys(old.own)].filter(k=>k.split('|')[0]===pid))];
     keys.forEach(k=>{const num=k.split('|')[1],have=qm[num];if(have==null)return;
