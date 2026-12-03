@@ -4233,7 +4233,7 @@ async function _orderStockTx(orderId,legacyApplied,opts){
            const i=k.lastIndexOf('|'),v=S.prod[k.slice(0,i)];return v&&v.ownCountAt?ts(v.ownCountAt[k.slice(i+1)]):0;};
          ['lib','own'].forEach(kind=>Object.keys(applied.skip[kind]).forEach(k=>{
            const ok=kind==='lib'?S.libC(k):S.ownC(k);if(!ok||cAt(kind,k)<=regAt)return;
-           const take=Math.min(Number(applied.skip[kind][k])||0,Number(F0[kind][k])||0);
+           const sk=Number(applied.skip[kind][k])||0,take=sk>=1e8?Math.min(sk,Number(F0[kind][k])||0):sk;
            if(take>0)applied[kind][k]=(Number(applied[kind][k])||0)+take;delete applied.skip[kind][k];}));
        }}
       const want=_stkWant(o,applied,release,{lib:S.libC,own:S.ownC});
@@ -4242,7 +4242,7 @@ async function _orderStockTx(orderId,legacyApplied,opts){
       // نفس الشي لكمية المنتج: انحطّت/انعدّت (stockAt) بعد ما انسجّل الطلب
       {const regAt=(o.createdAt&&o.createdAt.seconds)||0;
        if(useP&&regAt)Object.keys(aP.skip).forEach(k=>{const v=S.prod[k];const t=v&&v.stockAt&&v.stockAt.seconds||0;if(!S.trk(k)||t<=regAt)return;
-         const q=_prdFootprint({...o,products:(o.products||[]).filter(p=>p&&_prodById(p.id))})[k]||0,take=Math.min(Number(aP.skip[k])||0,q);
+         const take=Number(aP.skip[k])||0;
          if(take>0)aP.prd[k]=(Number(aP.prd[k])||0)+take;delete aP.skip[k];});}
       const wantP=useP?_stkWantP(o,aP,release,S.trk):_STKP_EMPTY();
       // منتج موجود بالقاعدة بس مش بالذاكرة: اللي انخصم منه بيضل (ما منحسب حبّاته بلا خياراته)
@@ -6594,7 +6594,7 @@ async function posSave(){
     _posCart=[];_posActive='';_posMinus=false;_posSheet='';_posCustomer={name:'',phone:''};_posStore=null;
     _posBeep('sale');
     // «نفّذ أوّل وتراجَع» بدل «اسأل كل مرّة» — والتراجع بيرجّع البضاعة كمان
-    _posSetUndo('رجّع البيعة '+t.sell.toFixed(2),()=>posUndoSale(ids,foot));
+    _posSetUndo('رجّع البيعة '+t.sell.toFixed(2),()=>posUndoSale(ids));
     if(document.getElementById('posModal')) posRender();
     else toast(_wasStore?`✅ انسجّلت على حساب ${_wasStore.name} — ${t.sell.toFixed(2)} د.أ`:`✅ انباعت — ${t.sell.toFixed(2)} د.أ · ربحك ${t.profit.toFixed(2)}`);
     _invalidateQuery&&_invalidateQuery('operator_sales');
@@ -6605,7 +6605,7 @@ async function posSave(){
 
 // تراجعٌ فوريّ عن آخر بيعة: بنعلّم صفوفها مرتجعة وبنرجّع بضاعتها — نفس
 // قواعد posReturnSale بالضبط، بس بضغطةٍ وحدة لأنّ السحب صار قبل ثوانٍ.
-async function posUndoSale(ids,foot){
+async function posUndoSale(ids){
   if(!ids||!ids.length)return;
   try{
     await _saleRestoreTx(ids,'return');
@@ -8226,6 +8226,7 @@ async function pnStockSave(){
       const d=OUT?-Math.max(0,Math.min(v,cur)):v;
       if(OUT&&v>cur)capped++;
       u['ownColorQty.'+n]=firebase.firestore.FieldValue.increment(d);
+      if(_ownQty(prod,n)===null)u['ownCountAt.'+n]=firebase.firestore.FieldValue.serverTimestamp();   // أوّل رصيد لهالرقم
       tot+=Math.abs(d);
     });
     const batch=db.batch(),mv={};
@@ -30466,8 +30467,11 @@ function _catResMvWrite(tx,v,rid,diff,first){
   return true;
 }
 let _catLogBusy=false,_catLogAt=0;
+// الحجز الحالي: لو الزبون شال كل الحجز بتعديل (reserved:false) بيصير فاضي — فالرجوع بينسجّل كمان
+const _resCur=r=>(r&&r.reserved&&r.reservation)?r.reservation:{};
+const _resHasDiff=r=>{const d=_resDiff(_resCur(r),r.resLog||{});return Object.keys(d).some(k=>Object.keys(d[k]).length);};
 async function _catLogRes(reqs){
-  const L=(reqs||[]).filter(r=>r&&r.reserved&&r.reservation&&Object.keys(_resDiff(r.reservation,r.resLog||{})).some(k=>Object.keys(_resDiff(r.reservation,r.resLog||{})[k]).length));
+  const L=(reqs||[]).filter(r=>r&&(r.reserved||r.resLog)&&_resHasDiff(r));
   if(!L.length||_catLogBusy)return;
   _catLogBusy=true;
   try{
@@ -30476,10 +30480,10 @@ async function _catLogRes(reqs){
       try{
         await db.runTransaction(async tx=>{
           const ref=db.collection('catalog_requests').doc(r.id),sn=await tx.get(ref),v=sn.exists?sn.data():null;
-          if(!v||!v.reserved||!v.reservation)return;
-          const diff=_resDiff(v.reservation,v.resLog||{});
+          if(!v||(!v.reserved&&!v.resLog))return;
+          const cur=_resCur(v),diff=_resDiff(cur,v.resLog||{});
           if(!_catResMvWrite(tx,v,r.id,diff,!v.resLog))return;
-          tx.update(ref,{resLog:{own:{...(v.reservation.own||{})},lib:{...(v.reservation.lib||{})},prd:{...(v.reservation.prd||{})}}});
+          tx.update(ref,{resLog:{own:{...(cur.own||{})},lib:{...(cur.lib||{})},prd:{...(cur.prd||{})}}});
         });
       }catch(e){console.warn('catLogRes',r.id,e);}
     }
