@@ -29,7 +29,7 @@ try {
   // بلا إشعارات خلفية — لكنّ التخزين المؤقّت أدناه يعمل، وهو الأهم للسرعة.
 }
 
-const CACHE = 'alkiswani-v451';
+const CACHE = 'alkiswani-v452';
 // كاش ثابت لملفات لا تتغيّر أبداً (رابطها يحمل رقم إصدارها).
 // اسمه لا يتغيّر مع رفع النسخة، فلا يُعاد تنزيل Firebase SDK في كل مرة.
 const STATIC = 'alkiswani-static-1';
@@ -71,6 +71,9 @@ self.addEventListener('activate', e => {
     }
     await Promise.all(keys.filter(k => k !== CACHE && k !== STATIC).map(k => caches.delete(k)));
     await self.clients.claim();
+    // 🔄 التلفونات اللي ما بتسكّر التطبيق: بنخبّر الصفحات المفتوحة إنه في نسخة جديدة — الصفحة الجديدة
+    // بتتحدّث لحالها بلحظة آمنة (بالخلفية، بلا شغل مفتوح)، والقديمة بتطلّع زرّ «تحديث».
+    try { for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage({ type: 'html-updated' }); } catch (err) {}
   })());
 });
 
