@@ -8226,7 +8226,7 @@ async function pnStockSave(){
       const d=OUT?-Math.max(0,Math.min(v,cur)):v;
       if(OUT&&v>cur)capped++;
       u['ownColorQty.'+n]=firebase.firestore.FieldValue.increment(d);
-      if(_ownQty(prod,n)===null)u['ownCountAt.'+n]=firebase.firestore.FieldValue.serverTimestamp();   // أوّل رصيد لهالرقم
+      if(!OUT&&d>0&&_ownQty(prod,n)===null)u['ownCountAt.'+n]=firebase.firestore.FieldValue.serverTimestamp();   // أوّل رصيد لهالرقم (وارد بس)
       tot+=Math.abs(d);
     });
     const batch=db.batch(),mv={};
@@ -9426,7 +9426,8 @@ async function _catRelease(rid,extra){
         if(ps.exists&&typeof ps.data().stockQty==='number'&&!ps.data().hasColorNumbers){pOk[pid]=Number(pr[pid]);pVal[pid]=ps.data().stockQty+pOk[pid];}}
       Object.keys(o).forEach(k=>{const [pid,num]=k.split('|');(byP[pid]=byP[pid]||{})['ownColorQty.'+num]=INC(Number(o[k])||0);});
       Object.keys(pOk).forEach(pid=>{(byP[pid]=byP[pid]||{}).stockQty=INC(pOk[pid]);});
-      tx.update(ref,Object.assign({reserved:false,releasedAt:firebase.firestore.FieldValue.serverTimestamp()},extra||{}));
+      // resLog بيتصفّر مع الفكّ — وإلا مراقب الطلبات بيشوف «الحجز انشال» وبيسجّل الرجوع مرّة تانية
+      tx.update(ref,Object.assign({reserved:false,resLog:{},releasedAt:firebase.firestore.FieldValue.serverTimestamp()},extra||{}));
       Object.keys(byP).forEach(pid=>tx.update(db.collection('operator_products').doc(pid),byP[pid]));
       Object.keys(l).forEach(code=>{const c=_clr(code);if(c)tx.update(db.collection('color_library').doc(c.id),{qty:INC(Number(l[code])||0)});});
       // 📜 الحجز رجع للمخزون. لو جزء من الحجز ما انسجّل لسّا (ما حدا من الفريق كان فاتح)، منسجّله أوّل
