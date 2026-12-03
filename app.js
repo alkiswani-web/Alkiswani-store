@@ -3894,24 +3894,37 @@ function _ownCnFootprint(o){
 }
 async function _applyOwnColorStock(delta,meta){return _applyStockDirect({own:delta||{}},meta);}
 async function _applyPrdStock(delta,meta){return _applyStockDirect({prd:delta||{}},meta);}
-// حركة مخزون بلا طلب (البيع المباشر، تبديل لون، شغل صنايعي): معاملة وحدة بتقرا الوثائق — «معدود ولا لأ»
-// من القاعدة هلّق مش من ذاكرة الجهاز — وبتكتب الفرق وسجلّ الحركة سوا. موجب = بيرجع للمخزون
+// حركة مخزون بلا طلب (البيع المباشر، تبديل لون، شغل صنايعي): دفعة وحدة (batch) فيها الفرق وسجلّ الحركة.
+// دفعة مش معاملة: بالمحلّ النت بيقطع، والدفعة بتنحفظ وبتنبعت لما يرجع — المعاملة كانت بتفشل وتضيع الحركة.
+// «معدود ولا لأ» من ذاكرة الجهاز — اللي صارت مباشرة (المستمع) فهي محدّثة. موجب = بيرجع للمخزون
+function _stkBatchApply(batch,d,meta){
+  const INC=firebase.firestore.FieldValue.increment,done={lib:{},own:{},prd:{}},prodU={};
+  Object.keys(d.lib||{}).forEach(code=>{const v=Number(d.lib[code])||0,c=_clr(code);if(!v||!c||c.counted!==true)return;
+    batch.update(db.collection('color_library').doc(c.id),{qty:INC(v)});done.lib[code]=v;});
+  Object.keys(d.own||{}).forEach(k=>{const v=Number(d.own[k])||0;if(!v||!_stkOwnCounted(k))return;const i=k.lastIndexOf('|'),pid=k.slice(0,i);
+    (prodU[pid]=prodU[pid]||{})['ownColorQty.'+k.slice(i+1)]=INC(v);done.own[k]=v;});
+  Object.keys(d.prd||{}).forEach(pid=>{const v=Number(d.prd[pid])||0;if(!v||!_stkPrdCounted(pid))return;(prodU[pid]=prodU[pid]||{}).stockQty=INC(v);done.prd[pid]=v;});
+  Object.keys(prodU).forEach(pid=>batch.update(db.collection('operator_products').doc(pid),prodU[pid]));
+  _mvWrite(batch,_mvFromDone(done,null),meta||{src:'pos',note:'بيع مباشر'});
+  return done;
+}
+async function _stkAfterBatch(done){
+  if(!done)return;
+  if(!_prodLiveOn){_stkLocalOwnDelta(done);_prdLocalDelta(done.prd);}
+  if(Object.keys(done.lib).length){_colorLibLoaded=false;await _autoColorStatus();}
+}
 async function _applyStockDirect(d,meta){
   const clean=m=>{const o={};Object.keys(m||{}).forEach(k=>{const v=Number(m[k])||0;if(Math.abs(v)>0.0001)o[k]=v;});return o;};
   d={lib:clean(d.lib),own:clean(d.own),prd:clean(d.prd)};
   if(!Object.keys(d.lib).length&&!Object.keys(d.own).length&&!Object.keys(d.prd).length)return null;
   try{
     if(Object.keys(d.lib).length)await loadColorLibrary();
-    let res=null;
-    await db.runTransaction(async tx=>{
-      res=null;
-      const P=await _stkPrep(tx,d,null);
-      const done=_stkWrites(tx,P);
-      _mvWrite(tx,_mvFromDone(done,P.S),meta||{src:'pos',note:'بيع مباشر'});
-      res={P,done};
-    });
-    if(res){_stkLocalAfter(_stkAfter(res.P,res.done));if(Object.keys(res.done.lib).length){_colorLibLoaded=false;await _autoColorStatus();}}
-    return res?res.done:null;
+    await _ensureProds([...Object.keys(d.own).map(k=>k.slice(0,k.lastIndexOf('|'))),...Object.keys(d.prd)]);
+    const batch=db.batch(),done=_stkBatchApply(batch,d,meta);
+    if(!Object.keys(done.lib).length&&!Object.keys(done.own).length&&!Object.keys(done.prd).length)return done;
+    await batch.commit();
+    await _stkAfterBatch(done);
+    return done;
   }catch(e){console.error('stock direct:',e);return null;}
 }
 function _orderCnFootprint(o){
@@ -4046,6 +4059,13 @@ function _stkWrites(tx,P){
     tx.update(P.ownT[pid].ref,u);});
   return done;
 }
+function _stkLocalOwnDelta(d){
+  Object.keys(d.own||{}).forEach(k=>{const i=k.lastIndexOf('|'),pid=k.slice(0,i),num=k.slice(i+1);
+    _prdEach(pid,pr=>{if(pr.ownColorQty&&pr.ownColorQty[num]!=null){pr.ownColorQty=Object.assign({},pr.ownColorQty);pr.ownColorQty[num]=(Number(pr.ownColorQty[num])||0)+d.own[k];}});});
+}
+function _prdLocalDelta(m){
+  Object.keys(m||{}).forEach(pid=>{const v=Number(m[pid])||0;if(v)_prdEach(pid,pr=>{if(typeof pr.stockQty==='number')pr.stockQty+=v;});});
+}
 function _stkLocalOwn(d){
   if(_prodLiveOn)return;   // المستمع المباشر بيجيب القيمة الصحيحة من القاعدة
   // النسخة اللي بالذاكرة (القائمتان أحياناً بيشاركوا نفس الكائن)
@@ -4092,6 +4112,8 @@ function _prodLiveStart(){
   try{
     _prodLiveUnsub=db.collection('operator_products').onSnapshot(sn=>{
       _prodLiveOn=true;
+      // قائمة المنتجات بتنجاب من نسخة محفوظة لدقيقة ونص — أي تغيير بيبطّلها فما ترجع قيم قديمة
+      try{_invalidateQuery('opproducts:');}catch(e){}
       sn.docChanges().forEach(ch=>{
         const id=ch.doc.id;if(ch.type==='removed')return;
         const v=ch.doc.data()||{};
@@ -4203,9 +4225,25 @@ async function _orderStockTx(orderId,legacyApplied,opts){
       const pids=[...Object.keys(F0.own),...Object.keys(applied.own),...Object.keys(applied.skip.own)].map(pidOf)
         .concat(useP?[...((o.products||[]).filter(p=>p&&p.id&&!(p.colorNumbers||[]).length).map(p=>p.id)),...Object.keys(aP.prd),...Object.keys(aP.skip)]:[]);
       const S=await _stkSnap(tx,libCodes,pids);
+      // 🔢 لون انعدّ بعد ما انسجّل الطلب: الجرد ما حسب بضاعة هالطلب (طلعت من عالرف وقت التسجيل) — فاللي كان
+      // «ما انخصم» صار فعلياً محسوب، ولو الطلب انلغى بعدين لازم يرجع للمخزون. (بدون حركة مخزون هلّق)
+      {const regAt=(o.createdAt&&o.createdAt.seconds)||0,ts=t=>(t&&(t.seconds||0))||0;
+       if(regAt){
+         const cAt=(kind,k)=>{if(kind==='lib'){const v=S.lib[String(k)];return v?ts(v.countAt):0;}
+           const i=k.lastIndexOf('|'),v=S.prod[k.slice(0,i)];return v&&v.ownCountAt?ts(v.ownCountAt[k.slice(i+1)]):0;};
+         ['lib','own'].forEach(kind=>Object.keys(applied.skip[kind]).forEach(k=>{
+           const ok=kind==='lib'?S.libC(k):S.ownC(k);if(!ok||cAt(kind,k)<=regAt)return;
+           const take=Math.min(Number(applied.skip[kind][k])||0,Number(F0[kind][k])||0);
+           if(take>0)applied[kind][k]=(Number(applied[kind][k])||0)+take;delete applied.skip[kind][k];}));
+       }}
       const want=_stkWant(o,applied,release,{lib:S.libC,own:S.ownC});
       // منتج مش مقروء بطلب ملغي: حصّته بتضل بالبصمة (الفحص بيرجّعها لما ينقرا)
       if(unk.size)Object.keys(applied.own).forEach(k=>{if(unk.has(k.slice(0,k.lastIndexOf('|'))))want.own[k]=applied.own[k];});
+      // نفس الشي لكمية المنتج: انحطّت/انعدّت (stockAt) بعد ما انسجّل الطلب
+      {const regAt=(o.createdAt&&o.createdAt.seconds)||0;
+       if(useP&&regAt)Object.keys(aP.skip).forEach(k=>{const v=S.prod[k];const t=v&&v.stockAt&&v.stockAt.seconds||0;if(!S.trk(k)||t<=regAt)return;
+         const q=_prdFootprint({...o,products:(o.products||[]).filter(p=>p&&_prodById(p.id))})[k]||0,take=Math.min(Number(aP.skip[k])||0,q);
+         if(take>0)aP.prd[k]=(Number(aP.prd[k])||0)+take;delete aP.skip[k];});}
       const wantP=useP?_stkWantP(o,aP,release,S.trk):_STKP_EMPTY();
       // منتج موجود بالقاعدة بس مش بالذاكرة: اللي انخصم منه بيضل (ما منحسب حبّاته بلا خياراته)
       Object.keys(aP.prd).forEach(k=>{if(!_prodById(k)&&S.prod[k])wantP.prd[k]=aP.prd[k];});
@@ -6512,7 +6550,6 @@ async function posSave(){
     const ids=[];
     // 📦 كمية المنتجات من القاعدة قبل ما نسجّل شو انخصم (ذاكرة الجهاز ممكن تكون قديمة)
     await _prdRefresh(_posCart.filter(it=>!(it.colorNumbers||[]).length).map(it=>it.id));
-    const foot=_posFootprint();
     const batch=db.batch();
     await _loadShowroom();
     _posCart.forEach((it,i)=>{
@@ -6540,9 +6577,15 @@ async function posSave(){
         createdAt:firebase.firestore.FieldValue.serverTimestamp()
       });
     });
+    // المخزون بينقص بنفس الدفعة اللي بتسجّل البيعة (مع سجلّ الحركة) — يا الكل يا ولا اشي، وبتنحفظ حتى لو النت قاطع.
+    // البصمة على كل بيعة (stockFoot/stockFootP) هي نفسها اللي انكتب هون
+    const _d={lib:{},own:{},prd:{}};
+    _posCart.forEach(it=>{const f=_saleFootOf(it.id,it.colorNumbers||[]),fp=_saleFootP(it.id,it.colorNumbers||[],Number(it.qty)||0);
+      Object.keys(f.lib).forEach(k=>{_d.lib[k]=(_d.lib[k]||0)-f.lib[k];});Object.keys(f.own).forEach(k=>{_d.own[k]=(_d.own[k]||0)-f.own[k];});
+      Object.keys(fp.prd).forEach(k=>{_d.prd[k]=(_d.prd[k]||0)-fp.prd[k];});});
+    const _done=_stkBatchApply(batch,_d,{src:'pos',note:'بيع مباشر'+(_posStore?' — '+(_posStore.name||''):''),ref:posId});
     await batch.commit();
-    // المخزون بينقص زي ما بينقص بالطلب تماماً
-    try{ await _orderStockSync(null,null,foot,false,true,{meta:{src:'pos',note:'بيع مباشر'+(_posStore?' — '+(_posStore.name||''):''),ref:posId}}); }catch(e){}
+    try{await _stkAfterBatch(_done);}catch(e){}
     const d=new Date();
     const p2=n=>(n<10?'0':'')+n;
     _posDone={amount:t.sell,pieces:t.pieces||_posCart.reduce((s,x)=>s+_posLq(x),0),
@@ -7548,14 +7591,15 @@ async function _pnCountSave(){
       if(own){
         const ref=db.collection('operator_products').doc(prod.id),sn=await tx.get(ref);if(!sn.exists)throw new Error('المنتج مش موجود');
         const m=(sn.data()||{}).ownColorQty||{},u={},after={};
+        const TS=firebase.firestore.FieldValue.serverTimestamp();
         ent.forEach(({n,v})=>{const old=m[String(n)]==null?null:(Number(m[String(n)])||0),d=v-(old||0);
-          u['ownColorQty.'+n]=v;after[n]=v;if(d>0)up+=d;else dn-=d;
+          u['ownColorQty.'+n]=v;u['ownCountAt.'+n]=TS;after[n]=v;if(d>0)up+=d;else dn-=d;
           addMv('operator_products',prod.id,String(n),d,v);});
         tx.update(ref,u);res={own:{[prod.id]:after}};
       }else{
         const snaps=[];for(const {n,v} of ent){const c=_clr(n);if(!c)continue;const r=db.collection('color_library').doc(c.id);snaps.push([c,r,await tx.get(r),v]);}
         snaps.forEach(([c,r,sn,v])=>{if(!sn.exists)return;const x=sn.data()||{},old=x.counted===true?(Number(x.qty)||0):null,d=v-(old||0);
-          tx.update(r,{qty:v,counted:true});if(d>0)up+=d;else dn-=d;addMv('color_library',c.id,'_',d,v);});
+          tx.update(r,{qty:v,counted:true,countAt:firebase.firestore.FieldValue.serverTimestamp()});if(d>0)up+=d;else dn-=d;addMv('color_library',c.id,'_',d,v);});
         res={lib:true};
       }
       Object.values(mv).forEach(e=>{if(!Object.keys(e.d).length)return;
@@ -8162,7 +8206,7 @@ async function pnStockSave(){
         }
         // لون ما انجرد قبل: الوارد نفسه بيصير رصيده
         else if(c.counted===true){batch.update(ref,{qty:firebase.firestore.FieldValue.increment(v),counted:true});tot+=v;_mvPut(mv,'color_library',c.id,'_',v,null);}
-        else {batch.update(ref,{qty:v,counted:true});tot+=v;_mvPut(mv,'color_library',c.id,'_',v,v);}
+        else {batch.update(ref,{qty:v,counted:true,countAt:firebase.firestore.FieldValue.serverTimestamp()});tot+=v;_mvPut(mv,'color_library',c.id,'_',v,v);}
       });
       _mvWrite(batch,mv,{src:'stock',note:OUT?'صرف':'وارد',ref:prod.id});
       await batch.commit();
@@ -8296,7 +8340,7 @@ async function clrIntakeSave(){
   });
   if(!add.length){toast(OUT?'⚠️ اكتب المصروف لواحد على الأقل':'⚠️ اكتب الوارد لواحد على الأقل');return;}
   try{
-    const batch=db.batch();
+    const batch=db.batch(),mv={};
     let capped=0;
     add.forEach(({c,v})=>{
       const ref=db.collection('color_library').doc(c.id);
@@ -8305,12 +8349,13 @@ async function clrIntakeSave(){
         const cur=c.counted===true?(Number(c.qty)||0):0;
         const take=Math.min(v,cur);
         if(take<v)capped++;
-        batch.update(ref,{qty:firebase.firestore.FieldValue.increment(-take),counted:true});
+        batch.update(ref,{qty:firebase.firestore.FieldValue.increment(-take),counted:true});_mvPut(mv,'color_library',c.id,'_',-take,null);
       }
       // لون ما انجرد قبل: الوارد نفسه بيصير رصيده، وبينعلّم «معدود»
-      else if(c.counted===true) batch.update(ref,{qty:firebase.firestore.FieldValue.increment(v),counted:true});
-      else batch.update(ref,{qty:v,counted:true});
+      else if(c.counted===true){batch.update(ref,{qty:firebase.firestore.FieldValue.increment(v),counted:true});_mvPut(mv,'color_library',c.id,'_',v,null);}
+      else{batch.update(ref,{qty:v,counted:true,countAt:firebase.firestore.FieldValue.serverTimestamp()});_mvPut(mv,'color_library',c.id,'_',v,v);}
     });
+    _mvWrite(batch,mv,{src:'stock',note:OUT?'صرف':'وارد'});
     await batch.commit();
     await _autoColorStatus();
     await loadColorLibrary(true);
@@ -8375,7 +8420,7 @@ async function clrStockSave(){
       const rows=[];for(const u of upd){const r=db.collection('color_library').doc(u.id);rows.push([u,r,await tx.get(r)]);}
       const at=firebase.firestore.FieldValue.serverTimestamp(),day=jordanDateStr(),by=_mvWho();
       rows.forEach(([u,r,sn])=>{if(!sn.exists)return;const x=sn.data()||{},old=x.counted===true?(Number(x.qty)||0):null;
-        tx.update(r,{qty:u.qty,counted:true});
+        tx.update(r,{qty:u.qty,counted:true,countAt:at});
         tx.set(r.collection('stock_moves').doc(),{at,day,by,src:'count',note:old==null?'أوّل جرد':'جرد',ref:'',refNo:'',d:{'_':u.qty-(old||0)},a:{'_':u.qty}});});
     });
     await _autoColorStatus();
@@ -9161,6 +9206,7 @@ function _empCatWatch(){
     _empCatReqs=s.docs.map(d=>({id:d.id,...d.data()})).filter(r=>(!r.workerId&&!r.toAdmin)||r.workerId===me)   // طلب من واجهة الموقع بيستنى الإدارة توزّعه
       .sort((a,b)=>(a.createdAt?.seconds||9e9)-(b.createdAt?.seconds||9e9));
     const ids=_empCatReqs.map(r=>r.id);
+    _catLogRes(s.docs.map(d=>({id:d.id,...d.data()})));
     if(_empCatSeen){const fresh=ids.filter(i=>!_empCatSeen.has(i));
       if(fresh.length){toast('🛒 طلب جديد من الكتالوج');try{navigator.vibrate&&navigator.vibrate([120,60,120]);}catch(e){}_empCatOpen=true;}}
     _empCatSeen=new Set(ids);
@@ -9191,8 +9237,9 @@ async function _prdRefresh(ids){
   ids=[...new Set((ids||[]).filter(Boolean))];if(!ids.length)return;
   try{
     const ss=await Promise.all(ids.map(id=>db.collection('operator_products').doc(id).get()));
-    const m={};ss.forEach((sn,i)=>{const v=sn.exists?sn.data():null;if(!v)return;m[ids[i]]=!v.hasColorNumbers&&typeof v.stockQty==='number'?v.stockQty:null;});
-    _prdLocalSet(m);
+    // قراءة من القاعدة هلّق = الأحدث — بتنكتب على الذاكرة حتى والمستمع شغّال
+    ss.forEach((sn,i)=>{const v=sn.exists?sn.data():null;if(!v)return;const q=!v.hasColorNumbers&&typeof v.stockQty==='number'?v.stockQty:null;
+      _prdEach(ids[i],pr=>{if(q==null)delete pr.stockQty;else pr.stockQty=q;});});
   }catch(e){}
 }
 // 🎨 قبل ما ينحفظ الطلب: كميات الألوان من القاعدة هلّق (مش اللي بذاكرة الجهاز) — لون خلص وإنت
@@ -9381,7 +9428,8 @@ async function _catRelease(rid,extra){
       tx.update(ref,Object.assign({reserved:false,releasedAt:firebase.firestore.FieldValue.serverTimestamp()},extra||{}));
       Object.keys(byP).forEach(pid=>tx.update(db.collection('operator_products').doc(pid),byP[pid]));
       Object.keys(l).forEach(code=>{const c=_clr(code);if(c)tx.update(db.collection('color_library').doc(c.id),{qty:INC(Number(l[code])||0)});});
-      // 📜 الحجز رجع للمخزون (انحجز وقت ما الزبون ثبّت)
+      // 📜 الحجز رجع للمخزون. لو جزء من الحجز ما انسجّل لسّا (ما حدا من الفريق كان فاتح)، منسجّله أوّل
+      _catResMvWrite(tx,v,rid,_resDiff(res,v.resLog||{}),true);
       const mv={};
       Object.keys(o).forEach(k=>{const i=k.lastIndexOf('|');_mvPut(mv,'operator_products',k.slice(0,i),k.slice(i+1),Number(o[k])||0,null);});
       Object.keys(l).forEach(code=>{const c=_clr(code);if(c)_mvPut(mv,'color_library',c.id,'_',Number(l[code])||0,null);});
@@ -10460,14 +10508,11 @@ function _fillEmpEditForm(o){
   // شو هالطلب حاجزه فعلاً من المخزون هلأ — عشان تعديله ما ينرفض عليه
   _empEditHeld=(o&&o.colorStockApplied===true)
     ?{lib:_orderCnFootprint(o),own:_ownCnFootprint(o)}:{lib:{},own:{}};
-  // كمية المنتج: اللي ماسكه الطلب أصلاً (انخصم أو انسجّل «ما انخصم») ما بيحتاج مخزون جديد.
-  // طلب من قبل الميزة: كل بنوده هيك. طلب ملغي ما بيخصم ⇒ ما في فحص
-  {const h={};
-   if(o&&!_cnShouldHold(o.status))_empEditHeld.prdOff=true;
-   else{_empEditHeld.prdOff=false;
-     if(o&&o.stockP===1){const f=_stkNormP(o.stockFootP);[f.prd,f.skip].forEach(m=>Object.keys(m).forEach(k=>{h[k]=(h[k]||0)+m[k];}));}
-     else Object.assign(h,_prdFootprint(o));}
-   _empEditHeld.prd=h;}
+  // فحص الحفظ: بس الزيادة عن الطلب زي ما كان بتحتاج مخزون — منقارن السلّة الجديدة بالقديمة (نفس الحساب:
+  // بنودها كلها، والمرتجع ثابت بالطرفين). طلب ملغي ما بيخصم ⇒ ما في فحص
+  _empEditHeld.prdOff=!!(o&&!_cnShouldHold(o.status));
+  _empEditHeld.prd=_prdMapOf((o&&o.products)||[]);
+  _empEditHeld.gLib=_cnMapOf((o&&o.products)||[]);_empEditHeld.gOwn=_ownCnMapOf((o&&o.products)||[]);
   _empEditDeliveryFee=o.deliveryFee??2;
   // Show/hide delivery fee section based on admin status
   const editDlvSec=document.getElementById('empEditDeliverySection');
@@ -10758,7 +10803,7 @@ async function saveEmpOrderEdit(){
   if(!area){toast('⚠️ اختار المحافظة');return;}
   if(!address){toast('⚠️ أدخل العنوان');return;}
   if(!_empEditHeld.prdOff){const m=await _prdCheckCart(_empEditCart,id=>(_empEditHeld.prd||{})[id]||0);if(m){toast(m);return;}}
-  if(!_empEditHeld.prdOff){const m=await _cnCheckCart(_empEditCart,{lib:_empEditHeld.lib||{},own:_empEditHeld.own||{}});if(m){toast(m);return;}}
+  if(!_empEditHeld.prdOff){const m=await _cnCheckCart(_empEditCart,{lib:_empEditHeld.gLib||{},own:_empEditHeld.gOwn||{}});if(m){toast(m);return;}}
   const notes=document.getElementById('empEdit_notes').value.trim();
   const prodsTotal=parseFloat(document.getElementById('empEditTotalInput')?.value)||0;
   const deliveryFee=_empEditDeliveryFee;
@@ -14084,6 +14129,7 @@ function _catAdmWatch(){
     // الأقدم أوّل — هاد اللي ممكن يكون الموظف ما انتبهله
     _catAdm.reqs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt?.seconds||9e9)-(b.createdAt?.seconds||9e9));
     const ids=_catAdm.reqs.map(r=>r.id);
+    _catLogRes(_catAdm.reqs);
     if(_catAdm.seen&&ids.some(i=>!_catAdm.seen.has(i))){
       toast('🛍️ طلب جديد من كتالوج المنتجات');try{navigator.vibrate&&navigator.vibrate([120,60,120]);}catch(e){}}
     _catAdm.seen=new Set(ids);
@@ -15465,7 +15511,7 @@ async function saveOpProduct(){
     else{
       const v=Number(_stRaw);
       if(!isFinite(v)||v<0||Math.floor(v)!==v){toast('⚠️ الكمية لازم رقم صحيح (0 أو أكثر)');return;}
-      if(!_editingProductId||_stRaw!==_oppStock0)stockPart={stockQty:v};
+      if(!_editingProductId||_stRaw!==_oppStock0)stockPart={stockQty:v,stockAt:firebase.firestore.FieldValue.serverTimestamp()};
     }
     // صورة المنتج → التخزين السحابي (رابط خفيف بدل base64 داخل الوثيقة)، مع fallback آمن
     if(_oppCurrentImageUrl&&_oppCurrentImageUrl.startsWith('data:')){
@@ -15481,7 +15527,7 @@ async function saveOpProduct(){
         new Set([...Object.keys(a0),...Object.keys(ownColorQty)]).forEach(k=>{
           const a=a0[k],b=ownColorQty[k];
           if(b===undefined){ownPart['ownColorQty.'+k]=firebase.firestore.FieldValue.delete();if(a!=null&&Number(a))_mvPut(ownMv,'operator_products',_editingProductId,k,-Number(a),0);}
-          else if(a==null){ownPart['ownColorQty.'+k]=Number(b)||0;if(Number(b))_mvPut(ownMv,'operator_products',_editingProductId,k,Number(b),Number(b));}
+          else if(a==null){ownPart['ownColorQty.'+k]=Number(b)||0;ownPart['ownCountAt.'+k]=firebase.firestore.FieldValue.serverTimestamp();if(Number(b))_mvPut(ownMv,'operator_products',_editingProductId,k,Number(b),Number(b));}
           else if(Number(b)!==Number(a)){ownPart['ownColorQty.'+k]=INC(Number(b)-Number(a));_mvPut(ownMv,'operator_products',_editingProductId,k,Number(b)-Number(a),null);}
         });
       }
@@ -15499,13 +15545,20 @@ async function saveOpProduct(){
       await _b.commit();
       toast('✅ تم حفظ التعديلات');
     } else {
-      await db.collection('operator_products').add({
+      // منتج جديد: كمياته الأولى بتنسجّل بحركة المخزون (بنفس الدفعة)
+      const _nref=db.collection('operator_products').doc(),_nb=db.batch(),_nmv={};
+      const _TS=firebase.firestore.FieldValue.serverTimestamp(),_cAt={};
+      Object.keys(ownColorQty).forEach(k=>{_cAt[k]=_TS;if(Number(ownColorQty[k]))_mvPut(_nmv,'operator_products',_nref.id,k,Number(ownColorQty[k]),Number(ownColorQty[k]));});
+      if(typeof stockPart.stockQty==='number'&&stockPart.stockQty)_mvPut(_nmv,'operator_products',_nref.id,'_',stockPart.stockQty,stockPart.stockQty);
+      _nb.set(_nref,{
         name,rawMaterialCost:raw,treeCost:tree,machineWorkerWage:machine,
         assemblyWorkerWage:assembly,sellPrice:sell,
-        storePrices,colors:_oppColors,requiresWriting,isRawMaterial,isTree,hasColorNumbers,colorNumbersCount:(_ownCount?_ownCount:colorNumbersCount),ownColorNumbers,ownColorQty,colorCodes:(hasColorNumbers&&!ownColorNumbers)?_oppColorCodes:[],category,imageDataUrl:_oppCurrentImageUrl||'',priceOptions:_oppPriceOptions,
+        storePrices,colors:_oppColors,requiresWriting,isRawMaterial,isTree,hasColorNumbers,colorNumbersCount:(_ownCount?_ownCount:colorNumbersCount),ownColorNumbers,ownColorQty,...(Object.keys(_cAt).length?{ownCountAt:_cAt}:{}),colorCodes:(hasColorNumbers&&!ownColorNumbers)?_oppColorCodes:[],category,imageDataUrl:_oppCurrentImageUrl||'',priceOptions:_oppPriceOptions,
         cnKind,sizeLabels,hideInStore,...stockPart,
         createdAt:firebase.firestore.FieldValue.serverTimestamp()
       });
+      _mvWrite(_nb,_nmv,{src:'product',note:'منتج جديد',ref:_nref.id});
+      await _nb.commit();
       toast('✅ تم حفظ المنتج');
     }
     cancelEditProduct();
@@ -30387,3 +30440,48 @@ function _mvPaint(){
           <div style="font-size:.7rem;color:#8C8780;margin-bottom:3px;">${_mvTime(r.at)}${r.by?' · '+_clrEsc(r.by):''}</div>${lines}</div></div>`;}).join('')}</div>`).join('');
 }
 Object.assign(window,{openStockMoves,_mvPaint});
+
+
+// ═════════ 🌐 حجز الموقع بسجلّ الحركة ═════════
+// الزبون (بلا دخول) ما بيقدر يكتب بسجلّ الحركة، فأوّل جهاز للفريق بيشوف طلب الموقع بيسجّل الحجز —
+// مرّة وحدة (بمعاملة، resLog = آخر حجز انسجّل). لو الزبون عدّل طلبه، الفرق بينسجّل. ولما الحجز يرجع
+// (_catRelease) الجزء اللي ما انسجّل بينسجّل قبل الرجوع — فالسالب والموجب دايماً متطابقين.
+function _resDiff(cur,logged){
+  const out={own:{},lib:{},prd:{}};
+  ['own','lib','prd'].forEach(k=>{const a=(cur&&cur[k])||{},b=(logged&&logged[k])||{};
+    new Set([...Object.keys(a),...Object.keys(b)]).forEach(x=>{const v=(Number(a[x])||0)-(Number(b[x])||0);if(v)out[k][x]=v;});});
+  return out;
+}
+function _catResMvWrite(tx,v,rid,diff,first){
+  const mv={};
+  Object.keys(diff.own).forEach(k=>{const i=k.lastIndexOf('|');_mvPut(mv,'operator_products',k.slice(0,i),k.slice(i+1),-diff.own[k],null);});
+  Object.keys(diff.lib).forEach(code=>{const c=_clr(code);if(c)_mvPut(mv,'color_library',c.id,'_',-diff.lib[code],null);});
+  Object.keys(diff.prd).forEach(pid=>_mvPut(mv,'operator_products',pid,'_',-diff.prd[pid],null));
+  if(!Object.keys(mv).length)return false;
+  const t=(!v.resLog&&v.createdAt)?v.createdAt:firebase.firestore.FieldValue.serverTimestamp();
+  const day=(!v.resLog&&v.createdAt&&v.createdAt.seconds)?new Date(v.createdAt.seconds*1000).toLocaleDateString('en-CA',{timeZone:'Asia/Amman'}):jordanDateStr();
+  const by=(v.customer&&v.customer.name)||'زبون';
+  Object.values(mv).forEach(e=>{if(!Object.keys(e.d).length)return;
+    tx.set(db.collection(e.col).doc(e.id).collection('stock_moves').doc(),{at:t,day,by,src:'site',note:v.resLog?'تعديل حجز الموقع':'حجز طلب الموقع',ref:rid,refNo:v.ref||'',d:e.d});});
+  return true;
+}
+let _catLogBusy=false,_catLogAt=0;
+async function _catLogRes(reqs){
+  const L=(reqs||[]).filter(r=>r&&r.reserved&&r.reservation&&Object.keys(_resDiff(r.reservation,r.resLog||{})).some(k=>Object.keys(_resDiff(r.reservation,r.resLog||{})[k]).length));
+  if(!L.length||_catLogBusy)return;
+  _catLogBusy=true;
+  try{
+    try{await loadColorLibrary();}catch(e){}
+    for(const r of L){
+      try{
+        await db.runTransaction(async tx=>{
+          const ref=db.collection('catalog_requests').doc(r.id),sn=await tx.get(ref),v=sn.exists?sn.data():null;
+          if(!v||!v.reserved||!v.reservation)return;
+          const diff=_resDiff(v.reservation,v.resLog||{});
+          if(!_catResMvWrite(tx,v,r.id,diff,!v.resLog))return;
+          tx.update(ref,{resLog:{own:{...(v.reservation.own||{})},lib:{...(v.reservation.lib||{})},prd:{...(v.reservation.prd||{})}}});
+        });
+      }catch(e){console.warn('catLogRes',r.id,e);}
+    }
+  }finally{_catLogBusy=false;_catLogAt=Date.now();}
+}
