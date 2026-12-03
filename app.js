@@ -4134,7 +4134,8 @@ async function _stkStamp(prev){
   let P={};
   if(prev.stockP!==1){
     try{await _ensureProds((prev.products||[]).map(p=>p&&p.id));}catch(e){}
-    P={stockP:1,stockFootP:{prd:{},skip:_prdFootprint(prev)},stockBaseP:''};
+    // بس «skip» (مسار جوّا الحقل) — جهاز تاني ختم من قراءة قديمة ما بيمسح prd اللي انخصم
+    P={stockP:1,'stockFootP.skip':_prdFootprint(prev),stockBaseP:''};
   }
   if(!legacy&&!old)return {...t,...P};
   try{await loadColorLibrary();await _ensureProds((prev.products||[]).map(p=>p&&p.id));}catch(e){}
@@ -6475,6 +6476,8 @@ async function posSave(){
     const posId='pos_'+Date.now();
     const date=jordanDateStr();
     const ids=[];
+    // 📦 كمية المنتجات من القاعدة قبل ما نسجّل شو انخصم (ذاكرة الجهاز ممكن تكون قديمة)
+    await _prdRefresh(_posCart.filter(it=>!(it.colorNumbers||[]).length).map(it=>it.id));
     const foot=_posFootprint();
     const batch=db.batch();
     await _loadShowroom();
@@ -9083,19 +9086,24 @@ function _empCatHeldPrd(pid){
   if(!r||!r.reserved||!r.reservation)return 0;
   return Number((r.reservation.prd||{})[pid])||0;
 }
+// كمية المنتجات من القاعدة هلّق ⇒ للذاكرة (null = ما إله كمية)
+async function _prdRefresh(ids){
+  ids=[...new Set((ids||[]).filter(Boolean))];if(!ids.length)return;
+  try{
+    const ss=await Promise.all(ids.map(id=>db.collection('operator_products').doc(id).get()));
+    const m={};ss.forEach((sn,i)=>{const v=sn.exists?sn.data():null;if(!v)return;m[ids[i]]=!v.hasColorNumbers&&typeof v.stockQty==='number'?v.stockQty:null;});
+    _prdLocalSet(m);
+  }catch(e){}
+}
 // قبل ما ينحفظ الطلب: منجيب كمية المنتجات من القاعدة (يمكن حدا باع آخر قطعة هلّق) وبنقارن.
 // heldFn = اللي محجوز أصلاً لهالطلب. بيرجّع رسالة لو في نقص، أو '' لو تمام
 async function _prdCheckCart(cart,heldFn){
   const ids=[...new Set((cart||[]).filter(it=>it&&it.id&&!(it.colorNumbers||[]).length).map(it=>it.id))];
   if(!ids.length)return '';
   await _ensureProds(ids);
+  await _prdRefresh(ids);
   const tracked=ids.filter(id=>_stkPrdCounted(id));
   if(!tracked.length)return '';
-  try{
-    const ss=await Promise.all(tracked.map(id=>db.collection('operator_products').doc(id).get()));
-    const m={};ss.forEach((sn,i)=>{const v=sn.exists?sn.data():null;m[tracked[i]]=v&&!v.hasColorNumbers&&typeof v.stockQty==='number'?v.stockQty:null;});
-    _prdLocalSet(m);
-  }catch(e){}
   for(const id of tracked){
     const pr=_prodById(id);if(!_prdTracked(pr))continue;
     const used=_prdCartUsed(cart,id,-1),held=(heldFn&&Number(heldFn(id)))||0;
