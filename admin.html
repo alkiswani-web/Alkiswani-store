@@ -27,7 +27,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-<script defer src="app.js?v453"></script>
+<script defer src="app.js?v454"></script>
 
 <!-- الخطوط لا تحجب الرسم: تُحمَّل كـprint ثم تُفعَّل عند الجهوز.
      كان وسم stylesheet عادياً يمنع أول رسم حتى تعود رحلة شبكة خارجية. -->
@@ -4596,6 +4596,22 @@ input,select,textarea{min-width:0;}
 #cfSheet .cf-tog{display:flex;gap:10px;align-items:flex-start;background:#EEF5EF;border:1px solid #CFE3D4;border-radius:18px;padding:11px 12px;margin-top:12px;font-size:13px;line-height:1.6;color:#2F6B45}
 #cfSheet .cf-tog input{width:20px;height:20px;accent-color:#2F6B45;flex-shrink:0;margin-top:2px}
 #cfSheet .cf-tog.info{background:#FBF5EA;border-color:#EBD3A8;color:#8F6420;display:block}
+#cfSheet .cf-cats{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 2px;scrollbar-width:none}
+#cfSheet .cf-cats button{flex:0 0 auto;background:#fff;border:1px solid var(--cf-line);border-radius:999px;padding:6px 12px;font:600 12.5px 'IBM Plex Sans Arabic',sans-serif;color:var(--cf-ch);cursor:pointer}
+#cfSheet .cf-cats button.on{background:var(--cf-ch);color:#fff;border-color:var(--cf-ch)}
+#cfSheet .cf-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;max-height:300px;overflow-y:auto;padding:2px}
+#cfSheet .cf-pc{background:#fff;border:2px solid #fff;border-radius:18px;padding:6px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;min-width:0;font-family:inherit}
+#cfSheet .cf-pc.on{border-color:var(--cf-ch)}
+#cfSheet .cf-pim{width:100%;aspect-ratio:1/1;border-radius:13px;background:var(--cf-fill) center/cover no-repeat;display:grid;place-items:center;font-size:1.4rem}
+#cfSheet .cf-pc b{font-size:12px;font-weight:700;color:var(--cf-ch);text-align:center;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#cfSheet .cf-pc.other .cf-pim{background:#F4E7D2}
+#cfSheet .cf-none{grid-column:1/-1;text-align:center;color:var(--cf-mu);font-size:13px;padding:12px}
+#cfSheet .cf-selrow{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--cf-ch);border-radius:18px;padding:8px 10px}
+#cfSheet .cf-sim{width:46px;height:46px;border-radius:12px;background:var(--cf-fill) center/cover no-repeat;display:grid;place-items:center;font-size:1.3rem;flex-shrink:0}
+#cfSheet .cf-selrow b{flex:1;min-width:0;font-size:15px}
+#cfSheet .cf-selrow button{background:var(--cf-fill);border:0;border-radius:999px;padding:7px 14px;font:700 13px 'IBM Plex Sans Arabic',sans-serif;color:var(--cf-ch);cursor:pointer}
+#cfSheet .cf-tot{margin:10px 6px 0;font-size:14px;color:var(--cf-mu);min-height:1.2em}
+#cfSheet .cf-tot b{color:var(--cf-ch);font-family:var(--cf-fd);font-size:16px}
 #cfSheet .cf-del{display:block;margin:12px auto 0;background:none;border:0;color:#B5483A;font:700 13px 'IBM Plex Sans Arabic',sans-serif;cursor:pointer}
 </style>
 <div id="empPanel" style="position:fixed;inset:0;z-index:910;overflow-y:auto;display:none;">
