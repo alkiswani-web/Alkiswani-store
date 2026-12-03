@@ -8111,7 +8111,8 @@ function _pnPrev(n){
   const cur=Number(el.getAttribute('data-cur'))||0;
   const v=parseInt(el.value),OUT=_pnMode==='out',CNT=_pnMode==='count';
   const card=out.closest('[data-pnn]');
-  if(CNT&&!isNaN(v)&&el.value!==''){const df=v-cur;out.style.display='block';out.style.background='#2F6B45';out.textContent='= '+v+(df?' ('+(df>0?'+':'')+df+')':' ✓');if(card)card.style.boxShadow='0 0 0 3px #2F6B45';}
+  if(CNT&&!isNaN(v)&&el.value!==''){const df=v-cur;out.style.display='block';out.style.background='#2F6B45';out.style.direction='ltr';
+    out.textContent=v+(df?' ('+(df>0?'+':'−')+Math.abs(df)+')':' ✓');if(card)card.style.boxShadow='0 0 0 3px #2F6B45';}
   else if(isNaN(v)||v<=0){out.style.display='none';out.textContent='';if(card)card.style.boxShadow='';}
   else{
     const nv=OUT?(cur<=0?cur:Math.max(0,cur-v)):cur+v;
