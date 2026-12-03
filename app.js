@@ -3009,6 +3009,7 @@ function _startColorLibLive(){
       // البثّ المباشر وصل ⇒ القراءة اللي فشلت قبل ما عادت تهمّ
       if(wasErr&&snap.docs.length){_colorLibError=false;_colorLibErrMsg='';if(document.getElementById('clrList'))renderColorLib();}
       _cnLiveRefresh();
+      _posLiveRefresh();
     },()=>{});
   }catch(e){}
 }
@@ -4117,6 +4118,7 @@ function _prodLiveStart(){
         const v=ch.doc.data()||{};
         _prdEach(id,pr=>{_PROD_LIVE_F.forEach(f=>{if(f in v)pr[f]=(v[f]&&typeof v[f]==='object')?JSON.parse(JSON.stringify(v[f])):v[f];else delete pr[f];});});
       });
+      _posLiveRefresh();
     },()=>{_prodLiveOn=false;_prodLiveUnsub=null;});
   }catch(e){_prodLiveOn=false;_prodLiveUnsub=null;}
 }
@@ -5892,6 +5894,19 @@ function posClose(){
 }
 
 // ═══ الرسم ═══
+// 🔴 شاشة البيع المباشر بتتحدّث قدّام عينك لما تتغيّر كمية من أي جهاز (طلب، بيع، وارد، جرد) —
+// الألوان والمنتجات بس، وبتستنى لو حدا عم يكتب (اسم زبون) عشان ما ينقطع عليه
+let _posLiveT=null;
+function _posLiveRefresh(){
+  if(!document.getElementById('posModal'))return;
+  clearTimeout(_posLiveT);
+  _posLiveT=setTimeout(()=>{
+    if(!document.getElementById('posModal'))return;
+    if(_cnBusyTyping()){_posLiveT=setTimeout(_posLiveRefresh,1500);return;}
+    try{_keepScroll(()=>document.getElementById('posGrid'),()=>{posRenderDeck();});
+      if(_posSheet==='prods')_keepScroll(()=>document.getElementById('posSheetEl'),()=>posRenderSheet());}catch(e){}
+  },250);
+}
 function posRender(){
   // مكان التمرير بالألوان وبالنافذة اللي فوق (بتنشال وبتنبني) بيضل زي ما هو
   _keepScroll(()=>document.getElementById('posGrid'),()=>
