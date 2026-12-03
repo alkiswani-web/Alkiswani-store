@@ -30272,7 +30272,7 @@ function _cfPaintOne(box,id){
     .sort((a,b)=>b.d.localeCompare(a.d)||b.at-a.at);
   const days=[];L.forEach(e=>{let g=days.find(x=>x.d===e.d);if(!g)days.push(g={d:e.d,L:[]});g.L.push(e);});
   const row=e=>e.t==='j'
-    ?`<div class="cf-job">${_cfThumb(e.x.pid)}<div class="cf-jt"><b>${_clrEsc(e.x.what||'شغلة')}</b><small>${e.x.qty?_cfN(e.x.qty)+' قطعة':'شغلة لحالها'}${e.x.notes?' · '+_clrEsc(e.x.notes):''}</small>${Number(e.x.stockAdded)>0?`<span class="cf-tag">📦 انضافوا للكمية</span>`:''}</div>
+    ?`<div class="cf-job">${_cfThumb(e.x.pid)}<div class="cf-jt"><b>${_clrEsc(e.x.what||'شغلة')}</b><small>${e.x.qty?(e.x.unitPrice!=null?'<bdi dir="ltr">'+_cfN(e.x.qty)+' × '+_cfN(e.x.unitPrice)+'</bdi> للقطعة':_cfN(e.x.qty)+' قطعة'):'شغلة لحالها'}${e.x.notes?' · '+_clrEsc(e.x.notes):''}</small>${Number(e.x.stockAdded)>0?`<span class="cf-tag">📦 انضافوا للكمية</span>`:''}</div>
        <span class="cf-p">${_cfN(e.x.amount)} د.أ</span><button type="button" class="cf-x" onclick="craftDelJob('${e.x.id}')" aria-label="احذف الشغلة">✕</button></div>`
     :`<div class="cf-job pay"><span class="cf-ic">💳</span><div class="cf-jt"><b>دفعة</b><small>من الكاش${e.x.notes&&e.x.notes!==w.name?' · '+_clrEsc(String(e.x.notes).replace((w.name||'')+' — ','')):''}</small></div>
        <span class="cf-p">−${_cfN(e.x.amount)} د.أ</span><button type="button" class="cf-x" onclick="craftDelPay('${e.x.id}')" aria-label="احذف الدفعة">✕</button></div>`;
@@ -30325,41 +30325,72 @@ async function craftArchive(id){
   try{await db.collection('craft_workers').doc(id).update({archived:true});craftCloseSheet();_cf.open=null;await loadCrafts();toast('تمام');}catch(e){toast('❌ '+e.message);}
 }
 // ── سجّل شغلة ──
-let _cfJ={pid:'',other:false,q:''};
+let _cfJ={pid:'',other:false,q:'',cat:'',open:true};
 async function craftJobSheet(){
   if(!(_opProductsList||[]).length&&typeof loadOpProducts==='function'){try{await loadOpProducts(true);}catch(e){}}
-  _cfJ={pid:'',other:false,q:''};
+  _cfJ={pid:'',other:false,q:'',cat:'',open:true};
   _cfSheet('سجّل شغلة',`
     <div class="cf-lbl">شو عمل؟</div>
-    <input id="cfQ" class="cf-in" placeholder="دوّر على منتج…" oninput="_cfJ.q=this.value;_cfPaintPicks()">
-    <div id="cfPicks" class="cf-pp"></div>
+    <div id="cfPickW">
+      <input id="cfQ" class="cf-in" placeholder="🔎 دوّر على منتج…" oninput="_cfJ.q=this.value;_cfPaintPicks()">
+      <div id="cfCats" class="cf-cats"></div>
+      <div id="cfGrid" class="cf-grid"></div>
+    </div>
+    <div id="cfSel"></div>
     <input id="cfWhat" class="cf-in" style="display:none;margin-top:8px" placeholder="شو الشغلة؟ مثلاً: تصليح رفّ المعرض">
-    <div class="cf-two"><div><div class="cf-lbl">كم قطعة؟</div><div class="cf-step"><button type="button" onclick="_cfQty(-1)">−</button><input id="cfQty" type="number" inputmode="numeric" min="0" value="1" oninput="_cfStockHint()"><button type="button" onclick="_cfQty(1)">＋</button></div></div>
-      <div><div class="cf-lbl">المبلغ المتفق عليه</div><div class="cf-money"><input id="cfAmt" type="number" inputmode="decimal" min="0" step="0.25" placeholder="0"><span>د.أ</span></div></div></div>
+    <div class="cf-two"><div><div class="cf-lbl">كم قطعة؟</div><div class="cf-step"><button type="button" onclick="_cfQty(-1)">−</button><input id="cfQty" type="number" inputmode="numeric" min="0" value="1" oninput="_cfStockHint();_cfTot()"><button type="button" onclick="_cfQty(1)">＋</button></div></div>
+      <div><div class="cf-lbl" id="cfAmtL">سعر القطعة</div><div class="cf-money"><input id="cfAmt" type="number" inputmode="decimal" min="0" step="0.05" placeholder="0" oninput="_cfTot()"><span>د.أ</span></div></div></div>
+    <div id="cfTot" class="cf-tot"></div>
     <div class="cf-two"><div><div class="cf-lbl">اليوم</div><input id="cfDate" class="cf-in" type="date" value="${jordanDateStr()}"></div>
       <div><div class="cf-lbl">ملاحظة (اختياري)</div><input id="cfNote" class="cf-in" placeholder="…"></div></div>
     <label id="cfStockW" class="cf-tog" style="display:none"><input type="checkbox" id="cfStock" checked onchange="_cfStockHint()"><span id="cfStockT"></span></label>
     <button type="button" class="cf-go wide" onclick="craftSaveJob()">احفظ الشغلة<i>✓</i></button>`);
-  _cfPaintPicks();
+  _cfPaintPicks();_cfTot();
 }
+// 🛍️ منتجاتنا بالصور ومقسّمة حسب القسم — اللي اشتغلهم هالصنايعي قبل أوّل
+function _cfProds(){return (_opProductsList||[]).filter(p=>p&&String(p.name||'').trim());}
+function _cfImg(p){return (p&&(p.imageDataUrl||(Array.isArray(p.images)&&p.images[0])))||'';}
 function _cfPaintPicks(){
-  const el=document.getElementById('cfPicks');if(!el)return;
-  const q=String(_cfJ.q||'').trim().toLowerCase();
-  let L=(_opProductsList||[]).filter(p=>p&&String(p.name||'').trim());
+  const g=document.getElementById('cfGrid'),cw=document.getElementById('cfCats'),pw=document.getElementById('cfPickW'),sel=document.getElementById('cfSel');
+  if(!g||!pw)return;
+  // اختار منتج ⇒ القائمة بتتسكّر وبيطلع اللي اختاره مع «غيّر»
+  if(!_cfJ.open&&(_cfJ.pid||_cfJ.other)){
+    pw.style.display='none';
+    const p=_cfJ.pid?_prodById(_cfJ.pid):null,im=_cfImg(p);
+    sel.innerHTML=`<div class="cf-selrow">${p?(im?`<span class="cf-sim" style="background-image:url('${_clrEsc(im)}')"></span>`:'<span class="cf-sim">📦</span>'):'<span class="cf-sim">✏️</span>'}
+      <b>${p?_clrEsc(p.name):'إشي تاني'}</b><button type="button" onclick="_cfJ.open=true;_cfPaintPicks()">غيّر</button></div>`;
+    return;
+  }
+  pw.style.display='';sel.innerHTML='';
+  const all=_cfProds(),q=String(_cfJ.q||'').trim().toLowerCase();
+  const cats=[...new Set(all.map(p=>String(p.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  if(cw)cw.innerHTML=cats.length>1?[['','الكل'],...cats.map(c=>[c,c])].map(([v,l])=>`<button type="button" class="${_cfJ.cat===v?'on':''}" onclick="_cfJ.cat=${JSON.stringify(v).replace(/"/g,'&quot;')};_cfPaintPicks()">${_clrEsc(l)}</button>`).join(''):'';
+  let L=all;
+  if(_cfJ.cat)L=L.filter(p=>String(p.category||'').trim()===_cfJ.cat);
   if(q)L=L.filter(p=>String(p.name).toLowerCase().includes(q));
-  // اللي اشتغلهم قبل أوّل، وبعدين الأبجدية
   const done={};_cf.jobs.filter(j=>j.craftId===_cf.open&&j.pid).forEach(j=>{done[j.pid]=(done[j.pid]||0)+1;});
   L=L.slice().sort((a,b)=>(done[b.id]||0)-(done[a.id]||0)||String(a.name).localeCompare(String(b.name),'ar'));
-  const sel=_cfJ.pid&&!L.slice(0,8).some(p=>p.id===_cfJ.pid)?[_prodById(_cfJ.pid)].filter(Boolean):[];
-  el.innerHTML=[...sel,...L.slice(0,8)].map(p=>`<button type="button" class="${_cfJ.pid===p.id?'on':''}" onclick="_cfPick('${p.id}')">${_clrEsc(p.name)}</button>`).join('')
-    +`<button type="button" class="${_cfJ.other?'on':''}" onclick="_cfPick('')">✏️ إشي تاني</button>`;
+  g.innerHTML=L.map(p=>{const im=_cfImg(p);return `<button type="button" class="cf-pc${_cfJ.pid===p.id?' on':''}" onclick="_cfPick('${p.id}')">
+      ${im?`<span class="cf-pim" style="background-image:url('${_clrEsc(im)}')"></span>`:'<span class="cf-pim">📦</span>'}<b>${_clrEsc(p.name)}</b></button>`;}).join('')
+    +`<button type="button" class="cf-pc other${_cfJ.other?' on':''}" onclick="_cfPick('')"><span class="cf-pim">✏️</span><b>إشي تاني</b></button>`
+    +(L.length?'':'<div class="cf-none">ما في منتج بهالاسم</div>');
 }
 function _cfPick(pid){
-  _cfJ.pid=pid;_cfJ.other=!pid;
-  const w=document.getElementById('cfWhat');if(w){w.style.display=pid?'none':'';if(!pid)w.focus();}
-  _cfPaintPicks();_cfStockHint();
+  _cfJ.pid=pid;_cfJ.other=!pid;_cfJ.open=false;
+  const w=document.getElementById('cfWhat');if(w){w.style.display=pid?'none':'';if(!pid)setTimeout(()=>w.focus(),50);}
+  _cfPaintPicks();_cfStockHint();_cfTot();
 }
-function _cfQty(d){const el=document.getElementById('cfQty');if(!el)return;el.value=Math.max(0,(parseInt(el.value)||0)+d);_cfStockHint();}
+function _cfQty(d){const el=document.getElementById('cfQty');if(!el)return;el.value=Math.max(0,(parseInt(el.value)||0)+d);_cfStockHint();_cfTot();}
+// 💰 المبلغ = سعر القطعة × عدد القطع. شغلة بلا قطع (0) ⇒ السعر هو مبلغ الشغلة كلها
+function _cfCalc(){
+  const q=Math.max(0,parseInt(document.getElementById('cfQty')?.value)||0),u=parseFloat(document.getElementById('cfAmt')?.value);
+  const unit=isNaN(u)?NaN:u;return {q,unit,total:isNaN(unit)?NaN:(q>0?Math.round(unit*q*1000)/1000:unit)};
+}
+function _cfTot(){
+  const el=document.getElementById('cfTot'),lb=document.getElementById('cfAmtL');if(!el)return;
+  const c=_cfCalc();if(lb)lb.textContent=c.q>0?'سعر القطعة':'مبلغ الشغلة';
+  el.innerHTML=isNaN(c.total)?'':c.q>0?`المجموع: <bdi dir="ltr">${c.q} × ${_cfN(c.unit)}</bdi> = <b>${_cfN(c.total)} د.أ</b>`:`المجموع: <b>${_cfN(c.total)} د.أ</b>`;
+}
 function _cfStockHint(){
   const w=document.getElementById('cfStockW'),t=document.getElementById('cfStockT');if(!w||!t)return;
   const p=_cfJ.pid?_prodById(_cfJ.pid):null,q=parseInt(document.getElementById('cfQty')?.value)||0;
@@ -30371,24 +30402,23 @@ async function craftSaveJob(){
   const id=_cf.open,w=_cf.workers.find(x=>x.id===id);if(!w)return;
   const p=_cfJ.pid?_prodById(_cfJ.pid):null;
   const what=p?String(p.name||''):(document.getElementById('cfWhat')?.value||'').trim();
-  const qty=Math.max(0,parseInt(document.getElementById('cfQty')?.value)||0);
-  const amount=parseFloat(document.getElementById('cfAmt')?.value);
+  const {q:qty,unit,total:amount}=_cfCalc();
   const date=document.getElementById('cfDate')?.value||jordanDateStr();
   const notes=(document.getElementById('cfNote')?.value||'').trim();
   if(!p&&!_cfJ.other){toast('⚠️ اختار شو عمل');return;}
   if(!what){toast('⚠️ اكتب شو الشغلة');return;}
-  if(isNaN(amount)||amount<0){toast('⚠️ اكتب المبلغ اللي اتفقتوا عليه');return;}
+  if(isNaN(amount)||amount<0){toast(qty>0?'⚠️ اكتب سعر القطعة اللي اتفقتوا عليه':'⚠️ اكتب مبلغ الشغلة');return;}
   const addStock=!!(p&&_prdTracked(p)&&qty>0&&document.getElementById('cfStock')?.checked);
   try{
     const ref=db.collection('craft_jobs').doc();
-    await ref.set({craftId:id,craftName:w.name||'',date,pid:p?p.id:'',what,qty,amount,notes,stockAdded:0,
+    await ref.set({craftId:id,craftName:w.name||'',date,pid:p?p.id:'',what,qty,...(qty>0?{unitPrice:unit}:{}),amount,notes,stockAdded:0,
       by:_currentAdminUser||'',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-    // 📦 القطع اللي صنّعها بتنضاف لكمية المنتج (بس لو إله كمية بالقاعدة هلّق)
+    // 📦 القطع اللي صنّعها بتنضاف لكمية المنتج (بس لو إله كمية)
     if(addStock){
       const done=await _applyPrdStock({[p.id]:qty},{src:'craft',note:'شغل '+(w.name||'صنايعي'),ref:ref.id});
       if(done&&done.prd&&done.prd[p.id])await ref.update({stockAdded:done.prd[p.id]});
     }
-    craftCloseSheet();toast('✅ انسجّلت الشغلة'+(addStock?' — والكمية زادت '+qty:''));
+    craftCloseSheet();toast('✅ انسجّلت الشغلة — '+_cfN(amount)+' د.أ'+(addStock?' — والكمية زادت '+qty:''));
     await loadCrafts(true);
   }catch(e){toast('❌ '+e.message);}
 }
@@ -30440,7 +30470,7 @@ async function craftDelPay(pid){
 // ── 📤 كشف حسابه ──
 async function craftShare(id){
   const w=_cf.workers.find(x=>x.id===id),s=_cfStats(id);if(!w)return;
-  const L=[...s.J.map(j=>({d:j.date||'',t:`• ${_fmtDate(j.date)} — ${j.what||'شغلة'}${j.qty?' ×'+_cfN(j.qty):''}: ${_cfN(j.amount)} د.أ`})),
+  const L=[...s.J.map(j=>({d:j.date||'',t:`• ${_fmtDate(j.date)} — ${j.what||'شغلة'}${j.qty?' ×'+_cfN(j.qty):''}${j.qty&&j.unitPrice!=null?' (القطعة '+_cfN(j.unitPrice)+')':''}: ${_cfN(j.amount)} د.أ`})),
            ...s.P.map(p=>({d:p.date||'',t:`💳 ${_fmtDate(p.date)} — دفعة: −${_cfN(p.amount)} د.أ`}))].sort((a,b)=>a.d.localeCompare(b.d));
   const txt=`مرحبا ${w.name||''} 👋\nكشف حسابك مع روزميري:\n\n${L.map(x=>x.t).join('\n')}\n\nمجموع الشغل: ${_cfN(s.earned)} د.أ\nالمدفوع: ${_cfN(s.paid)} د.أ\n${s.owed>=0?'الباقي إلك: '+_cfN(s.owed):'دافعينلك زيادة: '+_cfN(-s.owed)} د.أ`;
   const ph=String(w.phone||'').replace(/\D/g,''),intl=ph.startsWith('0')?'962'+ph.slice(1):ph;
@@ -30449,7 +30479,7 @@ async function craftShare(id){
   try{await navigator.clipboard.writeText(txt);toast('📋 انسخ الكشف — الصقه بمحادثته');}catch(e){window.prompt('انسخ الكشف:',txt);}
 }
 Object.assign(window,{loadCrafts,craftOpen,craftBack,craftNew,craftEdit,craftSaveWorker,craftArchive,craftJobSheet,craftSaveJob,craftDelJob,
-  craftPaySheet,craftSavePay,craftDelPay,craftShare,craftCloseSheet,_cfPick,_cfQty,_cfStockHint,_cfPaintPicks});
+  craftPaySheet,craftSavePay,craftDelPay,craftShare,craftCloseSheet,_cfPick,_cfQty,_cfStockHint,_cfPaintPicks,_cfTot});
 
 
 // ═════════ 📜 حركة المخزون ═════════
