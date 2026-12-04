@@ -449,7 +449,7 @@ const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 // ===== UTILS =====
 let _searchTimer=null;
 function debounceSearch(val){clearTimeout(_searchTimer);_searchTimer=setTimeout(()=>searchProducts(val),300);}
-function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000);}
+function toast(msg,ms){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');const k=t._tk=(t._tk||0)+1;setTimeout(()=>{if(t._tk===k)t.classList.remove('show');},ms||3000);}
 function getCatEmoji(c){return{'أشجار الزينة':'🌳','الخشبيات':'🪵','براويز التخرج':'🎓','مباخر':'🕯️','طقوم الضيافة':'☕','مناظر تعليق':'🖼️'}[c]||'📦';}
 function getPriceNum(p){
   // Handle product object or price value directly
@@ -11873,6 +11873,10 @@ async function syncOrderToAccounting(orderId,orderData,dateOverride,silent,sessi
   const products=orderData.products||[];
   if(!products.length) return;
 
+  // 🔁 الكتابة بتنعاد لحالها (٣ محاولات) قبل ما نطلّع رسالة — فشل لحظي (نت، جلسة) ما بيوصل للشاشة
+  let _lastErr=null;
+  for(let _try=0;_try<3;_try++){
+  if(_try)await new Promise(r=>setTimeout(r,_try===1?1500:4000));
   try{
     const batch=db.batch();
     products.forEach((product,pi)=>{
@@ -11930,12 +11934,19 @@ async function syncOrderToAccounting(orderId,orderData,dateOverride,silent,sessi
     });
     await batch.commit();
     if(!silent) toast(`✅ تم تسجيل الطلب في حساب "${store.name}"`);
-  }catch(e){
-    // فشل التسجيل هنا يعني طلباً مُسلَّماً لا يظهر على حساب المتجر — خسارة
-    // صامتة في المستحق. كان يُكتب في console فقط، فلا يعلم به أحد.
-    console.error('syncOrderToAccounting error:',e);
-    toast(`⚠️ لم يُسجَّل الطلب في حساب "${store.name}" — أعد المحاولة`);
+    return;
+  }catch(e){_lastErr=e;console.warn('syncOrderToAccounting try '+(_try+1)+':',e);}
   }
+  // فشل التسجيل هنا يعني طلباً مُسلَّماً لا يظهر على حساب المتجر — خسارة صامتة في المستحق.
+  // الرسالة بتقول أي طلب وليش، وبتنحفظ بسجلّ على الجهاز. والتصليح التلقائي بـ«🌿 الرصيد» بيعيده
+  const e=_lastErr||{},code=String(e.code||''),no=orderData.orderNum?'#'+orderData.orderNum:'('+String(orderId).slice(-5)+')';
+  const why=code==='permission-denied'||code==='unauthenticated'?'جلسة الدخول انتهت — اطلع وادخل من جديد'
+    :(code==='unavailable'||code==='deadline-exceeded'||navigator.onLine===false)?'النت ضعيف'
+    :/undefined|invalid/i.test(String(e.message||''))?'بيانات الطلب ناقصة':(code||String(e.message||'خطأ غير معروف').slice(0,60));
+  console.error('syncOrderToAccounting error:',e);
+  try{const L=JSON.parse(localStorage.getItem('_syncErrLog')||'[]');L.unshift({at:new Date().toISOString(),order:no,id:orderId,store:store.name,code,msg:String(e.message||'').slice(0,200)});
+    localStorage.setItem('_syncErrLog',JSON.stringify(L.slice(0,30)));}catch(x){}
+  toast(`⚠️ الطلب ${no} ما انسجّل بحساب «${store.name}» — ${why}. رح يتسجّل لحاله لما تفتح «🌿 الرصيد»`,7000);
 }
 
 async function unsyncOrderFromAccounting(orderId){
