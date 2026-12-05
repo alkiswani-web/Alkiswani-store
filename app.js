@@ -22263,7 +22263,7 @@ async function _loadDeliveryReps(){
 
 async function _saveDeliveryReps(reps){
   _deliveryRepsCache=reps;
-  await db.collection('operator_config').doc('delivery_reps').set({reps});
+  await db.collection('operator_config').doc('delivery_reps').set({reps},{merge:true});
   _staffPhonesSoon();
 }
 
@@ -22438,8 +22438,7 @@ async function addDeliveryRep(){
 
 async function removeDeliveryRep(idx){
   const reps=await _loadDeliveryReps();
-  reps.splice(idx,1);
-  await _saveDeliveryReps(reps);
+  if(!await _repSoftDelete(reps,idx))return;
   await _renderDeliveryModal();
   renderOpRepsPanelList();
 }
@@ -22449,11 +22448,12 @@ async function renderOpRepsPanelList(){
   const wrap=document.getElementById('opRepsPanelList');
   if(!wrap)return;
   const reps=await _loadDeliveryReps();
+  const _rb=`<button onclick="openRepRestore()" style="width:100%;margin-top:4px;padding:9px;background:#FBF5EA;color:#8F6420;border:1.5px dashed #EBD3A8;border-radius:10px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.8rem;font-weight:800;cursor:pointer;">↩️ مناديب محذوفين — رجّع مندوب انحذف بالغلط</button>`;
   if(!reps.length){
-    wrap.innerHTML='<div style="text-align:center;color:#9C968D;font-size:0.8rem;padding:10px 0;">لا يوجد مناديب — أضف من الأسفل</div>';
+    wrap.innerHTML='<div style="text-align:center;color:#9C968D;font-size:0.8rem;padding:10px 0;">لا يوجد مناديب — أضف من الأسفل</div>'+_rb;
     return;
   }
-  wrap.innerHTML=reps.map((r,i)=>{
+  wrap.innerHTML=_rb+reps.map((r,i)=>{
     const borderColor=r.excludeFromBalance?'#fca5a5':r.role==='supervisor'?'#c4b5fd':'#CFE0EA';
     return `
     <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#fff;border:1.5px solid ${borderColor};border-radius:10px;margin-bottom:6px;">
@@ -22494,11 +22494,71 @@ async function addRepFromPanel(){
 
 async function removeRepFromPanel(idx){
   const reps=await _loadDeliveryReps();
-  reps.splice(idx,1);
-  await _saveDeliveryReps(reps);
+  if(!await _repSoftDelete(reps,idx))return;
   renderOpRepsPanelList();
-  toast('✅ تم الحذف');
+  toast('✅ انحذف — بتقدر ترجّعه من «↩️ مناديب محذوفين»');
 }
+// 🗑 الحذف بيسأل أوّل، والمندوب المحذوف بينحفظ بقائمة «محذوفين» (آخر ٣٠) — طلباته ودفعاته مربوطة
+// برقمه واسمه، فرجوعه بنفس الرقم والاسم بالحرف بيرجّع حسابه كلّه
+async function _repSoftDelete(reps,idx){
+  const r=reps[idx];if(!r)return false;
+  if(!confirm(`حذف المندوب «${r.name}»${r.phone?' ('+r.phone+')':''}؟\n\nطلباته ودفعاته ما بتنحذف، وبتقدر ترجّعه بعدين.`))return false;
+  reps.splice(idx,1);
+  let del=[];try{const sn=await db.collection('operator_config').doc('delivery_reps').get();del=(sn.exists&&sn.data().deleted)||[];}catch(e){}
+  del=[{...r,deletedAt:new Date().toISOString(),deletedBy:_currentAdminUser||''},...del.filter(x=>!(x&&_repKey(x.phone,x.name)===_repKey(r.phone,r.name)))].slice(0,30);
+  _deliveryRepsCache=reps;
+  await db.collection('operator_config').doc('delivery_reps').set({reps,deleted:del});
+  _staffPhonesSoon();
+  return true;
+}
+// ↩️ مناديب محذوفين: من قائمة المحذوفين، ومن الطلبات والدفعات (اسم ورقم مش موجودين بالقائمة)
+async function openRepRestore(){
+  document.getElementById('repRestoreModal')?.remove();
+  const ov=document.createElement('div');ov.id='repRestoreModal';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100006;display:flex;align-items:flex-end;justify-content:center;';
+  ov.innerHTML=`<div style="width:100%;max-width:520px;max-height:85vh;overflow-y:auto;background:#F3EEE7;border-radius:22px 22px 0 0;padding:14px 16px 20px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:1.1rem;">↩️ مناديب محذوفين</b>
+      <button onclick="document.getElementById('repRestoreModal').remove()" style="background:#fff;border:1px solid #E2DACF;border-radius:50%;width:36px;height:36px;cursor:pointer;">✕</button></div>
+    <div style="font-size:.78rem;color:#66625B;line-height:1.7;margin-bottom:8px;">المندوب برجع بنفس الاسم والرقم بالحرف — فطلباته ودفعاته وحسابه بيرجعوا معه.</div>
+    <div id="repRestoreList"><div style="text-align:center;color:#66625B;padding:18px;">⏳ عم دوّر بالطلبات والدفعات…</div></div></div>`;
+  ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
+  document.body.appendChild(ov);
+  const cur=await _loadDeliveryReps(),have=new Set(cur.map(r=>_repKey(r.phone,r.name)));
+  const cand={};
+  const put=(name,phone,src,extra)=>{name=String(name||'').trim();phone=String(phone||'').trim();if(!name&&!phone)return;
+    const k=_repKey(phone,name);if(have.has(k))return;const c=cand[k]=cand[k]||{name,phone,n:0,src:new Set(),extra:null};
+    if(!c.name&&name)c.name=name;c.n++;c.src.add(src);if(extra)c.extra=extra;};
+  try{const sn=await db.collection('operator_config').doc('delivery_reps').get();((sn.exists&&sn.data().deleted)||[]).forEach(r=>put(r.name,r.phone,'del',r));}catch(e){}
+  try{(await _fsLite('employee_orders',[['status','in',_RL_OWED]],['deliveryRepName','deliveryRepPhone'])).forEach(o=>put(o.deliveryRepName,o.deliveryRepPhone,'order'));}catch(e){}
+  try{(await db.collection('rep_payments').get()).docs.forEach(d=>{const v=d.data();put(v.repName,v.repPhone,'pay');});}catch(e){}
+  const L=Object.values(cand).filter(c=>c.name).sort((a,b)=>(b.src.has('del')-a.src.has('del'))||b.n-a.n);
+  _repRestoreCand=L;
+  const el=document.getElementById('repRestoreList');if(!el)return;
+  el.innerHTML=L.length?L.map((c,i)=>`<div style="display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:10px 12px;margin-bottom:8px;">
+      <div style="flex:1;min-width:0;"><b style="font-size:.95rem;">${_clrEsc(c.name)}</b>
+        <div style="font-size:.76rem;color:#66625B;direction:ltr;text-align:right;">${_clrEsc(c.phone||'بدون رقم')}</div>
+        <div style="font-size:.7rem;color:#8C8780;">${c.src.has('del')?'انحذف'+(c.extra&&c.extra.deletedAt?' '+_fmtDate(String(c.extra.deletedAt).slice(0,10)):''):''}${c.src.has('order')?(c.src.has('del')?' · ':'')+'إله طلبات':''}${c.src.has('pay')?' · إله دفعات':''}</div></div>
+      <button onclick="repRestore(${i})" style="background:#22211F;color:#fff;border:none;border-radius:999px;padding:9px 16px;font-family:inherit;font-weight:800;cursor:pointer;">↩️ رجّعه</button></div>`).join('')
+    :'<div style="text-align:center;color:#66625B;padding:18px;">ما لقيت مندوب محذوف إله طلبات أو دفعات.</div>';
+}
+let _repRestoreCand=[];
+async function repRestore(i){
+  const c=_repRestoreCand[i];if(!c)return;
+  const reps=await _loadDeliveryReps();
+  if(reps.some(r=>_repKey(r.phone,r.name)===_repKey(c.phone,c.name))){toast('موجود أصلاً');return;}
+  const x=c.extra||{},r={name:c.name,phone:c.phone};
+  if(x.role)r.role=x.role;if(x.excludeFromBalance)r.excludeFromBalance=true;
+  reps.push(r);
+  let del=[];try{const sn=await db.collection('operator_config').doc('delivery_reps').get();del=((sn.exists&&sn.data().deleted)||[]).filter(d=>_repKey(d.phone,d.name)!==_repKey(c.phone,c.name));}catch(e){}
+  _deliveryRepsCache=reps;
+  await db.collection('operator_config').doc('delivery_reps').set({reps,deleted:del});
+  _staffPhonesSoon();
+  toast(`✅ رجع «${c.name}»${x.excludeFromBalance?' (محاسبة)':''} — حسابه وطلباته رجعوا`);
+  document.getElementById('repRestoreModal')?.remove();
+  renderOpRepsPanelList();
+  try{if(typeof loadRepAccounting==='function'&&document.getElementById('repAcctList'))loadRepAccounting();}catch(e){}
+}
+window.openRepRestore=openRepRestore;window.repRestore=repRestore;
 
 async function toggleRepSupervisor(idx){
   const reps=await _loadDeliveryReps();
