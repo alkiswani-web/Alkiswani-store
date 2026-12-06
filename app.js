@@ -2580,9 +2580,50 @@ function _empBillHead(){
   if(sub){
     const d=new Date(),p=n=>(n<10?'0':'')+n;
     const who=_empCurrentUser?(_empCurrentUser.displayName||_empCurrentUser.username||''):'';
-    sub.textContent='روزميري · '+p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+(who?' · '+who:'');
+    const head='روزميري · '+p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear();
+    // 👤 الإدارة بتسجّل باسم موظف (موظف ما بيعرف ينزّل طلبات) — الطلب بينحسب إله
+    if(_empCurrentUser&&_empCurrentUser.adminProxy){
+      const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+      sub.innerHTML=esc(head)+' · <button type="button" class="bl-as'+(_empAsWorker?' on':'')+'" onclick="empAsPick()">'
+        +(_empAsWorker?'باسم '+esc(_empAsWorker.name):esc(who))+' ▾</button>';
+    }else sub.textContent=head+(who?' · '+who:'');
   }
 }
+// ═══ 👤 تسجيل باسم موظف (من الإدارة) ═══
+let _empAsWorker=null,_empAsList=null;
+async function empAsPick(){
+  if(!_empCurrentUser||!_empCurrentUser.adminProxy)return;
+  if(!_empAsList){try{const sn=await db.collection('employee_workers').get();
+    _empAsList=sn.docs.map(d=>({id:d.id,...d.data()})).filter(w=>!(w.permissions&&(w.permissions.isDelivery||w.permissions.isQRViewer))&&w.disabled!==true)
+      .sort((a,b)=>String(a.name||a.username).localeCompare(String(b.name||b.username),'ar'));}catch(e){_empAsList=[];}}
+  document.getElementById('empAsSheet')?.remove();
+  const ov=document.createElement('div');ov.id='empAsSheet';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(34,33,31,.45);z-index:100050;display:flex;align-items:flex-end;justify-content:center;';
+  const B=(id,label,sub,on)=>`<button type="button" onclick="empAsSet(${id?`'${id}'`:'null'})" style="display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:#fff;border:2px solid ${on?'#22211F':'#fff'};border-radius:16px;padding:11px 13px;margin-bottom:8px;font-family:inherit;cursor:pointer;">
+      <span style="width:38px;height:38px;border-radius:50%;background:#E4E8DF;display:grid;place-items:center;font-weight:800;color:#5F6E59;flex-shrink:0;">${label.trim().charAt(0)||'؟'}</span>
+      <span style="flex:1;min-width:0;"><b style="display:block;font-size:.95rem;color:#22211F;">${label}</b><small style="color:#66625B;font-size:.74rem;">${sub}</small></span>${on?'<b style="color:#2F6B45;">✓</b>':''}</button>`;
+  const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  ov.innerHTML=`<div style="width:100%;max-width:520px;max-height:80vh;overflow-y:auto;background:#F3EEE7;border-radius:24px 24px 0 0;padding:12px 16px 20px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;">
+    <div style="width:44px;height:5px;border-radius:9px;background:#d5ccc0;margin:0 auto 10px;"></div>
+    <b style="display:block;font-size:1.15rem;margin-bottom:4px;">الطلب باسم مين؟</b>
+    <div style="font-size:.78rem;color:#66625B;margin-bottom:10px;line-height:1.6;">لموظف ما بيعرف ينزّل طلبات: إنت بتسجّل، والطلب بينحسب إله (نقاطه وطلباته)، ومكتوب عليه إنّه من الإدارة.</div>
+    ${B('', esc(_empCurrentUser.displayName||'الإدارة'),'باسمي (الإدارة)',!_empAsWorker)}
+    ${(_empAsList||[]).map(w=>B(w.id,esc(w.name||w.username),esc(w.defaultPage?'صفحته: '+w.defaultPage:(w.username||'')),_empAsWorker&&_empAsWorker.id===w.id)).join('')||'<div style="color:#66625B;text-align:center;padding:12px;">ما في موظفين</div>'}
+  </div>`;
+  ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
+  document.body.appendChild(ov);
+}
+function empAsSet(id){
+  const w=id?(_empAsList||[]).find(x=>x.id===id):null;
+  _empAsWorker=w?{id:w.id,name:w.name||w.username||'',defaultPage:w.defaultPage||''}:null;
+  document.getElementById('empAsSheet')?.remove();
+  // صفحته الأساسية لو لسّا ما في صفحة مختارة
+  if(_empAsWorker&&_empAsWorker.defaultPage){const sel=document.getElementById('emp_page');
+    if(sel&&!sel.value){const m=(_empPagesCache||[]).find(p=>p.id===_empAsWorker.defaultPage||p.name===_empAsWorker.defaultPage);if(m)_empPickPage(m.id);}}
+  _empBillHead();
+  toast(_empAsWorker?'👤 الطلب رح ينسجّل باسم '+_empAsWorker.name:'👤 الطلب باسم الإدارة');
+}
+window.empAsPick=empAsPick;window.empAsSet=empAsSet;
 function _empRenderStamps(){
   // مهرّبات محلية: الدالّة بتنادى من updateEmpNet، ممكن قبل ما تتعرّف _clrEsc/_payEsc تحت
   const _clrEsc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
@@ -9155,9 +9196,12 @@ async function submitEmpOrder(){
     _empCurrentImages=await _uploadImagesToStorage(_empCurrentImages,'order-images');
     const _newProducts=_empOrderCart.map(i=>{const pl=_resolveItemPriceLabel(i);return {id:i.id,name:i.name,price:i.price,qty:i.qty,...(i.color?{color:i.color}:{}),...(i.writing?{writing:i.writing}:{}),...(Array.isArray(i.colorNumbers)&&i.colorNumbers.length?{colorNumbers:i.colorNumbers}:{}),...(pl?{priceLabel:pl}:{}),..._lineUnitsField(i,pl)};});
     const _ordNum=await _orderNumFor(orderNumInput,_empCatReqId&&(_empCatReqs||[]).find(x=>x.id===_empCatReqId));
+    // 👤 من الإدارة باسم موظف: الطلب إله، ومكتوب إنّ الإدارة سجّلته
+    const _asW=(_empCurrentUser.adminProxy&&_empAsWorker)?_empAsWorker:null;
     const _newRef=await db.collection('employee_orders').add({
-      workerId:_empCurrentUser.id,
-      workerName:_empCurrentUser.displayName||_empCurrentUser.username,
+      workerId:_asW?_asW.id:_empCurrentUser.id,
+      workerName:_asW?_asW.name:(_empCurrentUser.displayName||_empCurrentUser.username),
+      ...(_asW?{createdByAdmin:_currentAdminUser||'admin',enteredBy:_empCurrentUser.displayName||'الإدارة'}:{}),
       pageId,pageName,
       products:_newProducts,
       customerPhone:phone,
@@ -30184,6 +30228,7 @@ async function openAdminNewOrder(){
   const nm=_currentAdminUser==='MAIN'?'الإدارة':'الإدارة — '+_currentAdminUser;
   _empCurrentUser={id:'__admin__',username:'admin',displayName:nm,defaultPage:'',adminProxy:true,
     permissions:{canAddOrders:true,canViewAll:true,canEditOrders:true}};
+  _empAsWorker=null;
   await openEmpPanel();
 }
 window.openAdminNewOrder=openAdminNewOrder;
