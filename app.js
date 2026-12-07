@@ -2918,7 +2918,7 @@ function renderEmpProductPicker(){
     const isSelected=_selectedEmpProductId===p.id;
     // 📦 كم باقي (ناقص اللي بالسلّة، زائد المحجوز لزبون الكتالوج)
     const av=_prdTracked(p)?p.stockQty+_empCatHeldPrd(p.id)-_prdCartUsed(_empOrderCart,p.id,-1):null;
-    const stTag=av==null?'':av<=0?'<i class="st out">خلص</i>':`<i class="st${av<=3?' lo':''}">باقي ${av}</i>`;
+    const stTag=av==null?'':av<=0?'<i class="st out">خلص</i>':(_qtySee()?`<i class="st${av<=3?' lo':''}">باقي ${av}</i>`:'');
     return `<div onclick="selectEmpProduct('${p.id}')" id="emp_prod_card_${p.id}" class="em-pc${isSelected?' on':''}${av!=null&&av<=0?' out':''}" role="button" tabindex="0">
       ${img?`<img loading="lazy" decoding="async" src="${img}" alt="">`:`<div class="ph"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/></svg></div>`}
       <b>${p.name}</b>
@@ -3078,11 +3078,15 @@ function _cnLiveRefresh(){
 function _clr(code){return _colorLibMap[Number(code)]||null;}
 function _clrName(code){const c=_clr(code);return (c&&c.name)?c.name:('لون '+code);}
 function _clrSt(code){const c=_clr(code);return (c&&c.status)||'active';}
+// 👁 كميات الألوان والمنتجات بتبيّن للإدارة بس — الموظفين والزباين ما بيشوفوا أرقام
+function _qtySee(){return !!_currentAdminUser;}
+// «خلص» إيدوي (الإدارة علّمته) — غير «خلص» التلقائي لما الكمية تصفّر، اللي ما بيوقّف الطلب
+function _clrManualOut(c){return !!c&&c.status==='out'&&c.outAuto!==true;}
 function _clrIsLow(c){const q=Number(c.qty),l=Number(c.lowAt)||0;return c&&c.counted===true&&l>0&&isFinite(q)&&q>0&&q<=l;}
 // الكمية المتوفّرة تحت اسم اللون. اللون اللي ما انجرد ما منكتبله صفر —
 // صفرٌ يعني عدّيتَه ولقيتَه خالصاً، لا «لسا ما عدّيته».
 function _clrQtyLine(c){
-  if(!c||c.counted!==true) return '<div data-cnq style="height:11px;"></div>';
+  if(!c||c.counted!==true||!_qtySee()) return '<div data-cnq style="height:11px;"></div>';
   const q=Number(c.qty)||0;
   const col=q<=0?'#B5483A':_clrIsLow(c)?'#8F6420':'#2F6B45';
   return `<div data-cnq style="font-size:0.58rem;font-weight:800;color:${col};line-height:1.2;">${q<0?_negQ(q):q===0?'خلص':q}</div>`;
@@ -3167,7 +3171,7 @@ function _clrThumb(file){
 // ═══ «كل الألوان بصورة وحدة» ═══
 // لوحة وحدة فيها صورة كل لون ورقمه واسمه وكميته — تنبعت عالواتساب للزباين
 // أو للموظفين. الصورة من النسخة الكبيرة لو موجودة، وإلا من الصورة الصغيرة.
-let _csOpt={which:'all',cols:4,qty:true},_csFull=null,_csBlob=null,_csBlobs=[];
+let _csOpt={which:'all',cols:4,qty:false},_csFull=null,_csBlob=null,_csBlobs=[];
 // المنتج بترقيمه الخاص إله صور ألوانه لحاله: الصغيرة بـ own_color_imgs/{pid}__{num}
 // والكبيرة بـ color_imgs/own__{pid}__{num}. _csPid فاضي = المكتبة المشتركة.
 let _csPid='',_ownImgs={};
@@ -3719,13 +3723,13 @@ function _cnGridHtml(codes,sel,fn,i,small,own,prod){
   const box=small?38:44;
   if(own) return codes.map(n=>{
     const q=sel[n]||0,on=q>0;
-    const stock=prod?_ownQty(prod,n):null;      // null = ما انجرد، فما منحكي عنه
+    const stock=(prod&&_qtySee())?_ownQty(prod,n):null;      // null = ما انجرد (أو مش إدارة)، فما منحكي عنه
     const left=stock==null?null:stock-q;
     const dry=left!=null&&left<=0;
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;${dry&&!on?'opacity:.58;':''}">
       <button class="cnb own${on?' on':''}" onclick="${fn}(${i},${n},1)" style="${_cnIsSize(prod)?`min-width:${box}px;padding:0 7px;`:`width:${box}px;padding:0;`}height:${box}px;border-radius:10px;border:2px solid ${on?'#4D6E8A':dry?'#fca5a5':'#D8CFC2'};background:${on?'#4D6E8A':'#fff'};color:${on?'#fff':'#3A3833'};font-weight:900;font-size:${small?'0.76rem':'0.82rem'};cursor:pointer;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;white-space:nowrap;">${_clrEsc(_cnTag(prod,n))}</button>
       ${left==null?'<div style="height:11px;"></div>'
-        :`<div style="font-size:0.6rem;font-weight:800;line-height:11px;height:11px;color:${left<=0?'#B5483A':left<=2?'#8F6420':'#2F6B45'};">${left<=0?'خلص':'متوفر '+left}</div>`}
+        :`<div style="font-size:0.6rem;font-weight:800;line-height:11px;height:11px;color:${left<=0?'#B5483A':left<=2?'#8F6420':'#2F6B45'};">${left<0?'سالب '+(-left):left===0?'خلص':'متوفر '+left}</div>`}
       ${on?`<div style="display:flex;align-items:center;gap:3px;">
         <button class="cnq" onclick="${fn}(${i},${n},-1)" style="width:17px;height:17px;border:none;background:#F6E1DC;color:#B5483A;border-radius:4px;cursor:pointer;font-weight:900;font-size:0.68rem;line-height:1;">−</button>
         <span class="cnqn" style="font-size:0.7rem;font-weight:800;color:#4D6E8A;min-width:11px;text-align:center;">${q}</span>
@@ -3736,12 +3740,12 @@ function _cnGridHtml(codes,sel,fn,i,small,own,prod){
   return codes.filter(n=>_clrSt(n)!=='retired'||(sel[n]||0)>0).map(n=>{
     const q=sel[n]||0,on=q>0;
     const c=_clr(n),st=_clrSt(n),hex=(c&&c.hex)||'';
-    const dead=st!=='active';
-    // انجرد وصفّر = خالصٌ فعلاً، حتى لو حالته لسا «شغّال»
-    const dry=!!(c&&c.counted===true&&(Number(c.qty)||0)<=0);
+    // متوقّف أو «خلص» إيدوي بس — خلص تلقائي (الكمية صفّرت) بيضل ينطلب (بيصير بالسالب)
+    const dead=st==='retired'||_clrManualOut(c);
+    const dry=_qtySee()&&!!(c&&c.counted===true&&(Number(c.qty)||0)<=0);
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;${(dead||dry)&&!on?'opacity:.58;':''}">
       <button class="cnb${on?' on':''}" onclick="${fn}(${i},${n},1)" data-cn="${n}" data-st="${st}" title="${_clrName(n)}" style="position:relative;display:grid;place-items:center;width:${box}px;height:${box}px;border-radius:10px;border:2px solid ${on?'#4D6E8A':(hex||(c&&c.img))?'rgba(0,0,0,.18)':'#D8CFC2'};${_clrFace(c)}cursor:pointer;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;padding:0;box-shadow:${on?'0 0 0 2px #D3DEE8':'none'};overflow:hidden;">
-        ${_clrNumChip(c,n,small?'0.66rem':'0.78rem')}${dead?`<span style="position:absolute;top:1px;left:1px;font-size:0.68rem;line-height:1;filter:drop-shadow(0 0 1px #fff);">${st==='out'?'🟡':'⚫️'}</span>`:''}
+        ${_clrNumChip(c,n,small?'0.66rem':'0.78rem')}${dead?`<span style="position:absolute;top:1px;left:1px;font-size:0.68rem;line-height:1;filter:drop-shadow(0 0 1px #fff);">${st==='retired'?'⚫️':'🟡'}</span>`:''}
       </button>
       <div style="font-size:0.6rem;color:${dead?'#9C968D':'#55514A'};max-width:${box+14}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;${dead?'text-decoration:line-through;':''}">${(c&&c.name)?c.name:'—'}</div>
       ${_clrQtyLine(c)}
@@ -3789,36 +3793,19 @@ function _cnBlocked(num,cur,delta,own,prod,ctx){
     if(after<0)toast(`⚠️ ${_clrName(num)} (${num}) صار بالسالب (${after})`);
     return false;
   }
+  // 🧶 الطلب بيمشي حتى لو صار بالسالب — الإدارة بتعرف شو لازم تجيب. تنبيه للإدارة بس
   if(own){
-    const stock=prod?_ownQty(prod,num):null;
-    if(stock==null) return false;               // ما انجرد — ما منخمّن
-    const avail=(Number(stock)||0)+held;
-    if(c0+delta>avail){
-      const _w=_cnWord(prod)+' '+_cnTag(prod,num);
-      toast(avail<=0?`⚠️ ${_w} خلص — اختر ${_cnIsSize(prod)?'قياساً':'رقماً'} غيره`
-                    :`⚠️ ${_w} المتوفر منه ${avail} بس`);
-      return true;
-    }
+    if(_qtySee()){const stock=prod?_ownQty(prod,num):null;
+      if(stock!=null){const after=(Number(stock)||0)+held-(c0+delta);if(after<0)toast(`⚠️ ${_cnWord(prod)} ${_cnTag(prod,num)} رح يصير بالسالب (${after})`);}}
     return false;
   }
-  const st=_clrSt(num);
-  if(st!=='active'&&!(st==='out'&&held>0)){
-    toast(`⚠️ ${_clrName(num)} ${st==='out'?'خلص مؤقتاً':'متوقّف'} — اختر لوناً غيره`);
-    return true;
-  }
-  // وحتى لو حالته «شغّال»: الكمية هي الحَكَم. كانت بتنقرا وبتنعرض وبس،
-  // فلونٌ صفّر قبل ما تتحدّث حالته كان الطلب بيمشي عليه.
-  const c=_clr(num);
-  if(!c||c.counted!==true) return false;        // ما انجرد — ما منمنع على غير أساس
-  const avail=(Number(c.qty)||0)+held-others;
-  if(c0+delta>avail){
-    toast(avail<=0?`⚠️ ${_clrName(num)} (${num}) خلص — اختر لوناً غيره`
-                  :`⚠️ ${_clrName(num)} (${num}) المتوفّر منه ${avail} بس`);
-    return true;
-  }
+  const st=_clrSt(num),c=_clr(num);
+  if(st==='retired'){toast(`⚠️ ${_clrName(num)} متوقّف — اختر لوناً غيره`);return true;}
+  if(_clrManualOut(c)&&!(held>0)){toast(`⚠️ ${_clrName(num)} خلص مؤقتاً — اختر لوناً غيره`);return true;}
+  if(_qtySee()&&c&&c.counted===true){const after=(Number(c.qty)||0)+held-others-(c0+delta);
+    if(after<0)toast(`⚠️ ${_clrName(num)} (${num}) رح يصير بالسالب (${after})`);}
   return false;
 }
-
 // ── المخزون ──
 // نُطبّق الفرق لا المجموع: الطلب يحمل علماً (colorStockApplied) يقول هل
 // خُصم مخزونه أم لا، فالتعديل والإلغاء والرجوع عن الإلغاء كلّها تمرّ من
@@ -9316,28 +9303,20 @@ async function _prdRefresh(ids){
 // 🎨 قبل ما ينحفظ الطلب: كميات الألوان من القاعدة هلّق (مش اللي بذاكرة الجهاز) — لون خلص وإنت
 // فاتح الشاشة ما بيمرق. held = محجوز أصلاً لهالطلب ({lib:{رقم:كمية}, own:{'منتج|رقم':كمية}})
 async function _cnCheckCart(cart,held){
+  // 🧶 الكمية ما بتمنع (بيصير بالسالب) — بس لون متوقّف أو «خلص» إيدوي ما بيمرق
   held=held||{};
   const lines=(cart||[]).filter(it=>it&&it.id&&(it.colorNumbers||[]).length);
   if(!lines.length)return '';
   await _ensureProds(lines.map(it=>it.id));
-  const ownIds=[...new Set(lines.filter(it=>_prodOwnColors(_prodById(it.id))).map(it=>it.id))];
-  const fresh={};
-  try{const ss=await Promise.all(ownIds.map(id=>db.collection('operator_products').doc(id).get()));ss.forEach((sn,i)=>{if(sn.exists)fresh[ownIds[i]]=(sn.data()||{}).ownColorQty||{};});}catch(e){}
   try{if(lines.some(it=>!_prodOwnColors(_prodById(it.id))))await loadColorLibrary(true);}catch(e){}
-  const needOwn={},needLib={};
-  lines.forEach(it=>{const pr=_prodById(it.id),own=_prodOwnColors(pr);(it.colorNumbers||[]).forEach(c=>{const n=Number(c.num)||0,q=Number(c.qty)||0;if(n<=0||q<=0)return;
-    if(own){const k=it.id+'|'+n;needOwn[k]=(needOwn[k]||0)+q;}else needLib[n]=(needLib[n]||0)+q;});});
-  for(const k of Object.keys(needOwn)){
-    const i=k.lastIndexOf('|'),pid=k.slice(0,i),num=k.slice(i+1),pr=_prodById(pid);
-    const m=fresh[pid]||(pr&&pr.ownColorQty)||{},st=m[num]==null?null:(Number(m[num])||0);
-    if(st==null)continue;                          // رقم ما انعدّ — ما منمنع على غير أساس
-    const h=Number((held.own||{})[k])||0,used=needOwn[k];
-    if(used>h&&used-h>st){const av=Math.max(0,st)+h;return `⚠️ ${pr?pr.name:''} — ${_cnWord(pr)} ${_cnTag(pr,num)}: ${av<=0?'خلص':'الموجود '+av+' بس'} وبالطلب ${used}`;}
-  }
-  for(const code of Object.keys(needLib)){
-    const c=_clr(code);if(!c||c.counted!==true)continue;
-    const st=Number(c.qty)||0,h=Number((held.lib||{})[code])||0,used=needLib[code];
-    if(used>h&&used-h>st){const av=Math.max(0,st)+h;return `⚠️ ${_clrName(code)} (${code}): ${av<=0?'خلص':'الموجود '+av+' بس'} وبالطلب ${used}`;}
+  for(const it of lines){
+    if(_prodOwnColors(_prodById(it.id)))continue;
+    for(const cn of (it.colorNumbers||[])){
+      const code=Number(cn.num)||0,c=_clr(code);if(!c)continue;
+      const h=Number((held.lib||{})[code])||0;
+      if((c.status==='retired'||_clrManualOut(c))&&(Number(cn.qty)||0)>h)
+        return `⚠️ ${_clrName(code)} (${code}) ${c.status==='retired'?'متوقّف':'خلص مؤقتاً'} — شيله من الطلب أو اختار لون تاني`;
+    }
   }
   return '';
 }
