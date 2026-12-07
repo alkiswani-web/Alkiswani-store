@@ -3719,12 +3719,14 @@ function _keepScroll(get,fn){
   back();try{requestAnimationFrame(back);}catch(e){}
   return r;
 }
-function _cnGridHtml(codes,sel,fn,i,small,own,prod){
+// back (تعديل طلب قائم): {رقم: كمية} اللي الطلب أصلاً خاصمها من المخزون — منرجّعها قبل ما نطرح
+// اللي بالسلّة، وإلا طلب 6 من لون رصيده صار 0 بيبيّن «سالب 6» وهو فعلياً 0
+function _cnGridHtml(codes,sel,fn,i,small,own,prod,back){
   const box=small?38:44;
   if(own) return codes.map(n=>{
     const q=sel[n]||0,on=q>0;
     const stock=(prod&&_qtySee())?_ownQty(prod,n):null;      // null = ما انجرد (أو مش إدارة)، فما منحكي عنه
-    const left=stock==null?null:stock-q;
+    const left=stock==null?null:stock+((back&&Number(back[n]))||0)-q;
     const dry=left!=null&&left<=0;
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;${dry&&!on?'opacity:.58;':''}">
       <button class="cnb own${on?' on':''}" onclick="${fn}(${i},${n},1)" style="${_cnIsSize(prod)?`min-width:${box}px;padding:0 7px;`:`width:${box}px;padding:0;`}height:${box}px;border-radius:10px;border:2px solid ${on?'#4D6E8A':dry?'#fca5a5':'#D8CFC2'};background:${on?'#4D6E8A':'#fff'};color:${on?'#fff':'#3A3833'};font-weight:900;font-size:${small?'0.76rem':'0.82rem'};cursor:pointer;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;white-space:nowrap;">${_clrEsc(_cnTag(prod,n))}</button>
@@ -10694,7 +10696,13 @@ function renderEmpEditCart(){
       if(hasCN&&cnCodes.length){
         const sel={};cns.forEach(c=>{sel[c.num]=c.qty;});
         const total=cns.reduce((s,c)=>s+(c.qty||0),0);
-        const grid=_cnGridHtml(cnCodes,sel,'empEditCN',i,true,_prodOwnColors(pr),pr);
+        // اللي هالطلب خاصمه أصلاً من الرصيد (ناقص اللي بسطور تانية لنفس المنتج)
+        const back={};
+        if(_prodOwnColors(pr)){const H=_empEditHeld.own||{};
+          cnCodes.forEach(n=>{let o=0;
+            _empEditCart.forEach((it,k)=>{if(k!==i&&it&&it.id===item.id)(it.colorNumbers||[]).forEach(c=>{if(Number(c.num)===Number(n))o+=Number(c.qty)||0;});});
+            const b=(Number(H[item.id+'|'+n])||0)-o;if(b)back[n]=b;});}
+        const grid=_cnGridHtml(cnCodes,sel,'empEditCN',i,true,_prodOwnColors(pr),pr,back);
         cnHtml=`<div class="em-x"><div class="em-xh">اللون والعدد ${total?`<span class="em-ok">(${total})</span>`:'<span class="em-req">*</span>'}</div><div class="em-cngrid" style="grid-template-columns:repeat(auto-fill,minmax(52px,1fr));max-height:230px;">${grid}</div></div>`;
       }
       const qtyCtl=hasCN?`<span class="em-cnq">× ${item.qty||1}</span>`:`<div class="em-qty">
