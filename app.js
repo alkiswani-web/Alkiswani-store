@@ -3051,6 +3051,7 @@ function _startColorLibLive(){
       if(wasErr&&snap.docs.length){_colorLibError=false;_colorLibErrMsg='';if(document.getElementById('clrList'))renderColorLib();}
       _cnLiveRefresh();
       _posLiveRefresh();
+      _shortLive();
     },()=>{});
   }catch(e){}
 }
@@ -4149,6 +4150,7 @@ function _prodLiveStart(){
         _prdEach(id,pr=>{_PROD_LIVE_F.forEach(f=>{if(f in v)pr[f]=(v[f]&&typeof v[f]==='object')?JSON.parse(JSON.stringify(v[f])):v[f];else delete pr[f];});});
       });
       _posLiveRefresh();
+      _shortLive();
     },()=>{_prodLiveOn=false;_prodLiveUnsub=null;});
   }catch(e){_prodLiveOn=false;_prodLiveUnsub=null;}
 }
@@ -10393,6 +10395,7 @@ function openOpOrderDetail(orderId){
 }
 
 function _showOpOrderDetail(o){
+  try{_shortRes=_shortCalc(_shortSrc());}catch(e){}
   const st=_empSt(o.status);
   const prods=o.products||[{name:o.productName||'?',price:o.price||0,qty:1}];
   const dlv=o.deliveryFee||0;
@@ -10446,6 +10449,7 @@ function _showOpOrderDetail(o){
           ${o.notes?`<div style="grid-column:1/-1;"><div style="color:#999;font-size:0.68rem;font-weight:700;margin-bottom:2px;">ملاحظات</div><div style="font-weight:600;color:#555;">${o.notes}</div></div>`:''}
         </div>
       </div>
+      ${_shortMemo(o)}
       <div style="background:#fff;border-radius:14px;padding:15px;border:1px solid #ebebeb;">
         <div style="font-size:0.7rem;font-weight:800;color:#999;margin-bottom:10px;letter-spacing:1px;">المنتجات</div>
         ${prods.map((p,pi)=>{
@@ -10981,6 +10985,139 @@ const _OC_IC={arr:'<path d="M19 12H5M11 6l-6 6 6 6"/>',call:'<path d="M5 4h4l2 5
 const _ocSvg=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${_OC_IC[k]}</svg>`;
 // بطاقة الطلب — شكل روزميري. نفس الإجراءات والشروط بالحرف: التالي/المندوب/الاستئناف،
 // إرسال مباشر ⚡، قائمة ⋯، التحديد للطباعة، تكبير الصورة، الزبون المتكرر، والملاحظات.
+// ═══ 🧶 ناقص للطلب (للإدارة بس) ═══
+// الرصيد السالب بيتوزّع على الطلبات اللي لسّا ما تجهّزت: الأقدم بياخد الموجود أوّل، والناقص بينحسب
+// على الأحدث. من البصمة (اللي انخصم فعلاً) — طلب ما خصم من لون (ما كان مجرود) ما بينحسب عليه ناقص.
+// حيّ: الوارد أو الجرد بيقلّل الناقص أو بيشيله لحاله. عرض بس — ما بيكتب ولا بيلمس المخزون.
+const _SHORT_ST=['pending','preparing','onhold'];
+let _shortRes={by:{},items:[],n:0},_shortT=null;
+function _shortTs(o){const c=o&&o.createdAt;if(!c)return 0;if(typeof c.toMillis==='function')return c.toMillis();
+  if(c.seconds!=null)return c.seconds*1000+(c.nanoseconds||0)/1e6;const t=Date.parse(c);return isNaN(t)?0:t;}
+function _shortNo(o){return o.orderNum?('#'+o.orderNum):('#'+String(o.id||'').slice(-5).toUpperCase());}
+// اللي الطلب خاصمه فعلاً من كل رصيد — نفس اللي بيعتمد عليه محرّك المخزون
+function _shortApplied(o){
+  const r={lib:{},own:{},prd:{}};
+  try{
+    if(o.stockV===1){const f=_stkNorm(o.stockFoot);r.lib=f.lib;r.own=f.own;}
+    else if(o.colorStockApplied===true){const f=_stkLegacy(o);r.lib=f.lib;r.own=f.own;}
+    if(o.stockP===1)r.prd=_stkNormP(o.stockFootP).prd;
+  }catch(e){}
+  return r;
+}
+function _shortSrc(){const a=_opOrdersAllData||[],b=(typeof _empOrdersAllData!=='undefined'&&_empOrdersAllData)||[];return a.length>=b.length?a:b;}
+function _shortCalc(orders){
+  const res={by:{},items:[],n:0};
+  if(!_qtySee())return res;
+  const el=(orders||[]).filter(o=>o&&o.id&&_SHORT_ST.includes(o.status)).map(o=>({o,a:_shortApplied(o)}))
+    .sort((x,y)=>(_shortTs(y.o)-_shortTs(x.o))||((Number(y.o.orderNum)||0)-(Number(x.o.orderNum)||0)));
+  // كل رصيد سالب: ألوان المكتبة، أرقام المنتج الخاصة (صوف/قياسات)، وكمية المنتج
+  const neg=[],seen=new Set();
+  (_colorLib||[]).forEach(c=>{const q=Number(c&&c.qty)||0;if(c&&c.counted===true&&q<0)neg.push(['lib',String(c.code),-q]);});
+  [...(_opProductsList||[]),...(_empSharedProducts||[]),...Object.values(_prodXtra||{})].forEach(p=>{
+    if(!p||!p.id||seen.has(p.id))return;seen.add(p.id);
+    if(_prodOwnColors(p)){const m=_ownQtyMap(p);Object.keys(m).forEach(n=>{const v=m[n]==null?0:Number(m[n])||0;if(v<0)neg.push(['own',p.id+'|'+n,-v]);});}
+    else if(_prdTracked(p)&&p.stockQty<0)neg.push(['prd',p.id,-p.stockQty]);
+  });
+  neg.forEach(([kind,k,def])=>{
+    let left=def;const ords=[];
+    // الأحدث أوّل بياخد الناقص — الأقدم بيضل إله الموجود
+    el.forEach(({o,a})=>{if(left<=0)return;const q=Number(a[kind][k])||0;if(q<=0)return;const t=Math.min(q,left);left-=t;
+      ords.push({id:o.id,no:_shortNo(o),q:t});(res.by[o.id]=res.by[o.id]||[]).push({kind,k,q:t});});
+    res.items.push({kind,k,need:def-left,extra:left,orders:ords});
+  });
+  // على الكرت بنفس ترتيب أصناف الطلب
+  const pos=(o,x)=>{const P=o.products||[],pid=x.kind==='own'?x.k.slice(0,x.k.lastIndexOf('|')):x.k;
+    const i=P.findIndex(p=>p&&(x.kind==='lib'?(!_prodOwnColors(_prodById(p.id))&&(p.colorNumbers||[]).some(c=>String(c.num)===String(x.k))):p.id===pid));return i<0?999:i;};
+  el.forEach(({o})=>{const L=res.by[o.id];if(L&&L.length>1)L.sort((a,b)=>(pos(o,a)-pos(o,b))||String(a.k).localeCompare(String(b.k),undefined,{numeric:true}));});
+  res.n=Object.keys(res.by).length;
+  return res;
+}
+// اسم المنتج اللي فيه لون المكتبة بهالطلب (المكتبة مشتركة بين كذا منتج)
+function _shortLibProd(o,k){const ln=((o&&o.products)||[]).find(p=>p&&!_prodOwnColors(_prodById(p.id))&&(p.colorNumbers||[]).some(x=>String(x.num)===String(k)));return ln?(ln.name||''):'';}
+function _shortLbl(kind,k,o){
+  if(kind==='own'){const i=k.lastIndexOf('|'),p=_prodById(k.slice(0,i)),n=k.slice(i+1);return `${(p&&p.name)||''} ${_cnWord(p)} ${_cnTag(p,n)}`.trim();}
+  if(kind==='prd'){const p=_prodById(k);return (p&&p.name)||'منتج';}
+  const c=_clr(k);return `${_shortLibProd(o,k)} ${c&&c.name?c.name+' '+k:'لون '+k}`.trim();
+}
+function _shortMemo(o){
+  const L=o&&_qtySee()&&_shortRes.by[o.id];if(!L||!L.length)return '';
+  return `<div class="oc-memo short" data-short="${_roEsc(o.id)}">🧶 <b>ناقص للطلب:</b> ${L.map(x=>`${_roEsc(_shortLbl(x.kind,x.k,o))} <b>× ${x.q}</b>`).join(' · ')}</div>`;
+}
+function _shortBanner(){
+  const n=_qtySee()?_shortRes.n:0;if(!n)return '';
+  const t=n===1?'طلب ناقصه بضاعة':n===2?'طلبين ناقصهم بضاعة':n<=10?`${n} طلبات ناقصها بضاعة`:`${n} طلب ناقصه بضاعة`;
+  return `<button type="button" class="sh-ban" onclick="openShortSheet()"><span class="n">${n}</span><span>${t}</span><span class="go">شو لازم تجيب؟ ←</span></button>`;
+}
+function _shortSlot(){return `<div class="sh-slot">${_shortBanner()}</div>`;}
+// المخزون اتغيّر (وارد، جرد، بيع): منحدّث الشريط والكروت مكانها بلا ما نعيد رسم القائمة
+function _shortLive(){
+  clearTimeout(_shortT);
+  _shortT=setTimeout(()=>{
+    if(!_qtySee()||!document.querySelector('.sh-slot,article.oc[data-order-id],#shSheet'))return;
+    const src=_shortSrc();_shortRes=_shortCalc(src);
+    const byId={};src.forEach(o=>{byId[o.id]=o;});
+    document.querySelectorAll('article.oc[data-order-id]').forEach(a=>{
+      const o=byId[a.dataset.orderId],old=a.querySelector('.oc-memo.short'),html=o?_shortMemo(o):'';
+      if(old){if(html)old.outerHTML=html;else old.remove();}
+      else if(html){const ch=a.querySelector('.oc-chips');if(ch)ch.insertAdjacentHTML('afterend',html);}
+    });
+    const bh=_shortBanner();document.querySelectorAll('.sh-slot').forEach(s=>{s.innerHTML=bh;});
+    const sh=document.getElementById('shSheet');if(sh&&sh.style.display!=='none')openShortSheet();
+  },400);
+}
+function _shortPcs(n){return `${n} ${n>=3&&n<=10?'حبّات':'حبّة'}`;}
+// 🧶 «شو لازم تجيب»: الناقص مجمّع حسب المنتج واللون، مع الطلبات — وبينسخ أو بينبعت واتساب
+function _shortGroups(){
+  const src=_shortSrc(),byId={};src.forEach(o=>{byId[o.id]=o;});
+  const groups=[],gm={};
+  const G=(key,title,img)=>gm[key]||(gm[key]=groups[groups.push({title,img,rows:[]})-1]);
+  _shortRes.items.forEach(it=>{
+    if(it.kind==='own'){const i=it.k.lastIndexOf('|'),pid=it.k.slice(0,i),n=it.k.slice(i+1),p=_prodById(pid);
+      G('p'+pid,(p&&p.name)||'منتج',_roImg(p)).rows.push({it,name:`${_cnWord(p)} ${_cnTag(p,n)}`,sw:`<span class="sw">${_roEsc(_cnTag(p,n))}</span>`});}
+    else if(it.kind==='lib'){const c=_clr(it.k);
+      const names=[...new Set(it.orders.map(x=>_shortLibProd(byId[x.id],it.k)).filter(Boolean))];
+      const p0=names.length?(_shortSrc().map(o=>(o.products||[]).find(p=>p&&p.name===names[0])).find(Boolean)):null;
+      G('l'+names.join('/'),names.join(' / ')||'ألوان الصوف',p0?_roImg(p0):'').rows.push({it,name:c&&c.name?`${c.name} (${it.k})`:`لون ${it.k}`,
+        sw:`<span class="sw" style="position:relative;overflow:hidden;${_clrFace(c)}">${_clrNumChip(c,it.k,'0.66rem')}</span>`});}
+    else{const p=_prodById(it.k),im=_roImg(p);
+      G('prd','منتجات','').rows.push({it,name:(p&&p.name)||'منتج',sw:`<span class="sw">${im?`<img src="${im}" alt="">`:'📦'}</span>`});}
+  });
+  // الأكتر ناقص فوق
+  const tot=g=>g.rows.reduce((s,r)=>s+r.it.need,0);
+  groups.forEach(g=>g.rows.sort((a,b)=>b.it.need-a.it.need));
+  return groups.sort((a,b)=>tot(b)-tot(a));
+}
+function _shortText(){
+  const L=['🧶 شو لازم نجيب'];
+  _shortGroups().forEach(g=>{const rows=g.rows.filter(r=>r.it.need>0);if(!rows.length)return;
+    L.push('',g.title);rows.forEach(r=>L.push(`• ${r.name}: ${r.it.need}`));});
+  return L.join('\n');
+}
+function openShortSheet(){
+  let el=document.getElementById('shSheet');
+  if(!el){el=document.createElement('div');el.id='shSheet';el.className='lux-menu-overlay';
+    el.onclick=e=>{if(e.target===el)closeShortSheet();};document.body.appendChild(el);}
+  el.style.display='flex';
+  const groups=_shortGroups();
+  const need=groups.map(g=>({...g,rows:g.rows.filter(r=>r.it.need>0)})).filter(g=>g.rows.length);
+  const extra=[];groups.forEach(g=>g.rows.forEach(r=>{if(r.it.extra>0)extra.push({g,r});}));
+  const head=g=>`<div class="gh">${g.img?`<img src="${g.img}" alt="" onerror="this.remove()">`:''}<span>${_roEsc(g.title)}</span></div>`;
+  el.innerHTML=`<div class="lux-menu-sheet shs" onclick="event.stopPropagation()">
+    <div style="width:40px;height:4px;background:#e4e4e7;border-radius:3px;margin:2px auto 12px;"></div>
+    <h3>🧶 شو لازم تجيب</h3>
+    <div class="sub">الناقص للطلبات اللي لسّا ما تجهّزت — بيتحدّث لحاله لما تضيف وارد</div>
+    ${need.length?need.map(g=>`<div class="grp">${head(g)}${g.rows.map(r=>`<div class="row">${r.sw}<span class="nm">${_roEsc(r.name)}<span class="ords">${r.it.orders.map(x=>`طلب ${_roEsc(x.no)} (${x.q})`).join(' · ')}</span></span><span class="need">${_shortPcs(r.it.need)}</span></div>`).join('')}</div>`).join('')
+      :'<div class="grp" style="text-align:center;color:#2F6B45;font-weight:800;">✅ ما في طلبات ناقصها بضاعة</div>'}
+    ${need.length?`<div class="btns"><button type="button" class="dk" onclick="shortCopy()">📋 انسخ القائمة</button><button type="button" class="wa" onclick="shortWa()">واتساب</button></div>`:''}
+    ${extra.length?`<div class="grp xtra"><div class="gh"><span>رصيد بالسالب من غير طلبات مستنّية</span></div>${extra.map(({g,r})=>`<div class="row">${r.sw}<span class="nm">${_roEsc(g.title)} · ${_roEsc(r.name)}</span><span class="need">سالب ${r.it.extra}</span></div>`).join('')}</div>`:''}
+    <div class="note">💡 لما كذا طلب على نفس اللون: الأقدم بياخد الموجود أوّل، والناقص بينحسب على الأحدث. الطلب اللي تجهّز ما بينحسب عليه ناقص.</div>
+  </div>`;
+}
+function closeShortSheet(){const el=document.getElementById('shSheet');if(el)el.style.display='none';}
+async function shortCopy(){const t=_shortText();try{await navigator.clipboard.writeText(t);toast('📋 انسخت القائمة');}catch(e){window.prompt('انسخ القائمة:',t);}}
+function shortWa(){window.open('https://wa.me/?text='+encodeURIComponent(_shortText()),'_blank');}
+window.openShortSheet=openShortSheet;window.closeShortSheet=closeShortSheet;window.shortCopy=shortCopy;window.shortWa=shortWa;
+
 function _renderAdminOrderCard(o,isOperator,customerHist){
   const st=_empSt(o.status);
   const pill=_OC_PILL[o.status]||['#66625B','#F1EDE6'];
@@ -11049,6 +11186,7 @@ function _renderAdminOrderCard(o,isOperator,customerHist){
       </div>
     </div>
     <div class="oc-chips" onclick="${openAct}">${chips}</div>
+    ${_shortMemo(o)}
     ${o.repIssue?`<div class="oc-memo warn">🔔 المندوب ${_roEsc(o.repIssue.by||'')} بلّغ: <b>${_roEsc(o.repIssue.reason||'')}</b> — غيّر الحالة (ملغي/مرتجع/رفض) أو رجّعه للتوصيل</div>`:''}
     ${o.repTransferReq?`<div class="oc-memo">↔ ${_roEsc(o.repTransferReq.by||'')} طلب يحوّله لـ${_roEsc(o.repTransferReq.toName||'')} (بيستنّى المشرف)</div>`:''}
     ${o.holdReason?`<div class="oc-memo warn">⏸ ${_roEsc(o.holdReason)}</div>`:''}
@@ -11329,7 +11467,8 @@ function _renderEmpOrdersView(){
   if(!wrap)return;
   _updateEmpChipCounts(_empOrdersAllData,'eoc-');
   const customerHist=_buildCustomerHistoryMap(_empOrdersAllData);
-  const head=_roHeader(_empOrdersAllData,false);
+  _shortRes=_shortCalc(_shortSrc());
+  const head=_roHeader(_empOrdersAllData,false)+_shortSlot();
   if(_empKanbanBoardView){
     let orders=_empOrdersAllData;
     if(_empOrdersSearch) orders=orders.filter(o=>_matchesSearch(o,_empOrdersSearch));
@@ -11406,7 +11545,8 @@ function _renderOpOrdersView(){
   if(!wrap)return;
   _updateEmpChipCounts(_opOrdersAllData,'ooc-');
   const customerHist=_buildCustomerHistoryMap(_opOrdersAllData);
-  const head=_roHeader(_opOrdersAllData,true);
+  _shortRes=_shortCalc(_shortSrc());
+  const head=_roHeader(_opOrdersAllData,true)+_shortSlot();
   if(_opKanbanBoardView){
     let orders=_opOrdersAllData;
     if(_opOrdersSearch) orders=orders.filter(o=>_matchesSearch(o,_opOrdersSearch));

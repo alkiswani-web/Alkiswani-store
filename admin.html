@@ -27,7 +27,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-<script defer src="app.js?v459"></script>
+<script defer src="app.js?v460"></script>
 
 <!-- الخطوط لا تحجب الرسم: تُحمَّل كـprint ثم تُفعَّل عند الجهوز.
      كان وسم stylesheet عادياً يمنع أول رسم حتى تعود رحلة شبكة خارجية. -->
@@ -1426,6 +1426,34 @@ input,select,textarea{min-width:0;}
 .oc-chip .qt{font-family:var(--rs-fd);font-weight:700;color:var(--rs-word);}
 .oc-memo{font-size:.76rem;line-height:1.6;background:var(--rs-fill);border-radius:14px;padding:8px 12px;color:var(--rs-ch);}
 .oc-memo.warn{background:#F6E1DC;color:#7E3328;}
+/* 🧶 ناقص للطلب + «شو لازم تجيب» (للإدارة بس) */
+.oc-memo.short{background:#FCEFD9;color:#6B4210;border:1px solid #F0D6A8;}
+.oc-memo.short b{color:#8A3B12;}
+.sh-slot:empty{display:none;}
+.sh-ban{display:flex;align-items:center;gap:10px;margin:4px 0 12px;padding:12px 14px;border-radius:18px;background:#FCEFD9;border:1px solid #F0D6A8;color:#6B4210;font-size:.82rem;font-weight:700;font-family:inherit;width:100%;text-align:right;cursor:pointer;}
+.sh-ban .n{background:#8A3B12;color:#fff;border-radius:999px;min-width:24px;height:24px;padding:0 6px;display:grid;place-items:center;font-size:.78rem;}
+.sh-ban .go{margin-inline-start:auto;font-weight:800;color:#8A3B12;white-space:nowrap;}
+.shs{background:#FBF8F3!important;max-height:88vh;overflow:auto;direction:rtl;font-family:'IBM Plex Sans Arabic','Tajawal',sans-serif;padding:10px 16px 22px!important;}
+.shs h3{margin:0 0 2px;font-size:1.2rem;font-weight:900;color:#23211E!important;-webkit-text-fill-color:#23211E;background:none!important;}
+.shs .sub{font-size:.76rem;color:#7A746B;margin-bottom:12px;}
+.shs .grp{background:#fff;border-radius:18px;padding:12px 14px;margin-bottom:10px;border:1px solid #EEE7DC;}
+.shs .gh{display:flex;align-items:center;gap:10px;font-weight:800;color:#23211E;margin-bottom:6px;}
+.shs .gh img{width:34px;height:34px;border-radius:10px;object-fit:cover;}
+.shs .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed #EEE7DC;font-size:.84rem;color:#23211E;}
+.shs .gh+.row{border-top:0;}
+.shs .sw{width:32px;height:32px;flex:0 0 32px;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:.72rem;border:1.5px solid rgba(0,0,0,.12);background:#fff;color:#3A3833;overflow:hidden;}
+.shs .sw img{width:100%;height:100%;object-fit:cover;}
+.shs .nm{min-width:0;}
+.shs .ords{display:block;font-size:.7rem;color:#7A746B;font-weight:600;}
+.shs .need{margin-inline-start:auto;font-weight:900;color:#8A3B12;font-size:.92rem;white-space:nowrap;}
+.shs .xtra{background:#F7F3EE;}
+.shs .xtra .gh{font-size:.8rem;color:#66625B;}
+.shs .xtra .need{color:#7A746B;font-size:.82rem;}
+.shs .btns{display:flex;gap:8px;margin:4px 0 10px;}
+.shs .btns button{flex:1;border:0;border-radius:999px;padding:13px;font-weight:800;font-family:inherit;font-size:.86rem;cursor:pointer;}
+.shs .btns .dk{background:#23211E;color:#fff;}
+.shs .btns .wa{background:#E7EFE6;color:#2F5D3A;}
+.shs .note{font-size:.72rem;color:#7A746B;line-height:1.7;background:#F3EEE6;border-radius:14px;padding:9px 12px;}
 .oc-flags{display:flex;gap:6px;flex-wrap:wrap;}
 .oc-fl{font-size:.7rem;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--rs-soft);color:var(--rs-panel);border:0;font-family:inherit;}
 .oc-fl.acc{background:#F4E7D2;color:#7A5A1E;}
