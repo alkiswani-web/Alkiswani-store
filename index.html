@@ -759,7 +759,7 @@ const pStock=p=>p&&!p.hasColorNumbers&&typeof p.stockQty==='number'&&isFinite(p.
 function pAvail(p){const st=pStock(p);if(st==null)return null;let h=0;
   if(EDIT&&EDIT.via==='req'){const t=TRK[EDIT.id],r=t&&t.req;if(r&&r.reserved&&r.reservation&&r.reservation.prd)h=Number(r.reservation.prd[p.id])||0;}
   return st+h;}
-const pOutTxt=(p,a)=>a<=0?(p.name||'')+' خلص':'الموجود من '+(p.name||'')+' '+a+' بس';
+const pOutTxt=(p,a)=>a<=0?(p.name||'')+' خلص':'ما في أكتر من هيك من '+(p.name||'')+' حالياً';
 // بيقصّ سطور المنتج (العادي أو اللي إله لون/كتابة) على الموجود
 function capProd(id,have){
   const c=CART[id];if(!c)return;
@@ -804,12 +804,14 @@ function opts(p){
     if(codes)L=L.filter(c=>codes.includes(c.code));
     L=L.slice().sort((a,b)=>((a.sort==null?a.code:a.sort)-(b.sort==null?b.code:b.sort))||a.code-b.code);
     return L.map(c=>({key:c.id,num:c.code,tag:String(c.code),name:c.name||('لون '+c.code),img:c.img||'',hex:c.hex||'',
-      stock:c.counted===true?Math.max(0,Number(c.qty)||0):null,out:c.status==='out'||(c.counted===true&&(Number(c.qty)||0)<=0)}));
+      // 🧶 الزبون ما بيشوف كميات، وبيقدر يطلب حتى لو الكمية خلصت (بتصير بالسالب عند الإدارة).
+      // «خلص» بس لما الإدارة علّمته بإيدها (مش التلقائي لما الكمية تصفّر)
+      stock:null,out:c.status==='out'&&c.outAuto!==true}));
   }
   const qm=(p.ownColorQty&&typeof p.ownColorQty==='object')?p.ownColorQty:{},size=k==='size',im=OWN[p.id]||{};
   const lbl=n=>{const l=size?((p.sizeLabels||{})[String(n)]):null;return (l!=null&&String(l).trim())?String(l).trim():String(n);};
   const L=Object.keys(qm).map(Number).filter(n=>n>0).map(n=>{const q=qm[String(n)],st=q==null?null:Math.max(0,Number(q)||0);
-    return {key:'own__'+p.id+'__'+n,num:n,tag:lbl(n),name:(size?'قياس ':'لون ')+lbl(n),img:size?'':(im[String(n)]||''),hex:'',stock:st,out:st===0};});
+    return {key:'own__'+p.id+'__'+n,num:n,tag:lbl(n),name:(size?'قياس ':'لون ')+lbl(n),img:size?'':(im[String(n)]||''),hex:'',stock:null,out:false};});
   const v=x=>{const f=parseFloat(String(x.tag).replace('٫','.'));return isNaN(f)?1e9+x.num:f;};
   return L.sort((a,b)=>size?(v(a)-v(b)||a.num-b.num):a.num-b.num);
 }
@@ -962,7 +964,7 @@ function cardHTML(p){
     const cols=pCols(p);
     const pa=(k==='plain'||k==='opt')?pAvail(p):null;
     let sub=k==='opt'?(cols.length?cols.join(' · '):'')+(p.requiresWriting?(cols.length?' · ':'')+'مع كتابة':''):k==='plain'?'':av==null?'…':av?`${av} ${k==='size'?'قياس':'لون'} متوفّر`:'خلص كلّه حالياً';
-    if(pa!=null)sub=pa<=0?'خلص حالياً':pa<=5?'باقي '+pa+' بس'+(sub?' · '+sub:''):sub;
+    if(pa!=null&&pa<=0)sub='خلص حالياً';
     const ctl=k==='opt'?`<span class="go2">${t?'✓ عدّل اختيارك':cols.length?'اختار اللون'+(p.requiresWriting?' والكتابة':'')+' ←':'اكتب الكتابة ←'}</span>`:k==='plain'?(t?`<div class="pq"><button data-pq="${esc(p.id)}:-1" aria-label="أقل">−</button><b class="n">${t}</b><button data-pq="${esc(p.id)}:1" aria-label="أكثر">＋</button></div>`
         :`<div class="pq"><button class="add1" data-pq="${esc(p.id)}:1">＋ أضف لطلبي</button></div>`)
       :`<span class="go2">${t?'✓ عدّل اختيارك':k==='size'?'اختار القياس ←':'اختار الألوان ←'}</span>`;
@@ -1002,8 +1004,8 @@ function renderProd(){
   $('#foot').innerHTML=asList?'اختار الكمية من كل '+word(p)+' — وبعدين «اطلب».':'اضغط على أي لون لتكبّره وتضيفه لطلبك — وبعدين «اطلب».<br>الصور حقيقية بس الشاشة ممكن تغيّر درجة اللون شوي.';
   const g=$('#grid');
   if(k==='plain'){g.className='rows';const t=cTot(p.id),pa=pAvail(p),po=pa!=null&&pa<=0&&!t;
-    if(pa!=null)$('#pSub').textContent=pa<=0?'خلص حالياً':'متوفّر '+pa;
-    g.innerHTML=`<div class="rw${po?' out':''}${t?' sel':''}"><div class="m">${esc(p.name)}${pa!=null?`<small>${pa<=0?'خلص':'متوفّر <span class="n">'+pa+'</span>'}</small>`:''}</div>${po?'':`<div class="q"><button data-pq="${esc(p.id)}:-1" aria-label="أقل">−</button><b class="n">${t}</b><button data-pq="${esc(p.id)}:1" aria-label="أكثر">＋</button></div>`}</div>`;return;}
+    if(pa!=null&&pa<=0)$('#pSub').textContent='خلص حالياً';
+    g.innerHTML=`<div class="rw${po?' out':''}${t?' sel':''}"><div class="m">${esc(p.name)}${pa!=null&&pa<=0?'<small>خلص</small>':''}</div>${po?'':`<div class="q"><button data-pq="${esc(p.id)}:-1" aria-label="أقل">−</button><b class="n">${t}</b><button data-pq="${esc(p.id)}:1" aria-label="أكثر">＋</button></div>`}</div>`;return;}
   if(asList){g.className='rows';
     g.innerHTML=os.map(o=>{const q=cQ(p.id,o.num);
       return `<div class="rw${o.out?' out':''}${q?' sel':''}"><div class="m">${esc(o.name)}<small>${o.out?'خلص':o.stock!=null?'متوفّر <span class="n">'+o.stock+'</span>':''}</small></div>
@@ -1028,7 +1030,7 @@ function renderOpt(p){
   if(OSEL.c&&!cols.includes(OSEL.c))OSEL.c='';
   document.title=p.name||'';
   $('#tools').hidden=true;$('#pSub').textContent=cols.length?'اختار اللون'+(req?' واكتب الكتابة':''):req?'اكتب الكتابة اللي بدك ياها':'';
-  const pa=pAvail(p);if(pa!=null)$('#pSub').textContent=pa<=0?'خلص حالياً':(pa<=5?'باقي '+pa+' بس':'متوفّر '+pa)+($('#pSub').textContent?' · '+$('#pSub').textContent:'');
+  const pa=pAvail(p);if(pa!=null&&pa<=0)$('#pSub').textContent='خلص حالياً';
   $('#foot').innerHTML='بتقدر تضيف أكثر من وحدة بألوان أو كتابات مختلفة — كل وحدة بتنضاف لحالها.';
   const g=$('#grid');g.className='';
   g.innerHTML=`<div class="opt">
@@ -1050,7 +1052,7 @@ function optAdd(){
   const cols=pCols(p),w=String(($('#oW')&&$('#oW').value)||'').trim().slice(0,80);
   if(cols.length&&!OSEL.c){$('#oErr').textContent='اختار اللون أوّل';return;}
   if(p.requiresWriting&&!w){$('#oErr').textContent='اكتب الكتابة اللي بدك ياها';$('#oW')&&$('#oW').focus();return;}
-  {const a=pAvail(p),q=Math.max(1,OSEL.q|0);if(a!=null&&cTot(p.id)+q>a){$('#oErr').textContent=a-cTot(p.id)<=0?(cTot(p.id)?'أخدت كل الموجود منه':'خلص حالياً'):'الموجود '+(a-cTot(p.id))+' بس';return;}}
+  {const a=pAvail(p),q=Math.max(1,OSEL.q|0);if(a!=null&&cTot(p.id)+q>a){$('#oErr').textContent=a-cTot(p.id)<=0?(cTot(p.id)?'أخدت كل الموجود منه':'خلص حالياً'):'ما في أكتر من هيك حالياً';return;}}
   addLine(p.id,OSEL.c,w,Math.max(1,OSEL.q|0),wpOn()&&p.requiresWriting&&WPF.ready&&OSEL.f?OSEL.f:'');
   toast('✓ انضاف '+p.name+(OSEL.c?' · '+OSEL.c:''));
   OSEL={pid:p.id,c:'',w:'',q:1,f:OSEL.f};if($('#oW'))$('#oW').value='';render();
@@ -1274,12 +1276,11 @@ async function reserveIn(tx,XL,P){
     XL.filter(x=>x.pid===id).forEach(x=>x.colorNumbers.forEach(c=>{const have=qm[String(c.num)];
       if(have==null)return;
       const h=Number(have)||0;
-      if(h<c.qty){short.push({pid:id,num:c.num,name:x.name+' — '+x.word+' '+c.tag,have:Math.max(0,h)});return;}
       u['ownColorQty.'+c.num]=h-c.qty;res.own[id+'|'+c.num]=c.qty;}));
     if(Object.keys(u).length)upd.push([ownRefs[i],u]);});
   ls.forEach((sn,i)=>{const d=P.libRefs[i],v=(sn.exists&&sn.data())||{};if(v.counted!==true)return;
     const h=Number(v.qty)||0,need=P.libNeed[d.code];
-    if(v.status==='out'||h<need){short.push({lib:Number(d.code),name:'لون '+d.code,have:v.status==='out'?0:Math.max(0,h)});return;}
+    if(v.status==='out'&&v.outAuto!==true){short.push({lib:Number(d.code),name:'لون '+d.code,have:0});return;}
     upd.push([d.ref,{qty:h-need}]);res.lib[d.code]=need;});
   return {short,res,apply:()=>upd.forEach(([rf,u])=>tx.update(rf,u))};
 }
@@ -1332,7 +1333,7 @@ async function submitReq(){
     // حدا سبقه على آخر القطع: منعدّل سلّته على الموجود ومنخلّيه يثبّت كمان مرّة
     short.forEach(fixShort);
     paintSheet();
-    err('⚠️ '+short.map(x=>x.have?`الموجود من ${x.name} صار ${x.have} بس`:`${x.name} خلص هلّأ`).join('، ')+' — عدّلنا طلبك، راجعه واضغط «ثبّت» كمان مرّة');
+    err('⚠️ '+short.map(x=>x.have?`الكمية من ${x.name} ما بتكفي`:`${x.name} خلص هلّأ`).join('، ')+' — عدّلنا طلبك، راجعه واضغط «ثبّت» كمان مرّة');
     showFormSum();return;
   }
   r.text=reqText(r);lastReq=r;
@@ -1459,12 +1460,11 @@ async function reserveDelta(tx,oldRes,XL){
     const keys=[...new Set([...Object.keys(need.own),...Object.keys(old.own)].filter(k=>k.split('|')[0]===pid))];
     keys.forEach(k=>{const num=k.split('|')[1],have=qm[num];if(have==null)return;
       const h=Number(have)||0,o=old.own[k]||0,n=need.own[k]||0;
-      if(n>h+o){const x=XL.find(z=>z.pid===pid);short.push({pid,num:Number(num),name:((x&&x.name)||'')+' — لون '+num,have:h+o});return;}
       if(n!==o)u['ownColorQty.'+num]=h+o-n;if(n>0)res.own[k]=n;});
     if(Object.keys(u).length)upd.push([pRefs[i],u]);});
   codes.forEach((code,i)=>{const sn=ls[i];if(!sn)return;const v=(sn.exists&&sn.data())||{};if(v.counted!==true)return;
     const h=Number(v.qty)||0,o=old.lib[code]||0,n=need.lib[code]||0;
-    if(n>h+o&&n>o){short.push({lib:Number(code),name:'لون '+code,have:h+o});return;}
+    if(n>o&&v.status==='out'&&v.outAuto!==true){short.push({lib:Number(code),name:'لون '+code,have:0});return;}
     if(n!==o)upd.push([lRefs[i],{qty:h+o-n}]);if(n>0)res.lib[code]=n;});
   return {short,res,apply:()=>upd.forEach(([rf,u])=>tx.update(rf,u))};
 }
@@ -1517,7 +1517,7 @@ async function submitEdit(){
     if(!msg&&!short.length)msg='stopped';
   }catch(e){msg='err';}
   sending=false;b.disabled=false;
-  if(short.length){paintSheet();err('⚠️ '+short.map(x=>x.have?`الموجود من ${x.name} ${x.have} بس`:`${x.name} خلص`).join('، ')+' — عدّل طلبك');return;}
+  if(short.length){paintSheet();err('⚠️ '+short.map(x=>x.have?`الكمية من ${x.name} ما بتكفي`:`${x.name} خلص`).join('، ')+' — عدّل طلبك');return;}
   if(msg==='stopped'){cancelEdit();closeSheet();toast('طلبك صار قيد التجهيز — ما بتقدر تعدّل عليه هلّأ');return;}
   if(msg==='err'){paintSheet();toast('النت ضعيف — جرّب كمان مرّة');return;}
   ME={name,phone,area:AREA,address,...(STORE?{store:STORE.id}:{})};LS.set('_clrMe',ME);
@@ -1588,7 +1588,7 @@ async function submitAdd(){
   sending=false;b.disabled=false;
   if(short.length){
     short.forEach(fixShort);
-    toast('⚠️ '+short.map(x=>x.have?`الموجود من ${x.name} صار ${x.have} بس`:`${x.name} خلص هلّأ`).join('، ')+' — عدّلناها');paintSheet();cartRows();return;}
+    toast('⚠️ '+short.map(x=>x.have?`الكمية من ${x.name} ما بتكفي`:`${x.name} خلص هلّأ`).join('، ')+' — عدّلناها');paintSheet();cartRows();return;}
   if(msg==='stopped'){ADD=null;paintMine();paint();closeSheet();toast('طلبك صار قيد التجهيز — ما بتقدر تزيد عليه هلّأ');return;}
   if(msg==='err'){paintSheet();toast('النت ضعيف — جرّب كمان مرّة');return;}
   const ref=ADD.ref;ADD=null;CART={};saveCart();PROJ=null;LS.set('_clrProj',null);render();paint();paintMine();
@@ -1678,7 +1678,7 @@ function shopCard(p){
   const av=os?os.filter(o=>!o.out).length:null,out=(k!=='plain'&&k!=='opt'&&av===0)||(pa!=null&&pa<=0);
   const cols=pCols(p),cat=String(p.category||'').trim(),cn=cat?nmCat(cat):'';
   let sub=k==='opt'?[cols.join(' · '),p.requiresWriting?'مع كتابة':''].filter(Boolean).join(' · '):k==='plain'||av==null?cn:av?`${av} ${k==='size'?'قياس':'لون'} متوفّر`+(cn?' · '+cn:''):'خلص حالياً';
-  if(pa!=null)sub=pa<=0?'خلص حالياً':pa<=5?'باقي '+pa+' بس'+(sub?' · '+sub:''):sub;
+  if(pa!=null&&pa<=0)sub='خلص حالياً';
   const pill=k==='plain'?(pa!=null&&pa<=0?`<button class="pill" disabled aria-label="خلص — ${esc(p.name||'')}">${IC.plus}</button>`
       :`<button class="pill${t?' on':''}" data-pq="${esc(p.id)}:1" aria-label="${t?'زيد كمان':'أضف لطلبي'} — ${esc(p.name||'')}">${IC.plus}</button>`)
     :`<button class="pill" data-open="${esc(p.id)}" aria-label="${out?'خلص':k==='opt'?'اختار':k==='size'?'اختار القياس':'اختار الألوان'} — ${esc(p.name||'')}">${IC.plus}</button>`;
