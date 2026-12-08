@@ -223,6 +223,11 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
 .tile .cap{display:flex;flex-direction:column;align-items:center;line-height:1.25;max-width:100%}
 .cap .num{font-family:var(--fd);font-size:12.5px;font-weight:700}
 .cap small.stk{font-size:10.5px;font-weight:600;color:var(--warn)}
+/* 🏬 «قريباً بالمعرض»: كميته صفر بس بينطلب توصيل عادي */
+.cap small.soon{display:block;margin-top:3px;font-size:10.5px;font-weight:700;color:#8F6420;background:#FBF0DC;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.soonNote{grid-column:1/-1;display:flex;gap:8px;align-items:flex-start;margin:0 0 6px;padding:10px 12px;border-radius:16px;background:#FBF0DC;color:#6B4210;font-size:12.5px;line-height:1.7;font-weight:600}
+.soonNote b{color:#8F6420}
+.rw .m small.soon{color:#8F6420}
 .tile.out .ph{opacity:.45}
 .tile.out .ph::after{content:'';position:absolute;left:50%;top:50%;width:112%;height:2px;background:#9C4A3C;transform:translate(-50%,-50%) rotate(-45deg)}
 .tile.out .cap .num{color:var(--mu2)}
@@ -806,14 +811,17 @@ function opts(p){
     return L.map(c=>({key:c.id,num:c.code,tag:String(c.code),name:c.name||('لون '+c.code),img:c.img||'',hex:c.hex||'',
       // 🧶 الزبون ما بيشوف كميات، وبيقدر يطلب حتى لو الكمية خلصت (بتصير بالسالب عند الإدارة).
       // «خلص» بس لما الإدارة علّمته بإيدها (مش التلقائي لما الكمية تصفّر)
-      stock:null,out:c.status==='out'&&c.outAuto!==true}));
+      stock:null,out:c.status==='out'&&c.outAuto!==true,
+      // 🏬 كميته صفر (أو أقل) بس بينطلب: «قريباً بالمعرض» — توصيل عادي
+      soon:!(c.status==='out'&&c.outAuto!==true)&&c.counted===true&&(Number(c.qty)||0)<=0}));
   }
   const qm=(p.ownColorQty&&typeof p.ownColorQty==='object')?p.ownColorQty:{},size=k==='size',im=OWN[p.id]||{};
   const lbl=n=>{const l=size?((p.sizeLabels||{})[String(n)]):null;return (l!=null&&String(l).trim())?String(l).trim():String(n);};
   // الحالة اللي الإدارة علّمتها: «متوقّف» ما بيظهر، «خلص» بيبيّن خلص — الكمية لحالها ما بتوقّف
   const ost=(p.ownColorSt&&typeof p.ownColorSt==='object')?p.ownColorSt:{};
   const L=Object.keys(qm).map(Number).filter(n=>n>0&&ost[String(n)]!=='retired').map(n=>{
-    return {key:'own__'+p.id+'__'+n,num:n,tag:lbl(n),name:(size?'قياس ':'لون ')+lbl(n),img:size?'':(im[String(n)]||''),hex:'',stock:null,out:ost[String(n)]==='out'};});
+    const out=ost[String(n)]==='out',q=qm[String(n)];
+    return {key:'own__'+p.id+'__'+n,num:n,tag:lbl(n),name:(size?'قياس ':'لون ')+lbl(n),img:size?'':(im[String(n)]||''),hex:'',stock:null,out,soon:!out&&q!=null&&(Number(q)||0)<=0};});
   const v=x=>{const f=parseFloat(String(x.tag).replace('٫','.'));return isNaN(f)?1e9+x.num:f;};
   return L.sort((a,b)=>size?(v(a)-v(b)||a.num-b.num):a.num-b.num);
 }
@@ -1000,7 +1008,9 @@ function renderProd(){
   if(os==null){skeleton();return;}
   ITEMS=os;
   const k=kind(p),av=os.filter(o=>!o.out).length;
-  $('#pSub').textContent=os.length?`${av} ${word(p)} متوفّر${os.length>av?` · ${os.length-av} خالص`:''}`:'';
+  const sn=os.filter(o=>o.soon&&!o.out).length;
+  $('#pSub').textContent=os.length?`${av-sn} ${word(p)} متوفّر${sn?` · ${sn} قريباً بالمعرض`:''}${os.length>av?` · ${os.length-av} خالص`:''}`:'';
+  const soonNote=sn?`<div class="soonNote"><span>🏬</span><span><b>«قريباً بالمعرض»</b> = مش موجود عالرف بالمعرض هلّق، بيوصل قريباً.<br>🚚 بالتوصيل بتطلبه عادي وبيوصلك.</span></div>`:'';
   const asList=k==='size'||!os.some(o=>o.img||o.hex);
   $('#tools').hidden=asList||os.length<10;
   $('#foot').innerHTML=asList?'اختار الكمية من كل '+word(p)+' — وبعدين «اطلب».':'اضغط على أي لون لتكبّره وتضيفه لطلبك — وبعدين «اطلب».<br>الصور حقيقية بس الشاشة ممكن تغيّر درجة اللون شوي.';
@@ -1009,8 +1019,8 @@ function renderProd(){
     if(pa!=null&&pa<=0)$('#pSub').textContent='خلص حالياً';
     g.innerHTML=`<div class="rw${po?' out':''}${t?' sel':''}"><div class="m">${esc(p.name)}${pa!=null&&pa<=0?'<small>خلص</small>':''}</div>${po?'':`<div class="q"><button data-pq="${esc(p.id)}:-1" aria-label="أقل">−</button><b class="n">${t}</b><button data-pq="${esc(p.id)}:1" aria-label="أكثر">＋</button></div>`}</div>`;return;}
   if(asList){g.className='rows';
-    g.innerHTML=os.map(o=>{const q=cQ(p.id,o.num);
-      return `<div class="rw${o.out?' out':''}${q?' sel':''}"><div class="m">${esc(o.name)}<small>${o.out?'خلص':o.stock!=null?'متوفّر <span class="n">'+o.stock+'</span>':''}</small></div>
+    g.innerHTML=soonNote+os.map(o=>{const q=cQ(p.id,o.num);
+      return `<div class="rw${o.out?' out':''}${q?' sel':''}"><div class="m">${esc(o.name)}${o.soon&&!o.out?'<small class="soon">قريباً بالمعرض · بالتوصيل عادي 🚚</small>':`<small>${o.out?'خلص':o.stock!=null?'متوفّر <span class="n">'+o.stock+'</span>':''}</small>`}</div>
         ${o.out?'':`<div class="q"><button data-cq="${o.num}:-1" aria-label="أقل">−</button><b class="n">${q}</b><button data-cq="${o.num}:1" aria-label="أكثر">＋</button></div>`}</div>`;}).join('')||'<div class="empty">ما في إشي هلّأ</div>';
     return;}
   g.className='grid';
@@ -1020,7 +1030,7 @@ function renderProd(){
   const L=visible();
   if(!L.length){g.innerHTML=`<div class="empty" style="grid-column:1/-1">${os.length?'ما في لون بهالرقم':'لسا ما في ألوان بهاد المنتج'}</div>`;return;}
   const a=L.filter(x=>!x.out),o=L.filter(x=>x.out);
-  g.innerHTML=a.map(tileHTML).join('')+(o.length?`<div class="sep"><i></i><span>${o.length===1?'لون خالص حالياً':'خالصين حالياً'} — اضغط عليه ومنخبّرك أول ما يرجع</span></div>`+o.map(tileHTML).join(''):'');
+  g.innerHTML=(a.some(x=>x.soon)?soonNote:'')+a.map(tileHTML).join('')+(o.length?`<div class="sep"><i></i><span>${o.length===1?'لون خالص حالياً':'خالصين حالياً'} — اضغط عليه ومنخبّرك أول ما يرجع</span></div>`+o.map(tileHTML).join(''):'');
   observe();
 }
 // منتج بلون/كتابة: بيختار اللون ويكتب، وبيضيف — وكل إضافة سطر لحاله (مبخرة ذهبي «محمد» ومبخرة فضي «سارة»)
@@ -1071,7 +1081,7 @@ function tileHTML(x){
   // دائرة باللون، والرقم تحتها؛ «باقي N» بس لما يقرّب يخلص (التفاصيل بالعرض الكبير)
   return `<button class="tile${x.out?' out':''}${c?' sel':''}" data-i="${i}" aria-label="${esc(x.name)}${x.out?' — خلص':''}">
     <div class="ph" data-ph="${i}" style="${bg}">${c?`<span class="pick n">×${c}</span>`:''}</div>
-    <div class="cap"><span class="num n">${esc(x.tag)}</span>${!x.out&&x.stock!=null&&x.stock<=5?`<small class="stk">باقي <span class="n">${x.stock}</span></small>`:''}</div></button>`;
+    <div class="cap"><span class="num n">${esc(x.tag)}</span>${!x.out&&x.soon?'<small class="soon">قريباً بالمعرض</small>':!x.out&&x.stock!=null&&x.stock<=5?`<small class="stk">باقي <span class="n">${x.stock}</span></small>`:''}</div></button>`;
 }
 let homeY=0;
 function openProd(id,push){
@@ -1102,7 +1112,7 @@ async function fetchFull(i){
 }
 // ── العرض الكبير ──
 let qv=1;
-function stText(x){return x.out?(rwHas(CUR,x.num)?'<span style="color:#bfe8cb">خلص حالياً — رح نبلّغك أول ما يرجع ✓</span>':'<span style="color:#f3c4c4">خلص حالياً — اضغط «بلّغني» ومنبعتلك أول ما يرجع</span>'):(x.stock!=null?`<span style="color:#bfe8cb">متوفّر <b class="n">${x.stock}</b> قطعة</span>`:'');}
+function stText(x){if(!x.out&&x.soon)return '<span style="color:#F5D9A8">🏬 حالياً مش متوفّر بالمعرض — سيتوفّر قريباً</span><br><span style="color:#bfe8cb">🚚 بتقدر تطلبه توصيل عادي وبيوصلك</span>';return x.out?(rwHas(CUR,x.num)?'<span style="color:#bfe8cb">خلص حالياً — رح نبلّغك أول ما يرجع ✓</span>':'<span style="color:#f3c4c4">خلص حالياً — اضغط «بلّغني» ومنبعتلك أول ما يرجع</span>'):(x.stock!=null?`<span style="color:#bfe8cb">متوفّر <b class="n">${x.stock}</b> قطعة</span>`:'');}
 function lbPaint(){
   const x=ITEMS[cur];if(!x)return;
   const src=FULL[x.key]||x.img;
