@@ -1253,69 +1253,27 @@ function reqText(r){
 // 🔒 الحجز: أوّل ما الزبون يثبّت، الكمية بتنخصم من المخزون بنفس اللحظة اللي بينحفظ فيها الطلب
 // (معاملة وحدة) — فلو موظف الطلبات تأخّر بالتأكيد، ألوان الزبون محجوزة إله. واللون اللي ما
 // انعدّ (ما إله رصيد معروف) ما في إشي نحجزه. لو اثنين طلبوا آخر قطعة، الثاني بيعرف شو ضلّ.
-// الحجز جوّا معاملة: بيقرا المخزون، وبيرجّع الناقص + الحجز + دالة بتخصم (بعد كل القراءات)
-function prepReserve(XL){
-  const ownIds=[...new Set(XL.filter(x=>x.colorNumbers&&kind(PR[x.pid])!=='lib').map(x=>x.pid))];
-  const libNeed={};
-  XL.filter(x=>x.colorNumbers&&kind(PR[x.pid])==='lib').forEach(x=>x.colorNumbers.forEach(c=>{libNeed[c.num]=(libNeed[c.num]||0)+c.qty;}));
-  const libRefs=Object.keys(libNeed).map(code=>{const c=(LIB||[]).find(z=>z.code===Number(code));return c?{code,ref:db.collection('color_library').doc(c.id)}:null;}).filter(Boolean);
-  // 📦 منتجات بلا ألوان: بنقرا كميتها كلّها (حتى لو بالذاكرة ما إلها كمية — يمكن انضافت هلّق)
-  const prdNeed={};XL.filter(x=>!x.colorNumbers&&PR[x.pid]&&!PR[x.pid].hasColorNumbers).forEach(x=>{prdNeed[x.pid]=(prdNeed[x.pid]||0)+x.qty;});
-  return {ownIds,libNeed,libRefs,prdNeed};
+// 🛡 الحجز ورقم الطلب صاروا بالسيرفر (catalogSave) — الصفحة ما بتكتب كميات، فقواعد الحماية
+// بتسكّر تعديل الكميات من برّا كلياً. نفس المنطق بالضبط (functions/catalogCore.js).
+const CAT_FN='https://us-central1-alkiswani-store.cloudfunctions.net/catalogSave';
+async function catCall(data){
+  const ac=typeof AbortController!=='undefined'?new AbortController():null,t=ac?setTimeout(()=>ac.abort(),20000):0;
+  let r;try{r=await fetch(CAT_FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data}),...(ac?{signal:ac.signal}:{})});}finally{clearTimeout(t);}
+  let j=null;try{j=await r.json();}catch(e){}
+  if(!r.ok||!j||j.error||!j.result)throw new Error((j&&j.error&&j.error.message)||('catalogSave '+r.status));
+  return j.result;
 }
-// 📦 حجز كمية المنتج بيحتاج قواعد الحماية الجديدة (stockQty). لو لسّا ما انحطّت، الكتابة بتنرفض —
-// منكمّل بلا حجز (بس منضل نتأكّد إنّ الكمية بتكفي) عشان الطلب ما يوقف أبداً
-let PRDW=true,PRDTRY=false;
-async function prdTx(fn){
-  PRDTRY=false;
-  try{return await fn();}
-  // بس لو المعاملة كان فيها كتابة كمية — رفض لسبب تاني ما بيوقّف الحجز
-  catch(e){if(PRDW&&PRDTRY&&e&&e.code==='permission-denied'){PRDW=false;return await fn();}throw e;}
-}
-async function reserveIn(tx,XL,P){
-  const short=[],res={own:{},lib:{}},upd=[];
-  const ownRefs=P.ownIds.map(id=>db.collection('operator_products').doc(id));
-  const os=[];for(const rf of ownRefs)os.push(await tx.get(rf));
-  const ls=[];for(const d of P.libRefs)ls.push(await tx.get(d.ref));
-  const prdIds=Object.keys(P.prdNeed||{}),prdRefs=prdIds.map(id=>db.collection('operator_products').doc(id));
-  const qs=[];for(const rf of prdRefs)qs.push(await tx.get(rf));
-  res.prd={};
-  qs.forEach((sn,i)=>{const id=prdIds[i],v=(sn.exists&&sn.data())||{},q=v.stockQty;if(typeof q!=='number'||v.hasColorNumbers)return;
-    const h=Math.max(0,q),need=P.prdNeed[id];
-    if(h<need){const x=XL.find(z=>z.pid===id);short.push({pid:id,prd:true,name:(x&&x.name)||'',have:h});return;}
-    if(PRDW){upd.push([prdRefs[i],{stockQty:q-need}]);res.prd[id]=need;PRDTRY=true;}});
-  os.forEach((sn,i)=>{const id=P.ownIds[i],qm=(sn.exists&&sn.data().ownColorQty)||{},ost=(sn.exists&&sn.data().ownColorSt)||{},u={};
-    XL.filter(x=>x.pid===id).forEach(x=>x.colorNumbers.forEach(c=>{const have=qm[String(c.num)];
-      // الإدارة علّمته «خلص» أو «متوقّف» من بعد ما انفتحت الصفحة
-      if(ost[String(c.num)]==='out'||ost[String(c.num)]==='retired'){short.push({pid:id,num:c.num,name:(x.name?x.name+' ':'')+'لون '+c.num,have:0});return;}
-      if(have==null)return;
-      const h=Number(have)||0;
-      u['ownColorQty.'+c.num]=h-c.qty;res.own[id+'|'+c.num]=c.qty;}));
-    if(Object.keys(u).length)upd.push([ownRefs[i],u]);});
-  ls.forEach((sn,i)=>{const d=P.libRefs[i],v=(sn.exists&&sn.data())||{};if(v.counted!==true)return;
-    const h=Number(v.qty)||0,need=P.libNeed[d.code];
-    if(v.status==='out'&&v.outAuto!==true){short.push({lib:Number(d.code),name:'لون '+d.code,have:0});return;}
-    upd.push([d.ref,{qty:h-need}]);res.lib[d.code]=need;});
-  return {short,res,apply:()=>upd.forEach(([rf,u])=>tx.update(rf,u))};
-}
-const resCount=res=>Object.keys((res&&res.own)||{}).length+Object.keys((res&&res.lib)||{}).length+Object.keys((res&&res.prd)||{}).length;
+// البنود اللي بتنحجز (المنتج، العدد، والألوان) — السيرفر بيقرّر نوع كل منتج من القاعدة
+const xlOut=XL=>XL.map(x=>({pid:x.pid,name:x.name||'',qty:x.qty,...(x.colorNumbers?{colorNumbers:x.colorNumbers.map(c=>({num:c.num,qty:c.qty}))}:{})}));
 // رقم الطلب: عدّاد تسلسلي واحد لكل الطلبات (1001، 1002…) — بنفس المعاملة اللي بتحفظ الطلب.
 // الإضافة على طلب (addTo) بتاخد رقم الطلب الأصلي.
 async function reserveAndSave(r,XL){
-  const ref=db.collection('catalog_requests').doc(),P=prepReserve(XL),seqRef=db.collection('operator_config').doc('order_seq');
-  let short=[],res=null,n=0;
-  await prdTx(()=>db.runTransaction(async tx=>{
-    const sq=r.addTo?null:await tx.get(seqRef);
-    const R=await reserveIn(tx,XL,P);short=R.short;res=R.res;
-    if(short.length)return;
-    R.apply();
-    if(sq){n=((sq.exists&&Number(sq.data().n))||1000)+1;tx.set(seqRef,{n},{merge:true});r.seq=n;r.ref=String(n);}
-    tx.set(ref,{...r,reserved:resCount(res)>0,reservation:res});
-  }));
-  r.id=ref.id;
-  r.reserved=!short.length&&resCount(res)>0;
-  r.colRes=!!res&&(Object.keys(res.own||{}).length+Object.keys(res.lib||{}).length>0);
-  return short;
+  const {createdAt,...rr}=r;
+  const o=await catCall({op:'new',r:rr,XL:xlOut(XL)});
+  if(o.short&&o.short.length)return o.short;
+  r.id=o.id;if(o.ref)r.ref=String(o.ref);if(o.seq)r.seq=o.seq;
+  r.reserved=!!o.reserved;r.colRes=!!o.colRes;
+  return [];
 }
 async function submitReq(){
   if(sending)return;
@@ -1447,44 +1405,6 @@ function startEdit(id){
   toast('✏️ طلبك بالسلّة — عدّل وبعدين «احفظ التعديل»');
 }
 function cancelEdit(){if(!EDIT)return;CART=EDIT.backup||{};EDIT=null;render();paint();paintMine();}
-// الحجز من جديد بمعاملة: اللي انشال بيرجع للمخزون واللي انزاد بينحجز (المحجوز قبل محسوب للطلب نفسه)
-async function reserveDelta(tx,oldRes,XL){
-  const need={own:{},lib:{}};
-  XL.filter(x=>x.colorNumbers).forEach(x=>{const lib=kind(PR[x.pid])==='lib';
-    x.colorNumbers.forEach(c=>{if(lib)need.lib[c.num]=(need.lib[c.num]||0)+c.qty;else need.own[x.pid+'|'+c.num]=(need.own[x.pid+'|'+c.num]||0)+c.qty;});});
-  const old={own:{...((oldRes&&oldRes.own)||{})},lib:{...((oldRes&&oldRes.lib)||{})}};
-  const pids=[...new Set([...Object.keys(need.own),...Object.keys(old.own)].map(k=>k.split('|')[0]))];
-  const codes=[...new Set([...Object.keys(need.lib),...Object.keys(old.lib)])];
-  const pRefs=pids.map(id=>db.collection('operator_products').doc(id));
-  const lRefs=codes.map(code=>{const c=(LIB||[]).find(z=>z.code===Number(code));return c?db.collection('color_library').doc(c.id):null;});
-  const ps=[];for(const r of pRefs)ps.push(await tx.get(r));
-  const ls=[];for(const r of lRefs)ls.push(r?await tx.get(r):null);
-  // 📦 كمية المنتج: اللي انحجز قبل محسوب للطلب نفسه
-  const needP={};XL.filter(x=>!x.colorNumbers&&PR[x.pid]&&!PR[x.pid].hasColorNumbers).forEach(x=>{needP[x.pid]=(needP[x.pid]||0)+x.qty;});
-  const oldP={...((oldRes&&oldRes.prd)||{})};
-  const qIds=[...new Set([...Object.keys(needP),...Object.keys(oldP)])],qRefs=qIds.map(id=>db.collection('operator_products').doc(id));
-  const qs=[];for(const r of qRefs)qs.push(await tx.get(r));
-  const short=[],res={own:{},lib:{},prd:{}},upd=[];
-  qIds.forEach((id,i)=>{const v=(qs[i].exists&&qs[i].data())||{},q=v.stockQty,o=oldP[id]||0,n=needP[id]||0;
-    if(typeof q!=='number'||v.hasColorNumbers)return;          // انمسحت كميته: ما في وين نرجّع
-    if(n>q+o&&n>o){const x=XL.find(z=>z.pid===id);short.push({pid:id,prd:true,name:(x&&x.name)||'',have:Math.max(0,q+o)});return;}
-    if(!PRDW){if(o>0)res.prd[id]=o;return;}                   // بلا حجز: المحجوز قبل بيضل زي ما هو
-    if(n!==o){upd.push([qRefs[i],{stockQty:q+o-n}]);PRDTRY=true;}if(n>0)res.prd[id]=n;});
-  pids.forEach((pid,i)=>{const qm=(ps[i].exists&&ps[i].data().ownColorQty)||{},ost=(ps[i].exists&&ps[i].data().ownColorSt)||{},u={};
-    const keys=[...new Set([...Object.keys(need.own),...Object.keys(old.own)].filter(k=>k.split('|')[0]===pid))];
-    keys.forEach(k=>{const num=k.split('|')[1],have=qm[num];
-      const o0=old.own[k]||0,n0=need.own[k]||0;
-      if(n0>o0&&(ost[num]==='out'||ost[num]==='retired')){short.push({pid,num:Number(num),name:'لون '+num,have:o0});return;}
-      if(have==null)return;
-      const h=Number(have)||0,o=old.own[k]||0,n=need.own[k]||0;
-      if(n!==o)u['ownColorQty.'+num]=h+o-n;if(n>0)res.own[k]=n;});
-    if(Object.keys(u).length)upd.push([pRefs[i],u]);});
-  codes.forEach((code,i)=>{const sn=ls[i];if(!sn)return;const v=(sn.exists&&sn.data())||{};if(v.counted!==true)return;
-    const h=Number(v.qty)||0,o=old.lib[code]||0,n=need.lib[code]||0;
-    if(n>o&&v.status==='out'&&v.outAuto!==true){short.push({lib:Number(code),name:'لون '+code,have:0});return;}
-    if(n!==o)upd.push([lRefs[i],{qty:h+o-n}]);if(n>0)res.lib[code]=n;});
-  return {short,res,apply:()=>upd.forEach(([rf,u])=>tx.update(rf,u))};
-}
 async function submitEdit(){
   if(sending||!EDIT)return;
   const XL=lines();
@@ -1504,17 +1424,9 @@ async function submitEdit(){
   try{
     const m=MINE.find(x=>x.id===EDIT.id);let s=stateOf(m);
     if(s&&s.edit==='req'){
-      const ref=db.collection('catalog_requests').doc(EDIT.id);let moved=false;
-      await prdTx(()=>db.runTransaction(async tx=>{
-        moved=false;const sn=await tx.get(ref),v=sn.exists?sn.data():null;
-        const R=await reserveDelta(tx,v&&v.reserved?v.reservation:{own:{},lib:{}},XL);
-        if(!v||v.status!=='new'){moved=true;return;}
-        short=R.short;if(short.length)return;
-        R.apply();
-        tx.update(ref,{extras,items:[],productName:[...new Set(extras.map(x=>x.name))].join('، '),pieces:extras.reduce((t,x)=>t+x.qty,0),
-          customer,...pg,reservation:R.res,reserved:resCount(R.res)>0,
-          edits:(v.edits||0)+1,editedAt:firebase.firestore.FieldValue.serverTimestamp()});
-      }));
+      // الحجز من جديد بالسيرفر: اللي انشال بيرجع للمخزون واللي انزاد بينحجز (المحجوز قبل محسوب للطلب نفسه)
+      const o=await catCall({op:'edit',id:EDIT.id,XL:xlOut(XL),extras,customer,pg});
+      const moved=!!o.moved;short=o.short||[];
       if(!moved&&!short.length)msg='انحفظ تعديلك على الطلب';
       if(moved){await new Promise(r=>setTimeout(r,800));s=stateOf(m);}
     }
@@ -1543,37 +1455,10 @@ async function submitEdit(){
 }
 const toExtras=XL=>XL.map(x=>({pid:x.pid,name:x.name,price:x.price,qty:x.qty,...(x.colorNumbers?{colorNumbers:x.colorNumbers.map(c=>({num:c.num,tag:String(c.tag),qty:c.qty}))}:{}),
   ...(x.color?{color:x.color}:{}),...(x.writing?{writing:x.writing}:{})}));
-// دمج الإضافة بالطلب: نفس المنتج بنفس اللون/الكتابة بيتجمّع، والألوان المرقّمة بتنجمع
-function mergeExtras(base,adds){
-  const out=base.map(x=>({...x,...(x.colorNumbers?{colorNumbers:x.colorNumbers.map(c=>({...c}))}:{})}));
-  adds.forEach(a=>{
-    const e=out.find(x=>x.pid===a.pid&&!!x.colorNumbers===!!a.colorNumbers&&(x.color||'')===(a.color||'')&&(x.writing||'')===(a.writing||''));
-    if(!e){out.push(a);return;}
-    if(a.colorNumbers){a.colorNumbers.forEach(c=>{const ec=e.colorNumbers.find(z=>z.num===c.num);if(ec)ec.qty+=c.qty;else e.colorNumbers.push({...c});});
-      e.colorNumbers.sort((p,q)=>p.num-q.num);}
-    e.qty+=a.qty;});
-  return out;
-}
-function mergeRes(a,b){const o={own:{...((a&&a.own)||{})},lib:{...((a&&a.lib)||{})},prd:{...((a&&a.prd)||{})}};
-  Object.keys(b.own||{}).forEach(k=>o.own[k]=(o.own[k]||0)+b.own[k]);Object.keys(b.lib||{}).forEach(k=>o.lib[k]=(o.lib[k]||0)+b.lib[k]);
-  Object.keys(b.prd||{}).forEach(k=>o.prd[k]=(o.prd[k]||0)+b.prd[k]);return o;}
-// الطلب لسّا ما انسجّل: الإضافة بتندمج فيه هو (والألوان المضافة بتنحجز بنفس المعاملة)
+// الطلب لسّا ما انسجّل: الإضافة بتندمج فيه هو (والألوان المضافة بتنحجز بنفس المعاملة — بالسيرفر)
 async function addToReq(id,XL,adds){
-  const ref=db.collection('catalog_requests').doc(id),P=prepReserve(XL);
-  let out={short:[],moved:false};
-  await prdTx(()=>db.runTransaction(async tx=>{
-    out={short:[],moved:false};
-    const sn=await tx.get(ref),v=sn.exists?sn.data():null;
-    const R=await reserveIn(tx,XL,P);
-    if(!v||v.status!=='new'){out.moved=true;return;}
-    if(R.short.length){out.short=R.short;return;}
-    R.apply();
-    const extras=mergeExtras(v.extras||[],adds);
-    const res=mergeRes(v.reserved?v.reservation:{own:{},lib:{}},R.res);
-    tx.update(ref,{extras,productName:[...new Set(extras.map(x=>x.name))].join('، '),pieces:extras.reduce((t,x)=>t+(x.qty||0),0),
-      reservation:res,reserved:resCount(res)>0,adds:(v.adds||0)+1,addedAt:firebase.firestore.FieldValue.serverTimestamp()});
-  }));
-  return out;
+  const o=await catCall({op:'add',id,XL:xlOut(XL),adds});
+  return {short:o.short||[],moved:!!o.moved};
 }
 async function submitAdd(){
   if(sending||!ADD)return;

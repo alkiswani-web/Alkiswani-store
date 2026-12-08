@@ -27,17 +27,9 @@ service cloud.firestore {
     }
 
     // ── الكتالوج: قراءة للكل ──
-    match /operator_products/{id} {
-      allow read: if true;
-      // حجز الألوان وقت طلب الكتالوج بيعدّل عدد ألوان المنتج بس — وكمية المنتج (رقم) لو إله كمية
-      allow update: if onlyKeys(['ownColorQty'])
-        || (onlyKeys(['stockQty']) && request.resource.data.stockQty is int
-            && request.resource.data.stockQty >= 0 && resource.data.stockQty is number);
-    }
-    match /color_library/{id} {
-      allow read: if true;
-      allow update: if onlyKeys(['qty']) && request.resource.data.qty is number;
-    }
+    // الكميات ما بتتعدّل من برّا: حجز الكتالوج صار بالسيرفر (catalogSave)، والفريق إله قاعدته فوق
+    match /operator_products/{id} { allow read: if true; }
+    match /color_library/{id} { allow read: if true; }
     match /color_imgs/{id} { allow read: if true; }
     match /own_color_imgs/{id} { allow read: if true; }
     match /dxf_fonts/{id} {
@@ -49,22 +41,22 @@ service cloud.firestore {
     match /employee_workers/{id} { allow get: if true; }
     match /operator_config/catalog_cfg { allow get: if true; }
 
-    // رقم الطلب التالي: الكتالوج بيزيده واحد
-    match /operator_config/order_seq {
-      allow get: if true;
-      allow create: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n is int;
-      allow update: if onlyKeys(['n']) && request.resource.data.n == resource.data.n + 1;
-    }
+    // رقم الطلب التالي: السيرفر بيزيده مع حفظ طلب الكتالوج (والفريق من قاعدته)
+    match /operator_config/order_seq { allow get: if true; }
 
-    // طلبات الكتالوج: الزبون بيبعت، بيتابع، وبيعدّل لسّا «جديد»
+    // طلبات الكتالوج: الطلب المحجوز (جديد، تعديل، إضافة) بينحفظ من السيرفر (catalogSave).
+    // من برّا بس: «تعديل على طلب انسجّل» بلا حجز — وما حدا بيقدر يكتب حجز (كان ممكن حجز مزيّف
+    // يرجّع كميات للمخزون لما ينلغى)، ولا يلمس طلب محجوز
     match /catalog_requests/{id} {
       allow get: if true;
       allow create: if request.resource.data.status == 'new'
-        && request.resource.data.source in ['catalog', 'site'];
+        && request.resource.data.source in ['catalog', 'site']
+        && !request.resource.data.keys().hasAny(['reservation', 'reserved', 'resLog', 'seq']);
       allow update: if resource.data.status == 'new'
         && request.resource.data.status == 'new'
+        && resource.data.get('reserved', false) != true
         && onlyKeys(['extras', 'items', 'productName', 'pieces', 'customer', 'pageId', 'pageName',
-                     'reservation', 'reserved', 'edits', 'editedAt', 'adds', 'addedAt']);
+                     'edits', 'editedAt', 'adds', 'addedAt']);
     }
 
     // «خبّروني لما يرجع اللون»
