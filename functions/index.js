@@ -239,3 +239,41 @@ exports.attendanceCheckOut = onDocumentUpdated(
       );
     },
 );
+
+// ===== 🛒 حجز طلبات الكتالوج (catalogSave) =====
+// الكتالوج (بلا تسجيل دخول) بيبعت الطلب لهون، والسيرفر بيحجز الكميات وبيحفظ الطلب بمعاملة وحدة.
+// هيك قواعد الحماية بتسكّر تعديل الكميات من برّا كلياً. المنطق نفسه بـ catalogCore.js.
+const {FieldValue} = require("firebase-admin/firestore");
+const {catalogSave} = require("./catalogCore");
+
+const _catEnv = {
+  runTx: (fn) => getFirestore().runTransaction(fn),
+  ref: (col, id) => getFirestore().collection(col).doc(id),
+  newRef: (col) => getFirestore().collection(col).doc(),
+  // رمز اللون ← معرّف وثيقته (المكتبة صغيرة)
+  libIds: async () => {
+    const s = await getFirestore().collection("color_library").select("code").get();
+    const m = {};
+    s.docs.forEach((d) => {
+      const c = d.get("code");
+      if (c != null) m[String(c)] = d.id;
+    });
+    return m;
+  },
+  ts: () => FieldValue.serverTimestamp(),
+};
+
+exports.catalogSave = onCall(
+    {region: "us-central1", maxInstances: 20, timeoutSeconds: 30},
+    async (request) => {
+      try {
+        return await catalogSave(_catEnv, request.data || {});
+      } catch (e) {
+        if (e && e.code === "invalid-argument") {
+          throw new HttpsError("invalid-argument", String(e.message || "bad"));
+        }
+        console.error("catalogSave", e);
+        throw new HttpsError("internal", "save-failed");
+      }
+    },
+);
