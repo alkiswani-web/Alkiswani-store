@@ -810,8 +810,10 @@ function opts(p){
   }
   const qm=(p.ownColorQty&&typeof p.ownColorQty==='object')?p.ownColorQty:{},size=k==='size',im=OWN[p.id]||{};
   const lbl=n=>{const l=size?((p.sizeLabels||{})[String(n)]):null;return (l!=null&&String(l).trim())?String(l).trim():String(n);};
-  const L=Object.keys(qm).map(Number).filter(n=>n>0).map(n=>{const q=qm[String(n)],st=q==null?null:Math.max(0,Number(q)||0);
-    return {key:'own__'+p.id+'__'+n,num:n,tag:lbl(n),name:(size?'قياس ':'لون ')+lbl(n),img:size?'':(im[String(n)]||''),hex:'',stock:null,out:false};});
+  // الحالة اللي الإدارة علّمتها: «متوقّف» ما بيظهر، «خلص» بيبيّن خلص — الكمية لحالها ما بتوقّف
+  const ost=(p.ownColorSt&&typeof p.ownColorSt==='object')?p.ownColorSt:{};
+  const L=Object.keys(qm).map(Number).filter(n=>n>0&&ost[String(n)]!=='retired').map(n=>{
+    return {key:'own__'+p.id+'__'+n,num:n,tag:lbl(n),name:(size?'قياس ':'لون ')+lbl(n),img:size?'':(im[String(n)]||''),hex:'',stock:null,out:ost[String(n)]==='out'};});
   const v=x=>{const f=parseFloat(String(x.tag).replace('٫','.'));return isNaN(f)?1e9+x.num:f;};
   return L.sort((a,b)=>size?(v(a)-v(b)||a.num-b.num):a.num-b.num);
 }
@@ -1272,8 +1274,10 @@ async function reserveIn(tx,XL,P){
     const h=Math.max(0,q),need=P.prdNeed[id];
     if(h<need){const x=XL.find(z=>z.pid===id);short.push({pid:id,prd:true,name:(x&&x.name)||'',have:h});return;}
     if(PRDW){upd.push([prdRefs[i],{stockQty:q-need}]);res.prd[id]=need;PRDTRY=true;}});
-  os.forEach((sn,i)=>{const id=P.ownIds[i],qm=(sn.exists&&sn.data().ownColorQty)||{},u={};
+  os.forEach((sn,i)=>{const id=P.ownIds[i],qm=(sn.exists&&sn.data().ownColorQty)||{},ost=(sn.exists&&sn.data().ownColorSt)||{},u={};
     XL.filter(x=>x.pid===id).forEach(x=>x.colorNumbers.forEach(c=>{const have=qm[String(c.num)];
+      // الإدارة علّمته «خلص» أو «متوقّف» من بعد ما انفتحت الصفحة
+      if(ost[String(c.num)]==='out'||ost[String(c.num)]==='retired'){short.push({pid:id,num:c.num,name:(x.name?x.name+' ':'')+'لون '+c.num,have:0});return;}
       if(have==null)return;
       const h=Number(have)||0;
       u['ownColorQty.'+c.num]=h-c.qty;res.own[id+'|'+c.num]=c.qty;}));
@@ -1456,9 +1460,12 @@ async function reserveDelta(tx,oldRes,XL){
     if(n>q+o&&n>o){const x=XL.find(z=>z.pid===id);short.push({pid:id,prd:true,name:(x&&x.name)||'',have:Math.max(0,q+o)});return;}
     if(!PRDW){if(o>0)res.prd[id]=o;return;}                   // بلا حجز: المحجوز قبل بيضل زي ما هو
     if(n!==o){upd.push([qRefs[i],{stockQty:q+o-n}]);PRDTRY=true;}if(n>0)res.prd[id]=n;});
-  pids.forEach((pid,i)=>{const qm=(ps[i].exists&&ps[i].data().ownColorQty)||{},u={};
+  pids.forEach((pid,i)=>{const qm=(ps[i].exists&&ps[i].data().ownColorQty)||{},ost=(ps[i].exists&&ps[i].data().ownColorSt)||{},u={};
     const keys=[...new Set([...Object.keys(need.own),...Object.keys(old.own)].filter(k=>k.split('|')[0]===pid))];
-    keys.forEach(k=>{const num=k.split('|')[1],have=qm[num];if(have==null)return;
+    keys.forEach(k=>{const num=k.split('|')[1],have=qm[num];
+      const o0=old.own[k]||0,n0=need.own[k]||0;
+      if(n0>o0&&(ost[num]==='out'||ost[num]==='retired')){short.push({pid,num:Number(num),name:'لون '+num,have:o0});return;}
+      if(have==null)return;
       const h=Number(have)||0,o=old.own[k]||0,n=need.own[k]||0;
       if(n!==o)u['ownColorQty.'+num]=h+o-n;if(n>0)res.own[k]=n;});
     if(Object.keys(u).length)upd.push([pRefs[i],u]);});

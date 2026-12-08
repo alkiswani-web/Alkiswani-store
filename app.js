@@ -3188,9 +3188,9 @@ async function _loadOwnImgs(pid,force){
 function _ownItems(pid){
   const p=_prodById(pid);if(!p)return[];
   const m=_ownImgs[pid]||{};
-  return _ownNums(p).map(n=>{const q=_ownQty(p,n),im=m[String(n)]||{};
+  return _ownNums(p).map(n=>{const q=_ownQty(p,n),im=m[String(n)]||{},ms=_ownSt(p,n);
     return {id:_ownKey(pid,n),pid,num:n,code:_cnTag(p,n),name:_cnWord(p)+' '+_cnTag(p,n),img:im.img||'',hex:im.hex||'',
-      status:(q!=null&&q<=0)?'out':'active',counted:q!=null,qty:q==null?0:q};});
+      status:ms!=='active'?ms:((q!=null&&q<=0)?'out':'active'),outAuto:ms==='active',counted:q!=null,qty:q==null?0:q};});
 }
 function _csSrc(){return _csPid?_ownItems(_csPid):_colorLib;}
 async function _csLoadFull(){
@@ -3662,6 +3662,9 @@ function _ownNums(p){
   return ns.sort((a,b)=>a-b);
 }
 function _ownQty(p,num){const v=_ownQtyMap(p)[String(num)];return v==null?null:(Number(v)||0);}
+// حالة رقم المنتج اللي الإدارة علّمتها بإيدها: 'out' (خلص مؤقتاً) أو 'retired' (متوقّف) — غيرها 'active'.
+// زي ألوان المكتبة: الكمية لما تصفّر ما بتوقّف الطلب، بس اللي الإدارة علّمته بيوقّف
+function _ownSt(p,num){const m=(p&&p.ownColorSt&&typeof p.ownColorSt==='object')?p.ownColorSt:{};const v=m[String(num)];return v==='out'||v==='retired'?v:'active';}
 // 📏 منتج بقياسات (زي السنارة): نفس محرّك الترقيم الخاص بالضبط — المخزون والطلب
 // والبيع المباشر والباركود — بس كل رقم داخلي إله اسم قياس («2.5 مم»). الرقم
 // الداخلي بيضل صحيح (1، 2، 3…) لأنّ «ownColorQty.2.5» بفايرستور بيصير مسار متداخل.
@@ -3724,15 +3727,18 @@ function _keepScroll(get,fn){
 // اللي بالسلّة، وإلا طلب 6 من لون رصيده صار 0 بيبيّن «سالب 6» وهو فعلياً 0
 function _cnGridHtml(codes,sel,fn,i,small,own,prod,back){
   const box=small?38:44;
-  if(own) return codes.map(n=>{
+  // المتوقّف ما بيظهر إلا لو مختار بطلب قائم
+  if(own) return codes.filter(n=>_ownSt(prod,n)!=='retired'||(sel[n]||0)>0).map(n=>{
     const q=sel[n]||0,on=q>0;
+    const ms=_ownSt(prod,n),dead=ms!=='active';             // الإدارة علّمته «خلص» أو «متوقّف»
     const stock=(prod&&_qtySee())?_ownQty(prod,n):null;      // null = ما انجرد (أو مش إدارة)، فما منحكي عنه
     const left=stock==null?null:stock+((back&&Number(back[n]))||0)-q;
     const dry=left!=null&&left<=0;
-    return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;${dry&&!on?'opacity:.58;':''}">
-      <button class="cnb own${on?' on':''}" onclick="${fn}(${i},${n},1)" style="${_cnIsSize(prod)?`min-width:${box}px;padding:0 7px;`:`width:${box}px;padding:0;`}height:${box}px;border-radius:10px;border:2px solid ${on?'#4D6E8A':dry?'#fca5a5':'#D8CFC2'};background:${on?'#4D6E8A':'#fff'};color:${on?'#fff':'#3A3833'};font-weight:900;font-size:${small?'0.76rem':'0.82rem'};cursor:pointer;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;white-space:nowrap;">${_clrEsc(_cnTag(prod,n))}</button>
-      ${left==null?'<div style="height:11px;"></div>'
-        :`<div style="font-size:0.6rem;font-weight:800;line-height:11px;height:11px;color:${left<=0?'#B5483A':left<=2?'#8F6420':'#2F6B45'};">${left<0?'سالب '+(-left):left===0?'خلص':'متوفر '+left}</div>`}
+    return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;${(dry||dead)&&!on?'opacity:.58;':''}">
+      <button class="cnb own${on?' on':''}" data-own="${n}" data-st="${ms}" onclick="${fn}(${i},${n},1)" style="position:relative;${_cnIsSize(prod)?`min-width:${box}px;padding:0 7px;`:`width:${box}px;padding:0;`}height:${box}px;border-radius:10px;border:2px solid ${on?'#4D6E8A':(dry||dead)?'#fca5a5':'#D8CFC2'};background:${on?'#4D6E8A':'#fff'};color:${on?'#fff':'#3A3833'};font-weight:900;font-size:${small?'0.76rem':'0.82rem'};cursor:pointer;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;white-space:nowrap;${dead&&!on?'text-decoration:line-through;':''}">${_clrEsc(_cnTag(prod,n))}${dead?`<span style="position:absolute;top:1px;left:1px;font-size:0.62rem;line-height:1;text-decoration:none;">${ms==='retired'?'⚫️':'🟡'}</span>`:''}</button>
+      ${dead&&left==null?`<div style="font-size:0.58rem;font-weight:800;line-height:11px;height:11px;color:#9C968D;">${ms==='retired'?'متوقّف':'خلص'}</div>`
+        :left==null?'<div style="height:11px;"></div>'
+        :`<div style="font-size:0.6rem;font-weight:800;line-height:11px;height:11px;color:${left<=0||dead?'#B5483A':left<=2?'#8F6420':'#2F6B45'};">${ms==='retired'?'متوقّف':left<0?'سالب '+(-left):left===0||ms==='out'?'خلص':'متوفر '+left}</div>`}
       ${on?`<div style="display:flex;align-items:center;gap:3px;">
         <button class="cnq" onclick="${fn}(${i},${n},-1)" style="width:17px;height:17px;border:none;background:#F6E1DC;color:#B5483A;border-radius:4px;cursor:pointer;font-weight:900;font-size:0.68rem;line-height:1;">−</button>
         <span class="cnqn" style="font-size:0.7rem;font-weight:800;color:#4D6E8A;min-width:11px;text-align:center;">${q}</span>
@@ -3784,6 +3790,7 @@ function _cnBlocked(num,cur,delta,own,prod,ctx){
   // بس اللون «المتوقّف» بيضل ممنوع. الكتالوج والطلبات ما بتمرق من هون.
   if(ctx&&ctx.pos){
     if(own){
+      if(_ownSt(prod,num)==='retired'){toast(`⚠️ ${_cnWord(prod)} ${_cnTag(prod,num)} متوقّف — اختار غيره`);return true;}
       const stock=prod?_ownQty(prod,num):null;if(stock==null)return false;
       const after=(Number(stock)||0)-others-(c0+delta);
       if(after<0)toast(`⚠️ ${_cnWord(prod)} ${_cnTag(prod,num)} صار بالسالب (${after})`);
@@ -3798,6 +3805,9 @@ function _cnBlocked(num,cur,delta,own,prod,ctx){
   }
   // 🧶 الطلب بيمشي حتى لو صار بالسالب — الإدارة بتعرف شو لازم تجيب. تنبيه للإدارة بس
   if(own){
+    const ms=_ownSt(prod,num);
+    if(ms==='retired'){toast(`⚠️ ${_cnWord(prod)} ${_cnTag(prod,num)} متوقّف — اختار غيره`);return true;}
+    if(ms==='out'&&!(held>0)){toast(`⚠️ ${_cnWord(prod)} ${_cnTag(prod,num)} خلص مؤقتاً — اختار غيره`);return true;}
     if(_qtySee()){const stock=prod?_ownQty(prod,num):null;
       if(stock!=null){const after=(Number(stock)||0)+held-(c0+delta);if(after<0)toast(`⚠️ ${_cnWord(prod)} ${_cnTag(prod,num)} رح يصير بالسالب (${after})`);}}
     return false;
@@ -4136,7 +4146,7 @@ function _stkLocalAfter(a){
 // كانت أجهزة الموظفات تحمّل المنتجات مرّة وحدة وتضل عليها لحد ما يسكّر التطبيق (أيام أحياناً):
 // كميات الألوان قديمة ⇒ بتبيع لون خلص (أرقام بالسالب) أو بتمنع لون رجع. هلّق الكميات بتتحدّث لحالها.
 let _prodLiveOn=false,_prodLiveUnsub=null;
-const _PROD_LIVE_F=['ownColorQty','stockQty','ownColorNumbers','hasColorNumbers','colorCodes','cnKind','sizeLabels'];
+const _PROD_LIVE_F=['ownColorQty','ownColorSt','stockQty','ownColorNumbers','hasColorNumbers','colorCodes','cnKind','sizeLabels'];
 function _prodLiveStart(){
   if(_prodLiveUnsub||typeof db==='undefined'||!db)return;
   try{
@@ -4631,9 +4641,9 @@ function _renderOwnLib(){
   const pid=_clrScope,p=_prodById(pid),list=document.getElementById('clrList');if(!list)return;
   if(!p){_clrScope='';return renderColorLib();}
   const items=_ownItems(pid);
-  const out=items.filter(c=>c.status==='out').length,noPic=items.filter(c=>!c.img).length;
+  const out=items.filter(c=>c.status==='out').length,ret=items.filter(c=>c.status==='retired').length,noPic=items.filter(c=>!c.img).length;
   const st=document.getElementById('clrHeadStats');
-  if(st) st.innerHTML=`${_cnIsSize(p)?'📏':'🔢'} <b>${_clrEsc(p.name)}</b> — ترقيمه الخاص · ${items.length} ${_cnIsSize(p)?'قياس':'لون'} · 🟡 ${out} خلص`+(noPic?` · 📷 ${noPic} بلا صورة`:'');
+  if(st) st.innerHTML=`${_cnIsSize(p)?'📏':'🔢'} <b>${_clrEsc(p.name)}</b> — ترقيمه الخاص · ${items.length} ${_cnIsSize(p)?'قياس':'لون'} · 🟡 ${out} خلص`+(ret?` · ⚫️ ${ret} متوقّف`:'')+(noPic?` · 📷 ${noPic} بلا صورة`:'');
   const tools=document.getElementById('clrTools');
   const BT=(fn,bg,fg,bd,t)=>`<button onclick="${fn}" style="padding:7px 12px;background:${bg};color:${fg};border:${bd};border-radius:9px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.78rem;font-weight:800;cursor:pointer;">${t}</button>`;
   if(tools) tools.innerHTML=BT(`clrCatalogLink('${pid}')`,'#3E8E5A','#fff','none','🔗 رابط الكتالوج للزباين')+BT(`openColorSheet('${pid}')`,'#6B5B95','#fff','none','🖼️ كل الألوان بصورة وحدة')
@@ -4641,15 +4651,20 @@ function _renderOwnLib(){
     +BT(`openProdStock('${pid}')`,'#EEF3F7','#3F5F7A','1.5px solid #D3DEE8','📦 وارد وصرف')
     +BT(`openReorder('${pid}')`,'#FBF5EA','#7A5A1E','1.5px solid #EBD3A8','🧾 طلبية للشركة');
   list.innerHTML=items.map(c=>{
-    const q=c.counted?c.qty:null,dry=c.status==='out';
-    return `<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px solid #E2DACF;border-radius:14px;margin-bottom:8px;background:#fff;${dry?'opacity:.7;':''}">
+    const q=c.counted?c.qty:null,dry=c.status==='out',ms=_ownSt(p,c.num);
+    const stLine=ms==='retired'?'⚫️ متوقّف — ما بيظهر بالطلبات ولا للزباين':ms==='out'?'🟡 خلص مؤقتاً — إنت علّمته':dry?`🟡 خلص${q!=null?' · '+q+' قطعة':''} — بينطلب عادي (بالسالب)`:(q!=null?`🟢 متوفّر · ${q} قطعة`:'🟢 متوفّر');
+    const stCol=ms==='retired'?'#66625B':(ms==='out'||dry)?'#B5483A':(q!=null&&q<=2?'#8F6420':'#3E8E5A');
+    const chips=['active','out','retired'].map(k=>{const v=CLR_ST[k],on=ms===k;
+      return `<button onclick="clrOwnSetStatus('${pid}',${c.num},'${k}')" data-ost="${k}" style="flex:1;min-width:0;padding:6px 4px;border:1.5px solid ${on?v.color:v.bd};background:${on?v.color:v.bg};color:${on?'#fff':v.color};border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.68rem;font-weight:800;cursor:pointer;white-space:nowrap;">${v.icon} ${k==='out'?'خلص':v.label}</button>`;}).join('');
+    return `<div data-orow="${c.num}" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px solid #E2DACF;border-radius:14px;margin-bottom:8px;background:${ms==='retired'?'#F7F3EE':'#fff'};${dry||ms==='retired'?'opacity:.78;':''}">
       <button onclick="clrOwnShoot('${pid}',${c.num})" title="صوّر" style="position:relative;width:64px;height:64px;border-radius:12px;border:1.5px solid rgba(0,0,0,.12);${c.img?`background-image:url('${c.img}');background-size:cover;background-position:center;`:'background:#F1ECE4;'}cursor:pointer;flex-shrink:0;padding:0;overflow:hidden;">
         <span style="position:absolute;bottom:3px;right:3px;background:rgba(255,255,255,.93);color:#22211F;border-radius:6px;padding:0 5px;font-size:0.8rem;font-weight:900;">${_clrEsc(c.code)}</span>
         ${c.img?'':'<span style="position:absolute;top:6px;left:0;right:0;text-align:center;font-size:1.2rem;opacity:.6;">📷</span>'}</button>
       <div style="flex:1;min-width:0;">
-        <div style="font-weight:900;font-size:0.92rem;color:#22211F;">${_clrEsc(c.name)}</div>
-        <div style="font-size:0.76rem;font-weight:800;color:${dry?'#B5483A':(q!=null&&q<=2?'#8F6420':'#3E8E5A')};">${dry?'🟡 خلص':(q!=null?`🟢 متوفّر · ${q} قطعة`:'🟢 متوفّر')}</div>
-        <div style="font-size:0.66rem;color:#9C968D;">${c.img?'اضغط الصورة لتبدّلها':'اضغط المربّع: صوّر أو اختار من المعرض'}</div>
+        <div style="font-weight:900;font-size:0.92rem;color:#22211F;${ms==='retired'?'text-decoration:line-through;':''}">${_clrEsc(c.name)}</div>
+        <div data-ostl style="font-size:0.74rem;font-weight:800;color:${stCol};">${stLine}</div>
+        <div style="display:flex;gap:5px;margin-top:6px;">${chips}</div>
+        <div style="font-size:0.64rem;color:#9C968D;margin-top:4px;">${c.img?'اضغط الصورة لتبدّلها':'اضغط المربّع: صوّر أو اختار من المعرض'}</div>
       </div></div>`;}).join('')||'<div style="padding:24px;text-align:center;color:#9C968D;">ما في أرقام لهالمنتج — ضيفها من تعديل المنتج</div>';
 }
 function clrOwnShoot(pid,num){
@@ -4671,7 +4686,18 @@ function clrOwnShoot(pid,num){
 async function clrOwnRephoto(pid){
   _csPid=pid;await _loadOwnImgs(pid);await _csLoadFull();openColorRephoto();
 }
-window.clrSetScope=clrSetScope;window.clrOwnShoot=clrOwnShoot;window.clrOwnRephoto=clrOwnRephoto;
+// 🟢/🟡/⚫️ حالة رقم بمنتج إله ترقيم خاص — زي ألوان المكتبة. «متوفّر» = بيمشي مع الكمية (لو صفّرت بينطلب بالسالب)
+async function clrOwnSetStatus(pid,num,status){
+  const p=_prodById(pid);if(!p||_ownSt(p,num)===status)return;
+  const F=firebase.firestore.FieldValue;
+  try{
+    await db.collection('operator_products').doc(pid).update({['ownColorSt.'+num]:status==='active'?F.delete():status});
+    _prdEach(pid,pr=>{const m=Object.assign({},pr.ownColorSt||{});if(status==='active')delete m[String(num)];else m[String(num)]=status;pr.ownColorSt=m;});
+    renderColorLib();
+    toast(`${CLR_ST[status].icon} ${_cnWord(p)} ${_cnTag(p,num)}: ${CLR_ST[status].label}`);
+  }catch(e){toast('❌ '+e.message);}
+}
+window.clrSetScope=clrSetScope;window.clrOwnShoot=clrOwnShoot;window.clrOwnRephoto=clrOwnRephoto;window.clrOwnSetStatus=clrOwnSetStatus;
 
 
 // ═══ طلبات ملغية ألوانها ما رجعت (من قبل التصليح) ═══
@@ -5795,7 +5821,7 @@ function _posProds(){return (_opProductsList||[]).filter(p=>p&&!p.isRawMaterial)
 function _posIsYarn(p){return !!(p&&p.hasColorNumbers);}
 function _posNums(p){
   if(!_posIsYarn(p))return [];
-  return _prodOwnColors(p)?_ownNums(p):_prodColorCodes(p).filter(n=>_clrSt(n)!=='retired');
+  return _prodOwnColors(p)?_ownNums(p).filter(n=>_ownSt(p,n)!=='retired'):_prodColorCodes(p).filter(n=>_clrSt(n)!=='retired');
 }
 // null يعني «ما انجرد» — ما منمنع البيع عليه، بس ما منعرض رقماً كذباً.
 // السالب رصيد حقيقي (انباع بالمباشر أكثر من المسجّل)
@@ -6922,7 +6948,7 @@ function _swapPaint(){
   const {s,p,out,inn}=_swap,F="font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;",free=!!_swap.free;
   const sold=free?[]:(s.colorNumbers||[]).filter(c=>(c.qty||0)>0);
   const nOut=Object.values(out).reduce((t,q)=>t+q,0),nIn=Object.values(inn).reduce((t,q)=>t+q,0);
-  const codes=_prodColorCodes(p).filter(n=>_prodOwnColors(p)||_clrSt(n)!=='retired');
+  const codes=_prodColorCodes(p).filter(n=>_prodOwnColors(p)?_ownSt(p,n)!=='retired':_clrSt(n)!=='retired');
   const B=(fn,t)=>`<button onclick="${fn}" style="width:30px;height:30px;border:1.5px solid #E2DACF;border-radius:8px;background:#fff;font-weight:900;cursor:pointer;">${t}</button>`;
   const st0=ov.firstElementChild?ov.firstElementChild.scrollTop:0;
   ov.innerHTML=`<div style="background:#fff;border-radius:18px 18px 0 0;width:100%;max-width:520px;max-height:92vh;overflow-y:auto;padding:14px 16px 16px;${F}">
@@ -7872,7 +7898,7 @@ window.pnClose=pnClose; window.pnFilter=pnFilter;
 const CB_STATE='color_bcast_state';   // آخر حالةٍ انبلّغت — منها منعرف شو تغيّر
 function _cbNums(p){
   if(!p||!p.hasColorNumbers) return [];
-  return _prodOwnColors(p)?_ownNums(p):_prodColorCodes(p).filter(n=>_clrSt(n)!=='retired');
+  return _prodOwnColors(p)?_ownNums(p).filter(n=>_ownSt(p,n)!=='retired'):_prodColorCodes(p).filter(n=>_clrSt(n)!=='retired');
 }
 // −1 يعني «ما انجرد» — ما منحسبه خالصاً ولا منبلّغ عنه
 function _cbQty(p,n){
@@ -9314,7 +9340,16 @@ async function _cnCheckCart(cart,held){
   await _ensureProds(lines.map(it=>it.id));
   try{if(lines.some(it=>!_prodOwnColors(_prodById(it.id))))await loadColorLibrary(true);}catch(e){}
   for(const it of lines){
-    if(_prodOwnColors(_prodById(it.id)))continue;
+    const pr=_prodById(it.id);
+    if(_prodOwnColors(pr)){
+      for(const cn of (it.colorNumbers||[])){
+        const ms=_ownSt(pr,cn.num);if(ms==='active')continue;
+        const h=Number((held.own||{})[it.id+'|'+cn.num])||0;
+        if((Number(cn.qty)||0)>h)
+          return `⚠️ ${pr.name||''} ${_cnWord(pr)} ${_cnTag(pr,cn.num)} ${ms==='retired'?'متوقّف':'خلص مؤقتاً'} — شيله من الطلب أو اختار غيره`;
+      }
+      continue;
+    }
     for(const cn of (it.colorNumbers||[])){
       const code=Number(cn.num)||0,c=_clr(code);if(!c)continue;
       const h=Number((held.lib||{})[code])||0;
