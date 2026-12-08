@@ -1657,7 +1657,7 @@ function shopCats(L){
 // موسم التشكيلة حسب الشهر (ما بتضل «شتوية» بالصيف)
 const season=()=>{const m=new Date().getMonth();return m===11||m<2?'تشكيلة الشتاء':m<5?'تشكيلة الربيع':m<8?'تشكيلة الصيف':'تشكيلة الخريف';};
 // كم لون صوف متوفّر فعلياً (من المكتبة) — مقرّب لتحت لأقرب 10؛ أقل من 20 ما منكتب رقم
-function yarnN(){if(!LIB)return 0;const n=LIB.filter(c=>c.code>0&&c.status!=='retired'&&c.status!=='out'&&!(c.counted===true&&(Number(c.qty)||0)<=0)).length;return n>=20?Math.floor(n/10)*10:0;}
+function yarnN(){if(!LIB)return 0;const n=LIB.filter(c=>c.code>0&&c.status!=='retired'&&!(c.status==='out'&&c.outAuto!==true)).length;return n>=20?Math.floor(n/10)*10:0;}
 function shopBanners(L,n){
   // بنرات الإدارة: صورة مرفوعة أو صورة منتج، والكبسة بتفتح منتج أو قسم أو كل المنتجات
   const C=Array.isArray(CFG.shopBanners)?CFG.shopBanners.filter(b=>b&&!b.off&&(b.img||(b.pid&&PR[b.pid])||(b.imgPid&&PR[b.imgPid]))):[];

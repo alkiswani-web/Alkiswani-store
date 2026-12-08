@@ -3190,7 +3190,8 @@ function _ownItems(pid){
   const m=_ownImgs[pid]||{};
   return _ownNums(p).map(n=>{const q=_ownQty(p,n),im=m[String(n)]||{},ms=_ownSt(p,n);
     return {id:_ownKey(pid,n),pid,num:n,code:_cnTag(p,n),name:_cnWord(p)+' '+_cnTag(p,n),img:im.img||'',hex:im.hex||'',
-      status:ms!=='active'?ms:((q!=null&&q<=0)?'out':'active'),outAuto:ms==='active',counted:q!=null,qty:q==null?0:q};});
+      // الحالة بس اللي الإدارة علّمتها — الكمية لما تصفّر بيضل «متوفّر» (بينطلب بالسالب)
+      status:ms,outAuto:false,counted:q!=null,qty:q==null?0:q};});
 }
 function _csSrc(){return _csPid?_ownItems(_csPid):_colorLib;}
 async function _csLoadFull(){
@@ -3238,9 +3239,8 @@ function _csPaintOpts(){
 function csSet(k,v){_csOpt[k]=v;_csPaintOpts();_csBuild();}
 function _csList(){
   return _csSrc().filter(c=>c.status!=='retired').filter(c=>{
-    if(_csOpt.which!=='avail')return true;
-    if(c.status==='out')return false;
-    return !(c.counted===true&&(Number(c.qty)||0)<=0);
+    // «المتوفّر بس» = غير اللي الإدارة علّمته «خلص» — الكمية صفر بتضل بتنطلب (بالسالب)
+    return _csOpt.which!=='avail'||c.status!=='out';
   });
 }
 function _csLoadImg(src){
@@ -3282,7 +3282,7 @@ async function _csBuild(){
       const im=pimg[i];
       if(im){const box=cw-16,sd=Math.min(im.width,im.height);
         x.drawImage(im,(im.width-sd)/2,(im.height-sd)/2,sd,sd,X+8,Y+8,box,box);}
-      const out=c.status==='out'||(c.counted===true&&(Number(c.qty)||0)<=0);
+      const out=c.status==='out';   // «خلص» بإيد الإدارة بس
       if(out){x.fillStyle='rgba(255,255,255,.55)';x.fillRect(X+8,Y+8,cw-16,cw-16);}
       x.restore();
       const R=Math.round(fB*1.05),bx=X+cw-8-R-6,by=Y+8+R+6;
@@ -3298,7 +3298,7 @@ async function _csBuild(){
         const q=c.counted===true?(Number(c.qty)||0):null,qy=ty+fQ+10;
         x.font=`800 ${fQ}px Tajawal, sans-serif`;
         if(out){x.fillStyle='#B5483A';x.fillText('خلص',X+cw-14,qy);}
-        else if(q!=null){x.fillStyle=q<=2?'#8F6420':'#3E8E5A';x.fillText(`متوفّر ${q} قطعة`,X+cw-14,qy);}
+        else if(q!=null&&q>0){x.fillStyle=q<=2?'#8F6420':'#3E8E5A';x.fillText(`متوفّر ${q} قطعة`,X+cw-14,qy);}
         else{x.fillStyle='#3E8E5A';x.fillText('متوفّر',X+cw-14,qy);}
       }
     });
@@ -3836,25 +3836,14 @@ function _cnMapOf(products){
   return m;
 }
 async function _applyColorStock(delta,meta){return _applyStockDirect({lib:delta||{}},meta);}
-// «خلص» تلقائي عند الصفر، ورجوعٌ تلقائي عند الوارد — لكن فقط لما كان
-// التعليم تلقائياً. اللون اللي علّمتَه «خلص» بيدك يظلّ كما علّمتَه.
+// 🟢 ما في «خلص» تلقائي: الكمية لما تصفّر اللون بيضل «متوفّر» وبينطلب (بيصير بالسالب) — «خلص» و«متوقّف»
+// بس بإيد الإدارة. أي لون كان انعلّم «خلص» تلقائياً من قبل بيرجع «متوفّر» (مرّة وحدة، أول ما تنفتح المكتبة).
+// اللون اللي علّمتَه «خلص» أو «متوقّف» بإيدك بيضلّ كما علّمتَه.
 async function _autoColorStatus(){
   await loadColorLibrary(true);
   const batch=db.batch();let n=0;
   _colorLib.forEach(c=>{
-    if(c.status==='retired') return;
-    const ref=db.collection('color_library').doc(c.id);
-    // لون ما انعدّ وانعلّم «خلص» تلقائياً = تعليمٌ على غير أساس، نرجّعه.
-    // (كان الترحيل يكتب كمية صفر، فيقرأها البرنامج «خالص» ويقفل كل الألوان.)
-    if(c.counted!==true){
-      if(c.status==='out'&&c.outAuto===true){batch.update(ref,{status:'active',outAuto:false});n++;}
-      return;
-    }
-    const q=Number(c.qty);
-    if(!isFinite(q)) return;
-    // الرصيد السالب (بيع مباشر أكثر من المسجّل) بيضل زي ما هو لحدّ الجرد أو الوارد
-    if(q<=0&&c.status!=='out'){batch.update(ref,{status:'out',outAuto:true});n++;}
-    else if(q>0&&c.status==='out'&&c.outAuto===true){batch.update(ref,{status:'active',outAuto:false});n++;}
+    if(c.status==='out'&&c.outAuto===true){batch.update(db.collection('color_library').doc(c.id),{status:'active',outAuto:false});n++;}
   });
   if(n){try{await batch.commit();_colorLibLoaded=false;}catch(e){}}
 }
@@ -4651,9 +4640,10 @@ function _renderOwnLib(){
     +BT(`openProdStock('${pid}')`,'#EEF3F7','#3F5F7A','1.5px solid #D3DEE8','📦 وارد وصرف')
     +BT(`openReorder('${pid}')`,'#FBF5EA','#7A5A1E','1.5px solid #EBD3A8','🧾 طلبية للشركة');
   list.innerHTML=items.map(c=>{
-    const q=c.counted?c.qty:null,dry=c.status==='out',ms=_ownSt(p,c.num);
-    const stLine=ms==='retired'?'⚫️ متوقّف — ما بيظهر بالطلبات ولا للزباين':ms==='out'?'🟡 خلص مؤقتاً — إنت علّمته':dry?`🟡 خلص${q!=null?' · '+q+' قطعة':''} — بينطلب عادي (بالسالب)`:(q!=null?`🟢 متوفّر · ${q} قطعة`:'🟢 متوفّر');
-    const stCol=ms==='retired'?'#66625B':(ms==='out'||dry)?'#B5483A':(q!=null&&q<=2?'#8F6420':'#3E8E5A');
+    const q=c.counted?c.qty:null,ms=_ownSt(p,c.num),dry=ms==='out';
+    const stLine=ms==='retired'?'⚫️ متوقّف — ما بيظهر بالطلبات ولا للزباين':ms==='out'?'🟡 خلص مؤقتاً — ما بينطلب لحد ما ترجّعه':
+      q==null?'🟢 متوفّر':q<0?`🟢 متوفّر · بالسالب ${-q}`:`🟢 متوفّر · ${q} قطعة`;
+    const stCol=ms==='retired'?'#66625B':ms==='out'?'#B5483A':(q!=null&&q<=0)?'#B5483A':(q!=null&&q<=2?'#8F6420':'#3E8E5A');
     const chips=['active','out','retired'].map(k=>{const v=CLR_ST[k],on=ms===k;
       return `<button onclick="clrOwnSetStatus('${pid}',${c.num},'${k}')" data-ost="${k}" style="flex:1;min-width:0;padding:6px 4px;border:1.5px solid ${on?v.color:v.bd};background:${on?v.color:v.bg};color:${on?'#fff':v.color};border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.68rem;font-weight:800;cursor:pointer;white-space:nowrap;">${v.icon} ${k==='out'?'خلص':v.label}</button>`;}).join('');
     return `<div data-orow="${c.num}" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px solid #E2DACF;border-radius:14px;margin-bottom:8px;background:${ms==='retired'?'#F7F3EE':'#fff'};${dry||ms==='retired'?'opacity:.78;':''}">
@@ -14588,6 +14578,7 @@ function _rwState(w){
   }
   const p=_rw.pr[w.pid];if(p===undefined)return 'out';if(!p)return 'gone';
   const m=_ownQtyMap(p);if(!(String(w.num) in m))return 'gone';
+  const ms=_ownSt(p,w.num);if(ms==='retired')return 'gone';if(ms==='out')return 'out';
   const q=_ownQty(p,w.num);return q==null||q>0?'back':'out';
 }
 function _rwSplit(){const o={back:[],out:[],gone:[]};_rw.list.forEach(w=>o[_rwState(w)].push(w));return o;}
