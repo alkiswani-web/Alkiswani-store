@@ -1328,9 +1328,10 @@ function watchMine(){
   if(!db)return;
   MINE.forEach(m=>{
     if(TRK[m.id])return;TRK[m.id]={};
+    // srv = الجواب من السيرفر (مش من ذاكرة الموبايل) — «مش موجود» بس منه بنصدّقه
     TRK[m.id].unsub=db.collection('catalog_requests').doc(m.id).onSnapshot(d=>{
-      const t=TRK[m.id];t.req=d.exists?d.data():null;t.loaded=true;
-      if(t.req&&t.req.orderId&&!t.osub)t.osub=db.collection('employee_orders').doc(t.req.orderId).onSnapshot(o=>{t.order=o.exists?o.data():null;paintMine();},()=>{});
+      const t=TRK[m.id];t.req=d.exists?d.data():null;t.loaded=true;t.srv=!(d.metadata&&d.metadata.fromCache);
+      if(t.req&&t.req.orderId&&!t.osub)t.osub=db.collection('employee_orders').doc(t.req.orderId).onSnapshot(o=>{t.order=o.exists?o.data():null;t.oSrv=!(o.metadata&&o.metadata.fromCache);paintMine();},()=>{});
       paintMine();},()=>{TRK[m.id].loaded=true;});
   });
 }
@@ -1339,7 +1340,9 @@ function stateOf(m){
   const t=TRK[m.id]||{},v=t.req;if(!v)return null;
   if(v.status==='dismissed')return {l:'❌ انلغى',c:'x',step:0,end:true};
   if(v.status==='new')return {l:'🕐 وصل — رح نتواصل معك',c:'p',step:1,edit:'req'};
-  const o=t.order;if(!o)return {l:'🕐 جديد',c:'p',step:1};
+  const o=t.order;
+  if(!o&&v.orderId&&t.oSrv)return null;   // 🗑 الطلب انحذف نهائياً من الإدارة ⇒ ما بيظهر
+  if(!o)return {l:'🕐 جديد',c:'p',step:1};
   const st=o.status;
   if(st==='pending')return {l:'🕐 جديد',c:'p',step:1,edit:'order'};
   if(st==='preparing')return {l:'🧶 قيد التجهيز',step:2};
@@ -1350,7 +1353,15 @@ function stateOf(m){
   if(['cancelled','returned','refused'].includes(st))return {l:'❌ انلغى',c:'x',step:0,end:true};
   return {l:'🕐 جديد',c:'p',step:1};
 }
+// 🗑 طلب انحذف نهائياً (هو أو طلب الموظفين اللي صار منه) ⇒ بينشال من «طلباتي» على الموبايل
+function pruneMine(){
+  const gone=new Set(MINE.filter(m=>{const t=TRK[m.id];return t&&t.loaded&&((!t.req&&t.srv)||(t.req&&t.req.status!=='new'&&t.req.orderId&&t.oSrv&&!t.order));}).map(m=>m.id));
+  if(!gone.size)return;
+  MINE=MINE.filter(m=>!gone.has(m.id)&&!gone.has(m.parent));LS.set('_clrMine',MINE);
+  gone.forEach(id=>{const t=TRK[id];if(t){try{t.unsub&&t.unsub();t.osub&&t.osub();}catch(e){}}});
+}
 function paintMine(){
+  pruneMine();
   const box=$('#mine');if(!box)return;
   if(view!=='home'){box.hidden=true;return;}
   const now=Date.now();
