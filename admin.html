@@ -27,7 +27,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-<script defer src="app.js?v465"></script>
+<script defer src="app.js?v466"></script>
 
 <!-- الخطوط لا تحجب الرسم: تُحمَّل كـprint ثم تُفعَّل عند الجهوز.
      كان وسم stylesheet عادياً يمنع أول رسم حتى تعود رحلة شبكة خارجية. -->
@@ -1428,6 +1428,7 @@ input,select,textarea{min-width:0;}
 .oc-memo.warn{background:#F6E1DC;color:#7E3328;}
 /* 🧶 ناقص للطلب + «شو لازم تجيب» (للإدارة بس) */
 .oc-memo.short{background:#FCEFD9;color:#6B4210;border:1px solid #F0D6A8;}
+.oc-memo.cat{background:#EEF5EF;color:#2F6B45;border:1px solid #CFE3D4;}
 .oc-memo.short b{color:#8A3B12;}
 .sh-slot:empty{display:none;}
 .sh-ban{display:flex;align-items:center;gap:10px;margin:4px 0 12px;padding:12px 14px;border-radius:18px;background:#FCEFD9;border:1px solid #F0D6A8;color:#6B4210;font-size:.82rem;font-weight:700;font-family:inherit;width:100%;text-align:right;cursor:pointer;}
@@ -3105,6 +3106,7 @@ input,select,textarea{min-width:0;}
         <button onclick="openPos()" style="width:100%;margin-bottom:8px;padding:16px;background:linear-gradient(135deg,#2F6B45,#4C9A68);color:#fff;border:none;border-radius:14px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:1rem;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(47,107,69,.25);">🏬 المعرض — بيع لزبون</button>
         <button onclick="openPosLog()" style="width:100%;margin-bottom:14px;padding:11px;background:#fff;color:#2F6B45;border:1.5px solid #CFE3D4;border-radius:12px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.85rem;font-weight:800;cursor:pointer;">📒 سجلّ المعرض والإرجاع</button>
         <button onclick="openShowroomSettings()" style="width:100%;margin-bottom:14px;padding:11px;background:#FBF5EA;color:#7A5A1E;border:1.5px solid #EBD3A8;border-radius:12px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.86rem;font-weight:800;cursor:pointer;">🏬 إعدادات المعرض — تقسيم الربح على متجرين</button>
+        <button onclick="openCatalogSplitSettings()" style="width:100%;margin:-6px 0 14px;padding:11px;background:#EEF5EF;color:#2F6B45;border:1.5px solid #CFE3D4;border-radius:12px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.86rem;font-weight:800;cursor:pointer;">🛒 الكتالوج — ربح الطلبات بالنص على متجرين</button>
         <button onclick="openSwapFree()" style="width:100%;margin:-6px 0 14px;padding:11px;background:#faf5ff;color:#5E4F86;border:1.5px solid #DDD8EC;border-radius:12px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.85rem;font-weight:800;cursor:pointer;">🔄 تبديل ألوان — بلا ما تدوّر على البيعة</button>
         <div class="form-card" style="margin-bottom:14px;">
           <div style="font-size:0.9rem;font-weight:700;color:var(--green-dark);margin-bottom:14px;">🛒 تسجيل مبيعة جديدة</div>
