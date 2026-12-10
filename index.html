@@ -811,9 +811,9 @@ function opts(p){
     return L.map(c=>{
       // 🧶 الزبون ما بيشوف كميات، وبيقدر يطلب حتى لو الكمية خلصت (بتصير بالسالب عند الإدارة).
       // «خلص» بس لما الإدارة علّمته بإيدها (مش التلقائي لما الكمية تصفّر). 🔁 والمعلّم «خلص» بيمشي مع الكمية:
-      // بيرجع متوفّر مع الوارد (الكمية فوق اللي كانت)، وبيرجع خلص لما تخلص
+      // في كمية ⇒ متوفّر، خلصت ⇒ خلص
       const q=Number(c.qty)||0,cy=c.outCycle===true&&c.counted===true;
-      const out=cy?(c.status==='out'?q<=(c.outBase==null?0:(Number(c.outBase)||0)):q<=0):(c.status==='out'&&c.outAuto!==true);
+      const out=cy?q<=0:(c.status==='out'&&c.outAuto!==true);
       return {key:c.id,num:c.code,tag:String(c.code),name:c.name||('لون '+c.code),img:c.img||'',hex:c.hex||'',stock:null,out,
         // 🏬 كميته صفر (أو أقل) بس بينطلب: «قريباً بالمعرض» — توصيل عادي
         soon:!out&&c.counted===true&&q<=0};});
@@ -826,7 +826,7 @@ function opts(p){
   const L=Object.keys(qm).map(Number).filter(n=>n>0&&ost[String(n)]!=='retired').map(n=>{
     const k=String(n),q=qm[k],st=ost[k];
     // 🔁 المعلّم «خلص» بيمشي مع الكمية (زي المكتبة)
-    const out=(k in cyc&&q!=null)?(st==='out'?(Number(q)||0)<=(Number(cyc[k])||0):(Number(q)||0)<=0):st==='out';
+    const out=(k in cyc&&q!=null)?(Number(q)||0)<=0:st==='out';
     return {key:'own__'+p.id+'__'+n,num:n,tag:lbl(n),name:(size?'قياس ':'لون ')+lbl(n),img:size?'':(im[String(n)]||''),hex:'',stock:null,out,soon:!out&&q!=null&&(Number(q)||0)<=0};});
   const v=x=>{const f=parseFloat(String(x.tag).replace('٫','.'));return isNaN(f)?1e9+x.num:f;};
   return L.sort((a,b)=>size?(v(a)-v(b)||a.num-b.num):a.num-b.num);
