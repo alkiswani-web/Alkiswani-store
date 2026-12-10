@@ -29659,6 +29659,17 @@ function _szHubPaint(){
 
 // ── كشف المتجر ──
 let _szLed={id:'',lines:[],name:''};
+// ليش «تكلفة الطلب» طالعة لحالها: الكشف بيعدّ بس طلبات «قيد التوصيل / تم التسليم» لهالمتجر بالفترة
+function _szCostWhy(o,oid,stName){
+  if(!o)return {gone:true,why:'الطلب انحذف — بس سعر القطعة لسّا مسجّل على المتجر'};
+  const num=o.orderNum||String(oid).slice(-5).toUpperCase();
+  const pg=o.pageName||o.storeName||o.source||'الموقع الإلكتروني';
+  if(pg!==stName)return {id:oid,num,why:`الطلب صار لـ«${pg}» — سعر القطعة لسّا على هالمتجر`};
+  if(o.status==='delivered'||o.status==='delivering')
+    return {id:oid,num,why:`الطلب «${_empSt(o.status).label}» بس برّا فترة الكشف${o.deliveredDate?' ('+_szD(o.deliveredDate)+')':''}`};
+  if(_CN_DEAD.includes(o.status))return {id:oid,num,why:`الطلب «${_empSt(o.status).label}» — بس سعر القطعة لسّا مسجّل على المتجر`};
+  return {id:oid,num,why:`الطلب هلّق «${_empSt(o.status).label}» — بيرجع لسطر الطلب لما يصير قيد التوصيل أو يتسلّم`};
+}
 async function openStoreLedger(id){
   const st=(_opAllStoresList||[]).find(s=>s.id===id)||(_opStoresList||[]).find(s=>s.id===id);
   if(!st){toast('❌ المتجر مش موجود');return;}
@@ -29701,6 +29712,20 @@ async function openStoreLedger(id){
       L.push({k:'w',d:w.date||'',v:-(Number(w.amount)||0),note:w.notes||''});});
     mine(rSnap).filter(r=>_srIn(id,r)).forEach(r=>{L.push({k:'r',d:r.date||'',v:-(Number(r.totalCost)||0),num:r.orderNum||''});});
   }catch(e){_szOpen('szLed',`<div class="szTop"><h2>${_clrEsc(st.name)}</h2><button class="szX" onclick="_szClose('szLed')">✕</button></div><div class="szCard">❌ ما قدرنا نحمّل الكشف — ${_clrEsc(e.message||'')}</div>`);return;}
+  // 📦 «تكلفة طلب» لحالها = سعر القطعة انسجّل بس طلبها مش بين طلبات الكشف. منجيب الطلب نفسه
+  // (رقمه وحالته هلّق) عشان يبيّن ليش: عالق/مؤجّل/رجع لورا، صار لمتجر تاني، برّا الفترة، أو انحذف
+  try{
+    const cIds=[...new Set(L.filter(l=>l.k==='c'&&l.ord).map(l=>l.ord))].slice(0,80);
+    if(cIds.length){
+      const mem=[...(_opOrdersAllData||[]),...((typeof _empOrdersAllData!=='undefined'&&_empOrdersAllData)||[])];
+      const info={};
+      await Promise.all(cIds.map(async oid=>{
+        const m=mem.find(o=>o.id===oid);if(m){info[oid]=m;return;}
+        try{const s=await db.collection('employee_orders').doc(oid).get();info[oid]=s.exists?{id:oid,...s.data()}:null;}catch(e){}
+      }));
+      L.forEach(l=>{if(l.k!=='c'||!l.ord||!(l.ord in info))return;l.o=_szCostWhy(info[l.ord],l.ord,st.name);});
+    }
+  }catch(e){}
   const open=_srOpening(id);
   if(Math.abs(open)>0.009)L.push({k:'x',d:_srFrom(id),v:open});
   L.sort((a,b)=>String(a.d).localeCompare(String(b.d))||(a.k==='x'?-1:b.k==='x'?1:0));
@@ -29715,7 +29740,8 @@ async function openStoreLedger(id){
     if(l.k==='sr')return `<div class="szLn"><span class="szIc" style="background:rgba(226,196,131,.13)">🏬</span><div class="t"><b>ربح المعرض · ${_clrEsc(l.name)}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · نصّ ربح البيعة إله</small><div class="szTrio szN"><span>البيع <b>${_szF(l.sale)}</b></span><span>سعر المعرض <b>${_szF(l.price)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='s')return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">🧾</span><div class="t"><b>بيع مباشر${l.name?' · '+_clrEsc(l.name):''}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · ${l.qty>1?l.qty+' × '+_szF(l.unit)+' · ':''}المتجر اشترى منك، فصار عليه</small>
       <button onclick="szDelSale('${l.rid}','${id}')" style="margin-top:6px;border:1px solid rgba(242,164,155,.35);background:#3a1c19;color:#f2a49b;border-radius:9px;padding:4px 10px;font-family:IBM Plex Sans Arabic,Tajawal,sans-serif;font-size:.74rem;font-weight:800;cursor:pointer">🗑 احذف البيعة</button></div>${amt}</div>`;
-    if(l.k==='c')return `<div class="szLn"><span class="szIc" style="background:rgba(242,196,107,.13)">📦</span><div class="t"><b>تكلفة طلب${l.name?' · '+_clrEsc(l.name):''}</b><small>${_szD(l.d)} · طلب مش ضمن طلبات الكشف (عالق أو تغيّر)</small></div>${amt}</div>`;
+    if(l.k==='c'){const o=l.o,go=o&&o.id&&!o.gone;
+      return `<div class="szLn"${go?` role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(o.id)}')" style="cursor:pointer"`:''}><span class="szIc" style="background:rgba(242,196,107,.13)">📦</span><div class="t"><b>تكلفة طلب${o&&o.num?' <span class="szN">#'+_clrEsc(o.num)+'</span>':''}${l.name?' · '+_clrEsc(l.name):''}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · ${o?_clrEsc(o.why):'طلب مش ضمن طلبات الكشف (عالق أو تغيّر)'}</small>${go?'<small style="color:#E2C483;font-weight:800">اكبس لتفتح الطلب ←</small>':''}</div>${amt}</div>`;}
     if(l.k==='p')return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">💳</span><div class="t"><b>دفعة · ${l.dir==='out'?'دفعتلهم':'قبضت منهم'}</b><small>${_szD(l.d)}${l.note?' · '+_clrEsc(l.note):''}</small></div>${amt}</div>`;
     if(l.k==='w')return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">💳</span><div class="t"><b>دفعة · سحب من كاشك</b><small>${_szD(l.d)}${l.note?' · '+_clrEsc(l.note):''}</small></div>${amt}</div>`;
     if(l.k==='r')return `<div class="szLn"><span class="szIc" style="background:rgba(242,164,155,.13)">↩️</span><div class="t"><b>قيد مرتجع قديم${l.num?' #'+_clrEsc(l.num):''}</b><small>${_szD(l.d)}</small></div>${amt}</div>`;
@@ -29749,7 +29775,7 @@ function _szText(){
     if(l.k==='o'&&l.sf)return `${d}  طلب #${l.num} (طلّعتوه): ${_szF(l.cost)} عليكم`;
     if(l.k==='sr')return `${d}  ربح المعرض (${l.name}): ${_szF(l.v)} إلكم`;
     if(l.k==='o')return `${d}  طلب #${l.num}: ربحكم ${_szF(l.v)}`;
-    if(l.k==='s'||l.k==='c')return `${d}  ${l.k==='s'?'مواد خام':'تكلفة طلب'}${l.name?' ('+l.name+')':''}: ${_szF(-l.v)} عليكم`;
+    if(l.k==='s'||l.k==='c')return `${d}  ${l.k==='s'?'مواد خام':'تكلفة طلب'+(l.o&&l.o.num?' #'+l.o.num:'')}${l.name?' ('+l.name+')':''}: ${_szF(-l.v)} عليكم`;
     if(l.k==='p')return `${d}  دفعة ${l.dir==='out'?'إلكم':'منكم'}: ${_szF(Math.abs(l.v))}`;
     if(l.k==='w')return `${d}  دفعة إلكم: ${_szF(-l.v)}`;
     if(l.k==='r')return `${d}  مرتجع: ${_szF(-l.v)}`;
