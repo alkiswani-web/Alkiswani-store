@@ -3052,6 +3052,7 @@ function _startColorLibLive(){
       _cnLiveRefresh();
       _posLiveRefresh();
       _shortLive();
+      _cycleKick();
     },()=>{});
   }catch(e){}
 }
@@ -3078,11 +3079,19 @@ function _cnLiveRefresh(){
 }
 function _clr(code){return _colorLibMap[Number(code)]||null;}
 function _clrName(code){const c=_clr(code);return (c&&c.name)?c.name:('لون '+code);}
-function _clrSt(code){const c=_clr(code);return (c&&c.status)||'active';}
+// 🔁 «خلص» بيمشي مع الكمية (outCycle): الإدارة علّمته «خلص» ⇒ بيضل خلص لحد ما ينضاف وارد (الكمية تطلع فوق
+// outBase)، وبعدها متوفّر لحد ما تخلص الكمية (صفر أو أقل) فبيرجع «خلص». null = اللون مش بهالنظام
+function _clrCycleOut(c){
+  if(!c||c.outCycle!==true||c.counted!==true||c.status==='retired')return null;
+  const q=Number(c.qty)||0;
+  if(c.status==='out')return q<=(c.outBase==null?0:(Number(c.outBase)||0));
+  return q<=0;
+}
+function _clrSt(code){const c=_clr(code);if(!c)return 'active';const y=_clrCycleOut(c);if(y!==null)return y?'out':'active';return c.status||'active';}
 // 👁 كميات الألوان والمنتجات بتبيّن للإدارة بس — الموظفين والزباين ما بيشوفوا أرقام
 function _qtySee(){return !!_currentAdminUser;}
 // «خلص» إيدوي (الإدارة علّمته) — غير «خلص» التلقائي لما الكمية تصفّر، اللي ما بيوقّف الطلب
-function _clrManualOut(c){return !!c&&c.status==='out'&&c.outAuto!==true;}
+function _clrManualOut(c){if(!c)return false;const y=_clrCycleOut(c);if(y!==null)return y;return c.status==='out'&&c.outAuto!==true;}
 function _clrIsLow(c){const q=Number(c.qty),l=Number(c.lowAt)||0;return c&&c.counted===true&&l>0&&isFinite(q)&&q>0&&q<=l;}
 // الكمية المتوفّرة تحت اسم اللون. اللون اللي ما انجرد ما منكتبله صفر —
 // صفرٌ يعني عدّيتَه ولقيتَه خالصاً، لا «لسا ما عدّيته».
@@ -3664,7 +3673,20 @@ function _ownNums(p){
 function _ownQty(p,num){const v=_ownQtyMap(p)[String(num)];return v==null?null:(Number(v)||0);}
 // حالة رقم المنتج اللي الإدارة علّمتها بإيدها: 'out' (خلص مؤقتاً) أو 'retired' (متوقّف) — غيرها 'active'.
 // زي ألوان المكتبة: الكمية لما تصفّر ما بتوقّف الطلب، بس اللي الإدارة علّمته بيوقّف
-function _ownSt(p,num){const m=(p&&p.ownColorSt&&typeof p.ownColorSt==='object')?p.ownColorSt:{};const v=m[String(num)];return v==='out'||v==='retired'?v:'active';}
+function _ownSt(p,num){const m=(p&&p.ownColorSt&&typeof p.ownColorSt==='object')?p.ownColorSt:{};const v=m[String(num)];
+  if(v==='retired')return 'retired';
+  const y=_ownCycleOut(p,num);if(y!==null)return y?'out':'active';
+  return v==='out'?'out':'active';}
+// 🔁 نفس «خلص» اللي بيمشي مع الكمية لأرقام المنتج: ownColorCycle = {رقم: الكمية وقت ما صار خلص}
+function _ownCycleOut(p,num){
+  const cy=(p&&p.ownColorCycle&&typeof p.ownColorCycle==='object')?p.ownColorCycle:null;
+  if(!cy||!(String(num) in cy))return null;
+  const q=_ownQty(p,num);if(q==null)return null;
+  const st=((p.ownColorSt||{})[String(num)]);if(st==='retired')return null;
+  if(st==='out'){const b=Number(cy[String(num)]);return q<=(isFinite(b)?b:0);}
+  return q<=0;
+}
+const _ownInCycle=(p,num)=>!!(p&&p.ownColorCycle&&typeof p.ownColorCycle==='object'&&String(num) in p.ownColorCycle);
 // 📏 منتج بقياسات (زي السنارة): نفس محرّك الترقيم الخاص بالضبط — المخزون والطلب
 // والبيع المباشر والباركود — بس كل رقم داخلي إله اسم قياس («2.5 مم»). الرقم
 // الداخلي بيضل صحيح (1، 2، 3…) لأنّ «ownColorQty.2.5» بفايرستور بيصير مسار متداخل.
@@ -3846,6 +3868,35 @@ async function _autoColorStatus(){
     if(c.status==='out'&&c.outAuto===true){batch.update(db.collection('color_library').doc(c.id),{status:'active',outAuto:false});n++;}
   });
   if(n){try{await batch.commit();_colorLibLoaded=false;}catch(e){}}
+  await _cycleSync(true);
+}
+// 🔁 «خلص» اللي بيمشي مع الكمية: الحالة المحفوظة بتلحق الكمية (السيرفر والأجهزة القديمة بيقروا المحفوظ).
+// الشاشات أصلاً بتحسبها من الكمية (_clrCycleOut/_ownCycleOut) — فهاد بس عشان المحفوظ يطابق.
+// بنفس الحساب: خلص + الكمية طلعت فوق اللي كانت ⇒ متوفّر · متوفّر + الكمية صفّرت ⇒ خلص (ونحفظ الكمية وقتها)
+let _cyT=null;
+function _cycleKick(){clearTimeout(_cyT);_cyT=setTimeout(()=>{_cycleSync(false).catch(()=>{});},900);}
+async function _cycleSync(libFresh){
+  if(typeof db==='undefined'||!db||!(_currentAdminUser||_empCurrentUser))return 0;
+  const F=firebase.firestore.FieldValue,batch=db.batch();let n=0;
+  // المكتبة: بس لو قيمها حيّة (المستمع شغّال) أو لسّا محمّلة هلّق
+  if(libFresh||_clrUnsub)(_colorLib||[]).forEach(c=>{
+    if(c.outCycle!==true||c.counted!==true||c.status==='retired')return;
+    const q=Number(c.qty)||0,b=c.outBase==null?0:(Number(c.outBase)||0),ref=db.collection('color_library').doc(c.id);
+    if(c.status==='out'){if(q>b){batch.update(ref,{status:'active',outAuto:false});n++;}else if(q<b){batch.update(ref,{outBase:q});n++;}}
+    else if(q<=0){batch.update(ref,{status:'out',outAuto:false,outBase:q});n++;}
+  });
+  // أرقام المنتجات: بس لو المستمع المباشر شغّال (الكميات محدّثة)
+  if(_prodLiveOn){const seen=new Set();
+    [...(_opProductsList||[]),...(_empSharedProducts||[])].forEach(p=>{
+      if(!p||!p.id||seen.has(p.id))return;seen.add(p.id);
+      const cy=p.ownColorCycle;if(!cy||typeof cy!=='object')return;const u={};
+      Object.keys(cy).forEach(k=>{const q=_ownQty(p,k);if(q==null)return;const st=(p.ownColorSt||{})[k];if(st==='retired')return;
+        const b=Number(cy[k]),base=isFinite(b)?b:0;
+        if(st==='out'){if(q>base)u['ownColorSt.'+k]=F.delete();else if(q<base)u['ownColorCycle.'+k]=q;}
+        else if(q<=0){u['ownColorSt.'+k]='out';u['ownColorCycle.'+k]=q;}});
+      if(Object.keys(u).length){batch.update(db.collection('operator_products').doc(p.id),u);n++;}});}
+  if(n){try{await batch.commit();}catch(e){n=0;}}
+  return n;
 }
 // ما يحجزه الطلب من المخزون فعلاً = ألوانه ناقص ما رجع منها بإرجاع جزئي.
 // نُسجّل المُرجَع على الطلب (colorStockReturned) بدل ما نعدّل products —
@@ -4135,7 +4186,7 @@ function _stkLocalAfter(a){
 // كانت أجهزة الموظفات تحمّل المنتجات مرّة وحدة وتضل عليها لحد ما يسكّر التطبيق (أيام أحياناً):
 // كميات الألوان قديمة ⇒ بتبيع لون خلص (أرقام بالسالب) أو بتمنع لون رجع. هلّق الكميات بتتحدّث لحالها.
 let _prodLiveOn=false,_prodLiveUnsub=null;
-const _PROD_LIVE_F=['ownColorQty','ownColorSt','stockQty','ownColorNumbers','hasColorNumbers','colorCodes','cnKind','sizeLabels'];
+const _PROD_LIVE_F=['ownColorQty','ownColorSt','ownColorCycle','stockQty','ownColorNumbers','hasColorNumbers','colorCodes','cnKind','sizeLabels'];
 function _prodLiveStart(){
   if(_prodLiveUnsub||typeof db==='undefined'||!db)return;
   try{
@@ -4150,6 +4201,7 @@ function _prodLiveStart(){
       });
       _posLiveRefresh();
       _shortLive();
+      _cycleKick();
     },()=>{_prodLiveOn=false;_prodLiveUnsub=null;});
   }catch(e){_prodLiveOn=false;_prodLiveUnsub=null;}
 }
@@ -4640,11 +4692,11 @@ function _renderOwnLib(){
     +BT(`openProdStock('${pid}')`,'#EEF3F7','#3F5F7A','1.5px solid #D3DEE8','📦 وارد وصرف')
     +BT(`openReorder('${pid}')`,'#FBF5EA','#7A5A1E','1.5px solid #EBD3A8','🧾 طلبية للشركة');
   list.innerHTML=items.map(c=>{
-    const q=c.counted?c.qty:null,ms=_ownSt(p,c.num),dry=ms==='out';
-    const stLine=ms==='retired'?'⚫️ متوقّف — ما بيظهر بالطلبات ولا للزباين':ms==='out'?'🟡 خلص مؤقتاً — ما بينطلب لحد ما ترجّعه':
-      q==null?'🟢 متوفّر':q<0?`🟢 متوفّر · بالسالب ${-q}`:`🟢 متوفّر · ${q} قطعة`;
+    const q=c.counted?c.qty:null,ms=_ownSt(p,c.num),dry=ms==='out',cyc=_ownInCycle(p,c.num);
+    const stLine=ms==='retired'?'⚫️ متوقّف — ما بيظهر بالطلبات ولا للزباين':ms==='out'?(cyc?'🟡 خلص — بيرجع «متوفّر» لحاله أول ما تضيفه بالوارد':'🟡 خلص مؤقتاً — ما بينطلب لحد ما ترجّعه'):
+      (q==null?'🟢 متوفّر':q<0?`🟢 متوفّر · بالسالب ${-q}`:`🟢 متوفّر · ${q} قطعة`)+(cyc?' — لما تخلص بيرجع «خلص» لحاله 🔁':'');
     const stCol=ms==='retired'?'#66625B':ms==='out'?'#B5483A':(q!=null&&q<=0)?'#B5483A':(q!=null&&q<=2?'#8F6420':'#3E8E5A');
-    const chips=['active','out','retired'].map(k=>{const v=CLR_ST[k],on=ms===k;
+    const chips=['active','out','retired'].map(k=>{const v=CLR_ST[k],on=cyc?k==='out':ms===k;
       return `<button onclick="clrOwnSetStatus('${pid}',${c.num},'${k}')" data-ost="${k}" style="flex:1;min-width:0;padding:6px 4px;border:1.5px solid ${on?v.color:v.bd};background:${on?v.color:v.bg};color:${on?'#fff':v.color};border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.68rem;font-weight:800;cursor:pointer;white-space:nowrap;">${v.icon} ${k==='out'?'خلص':v.label}</button>`;}).join('');
     return `<div data-orow="${c.num}" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px solid #E2DACF;border-radius:14px;margin-bottom:8px;background:${ms==='retired'?'#F7F3EE':'#fff'};${dry||ms==='retired'?'opacity:.78;':''}">
       <button onclick="clrOwnShoot('${pid}',${c.num})" title="صوّر" style="position:relative;width:64px;height:64px;border-radius:12px;border:1.5px solid rgba(0,0,0,.12);${c.img?`background-image:url('${c.img}');background-size:cover;background-position:center;`:'background:#F1ECE4;'}cursor:pointer;flex-shrink:0;padding:0;overflow:hidden;">
@@ -4678,11 +4730,18 @@ async function clrOwnRephoto(pid){
 }
 // 🟢/🟡/⚫️ حالة رقم بمنتج إله ترقيم خاص — زي ألوان المكتبة. «متوفّر» = بيمشي مع الكمية (لو صفّرت بينطلب بالسالب)
 async function clrOwnSetStatus(pid,num,status){
-  const p=_prodById(pid);if(!p||_ownSt(p,num)===status)return;
-  const F=firebase.firestore.FieldValue;
+  const p=_prodById(pid);if(!p)return;
+  // نفس الحالة وما في «خلص بيمشي مع الكمية» نطلّعه منه ⇒ ما في شي نعمله
+  {const stored=((p.ownColorSt||{})[String(num)])||'active';if(stored===status&&(status==='out')===_ownInCycle(p,num))return;}
+  const F=firebase.firestore.FieldValue,k=String(num),q=_ownQty(p,num);
+  // 🔁 «خلص» بيمشي مع الكمية: بيرجع متوفّر لحاله مع الوارد، وبيرجع خلص لما تخلص
+  const u={['ownColorSt.'+k]:status==='active'?F.delete():status,['ownColorCycle.'+k]:status==='out'?(q==null?0:q):F.delete()};
   try{
-    await db.collection('operator_products').doc(pid).update({['ownColorSt.'+num]:status==='active'?F.delete():status});
-    _prdEach(pid,pr=>{const m=Object.assign({},pr.ownColorSt||{});if(status==='active')delete m[String(num)];else m[String(num)]=status;pr.ownColorSt=m;});
+    await db.collection('operator_products').doc(pid).update(u);
+    _prdEach(pid,pr=>{const m=Object.assign({},pr.ownColorSt||{}),cy=Object.assign({},pr.ownColorCycle||{});
+      if(status==='active')delete m[k];else m[k]=status;
+      if(status==='out')cy[k]=q==null?0:q;else delete cy[k];
+      pr.ownColorSt=m;pr.ownColorCycle=cy;});
     renderColorLib();
     toast(`${CLR_ST[status].icon} ${_cnWord(p)} ${_cnTag(p,num)}: ${CLR_ST[status].label}`);
   }catch(e){toast('❌ '+e.message);}
@@ -5065,7 +5124,7 @@ function renderColorLib(){
   if(_clrHQ)return _renderColorHQ();
   if(_clrScope)return _renderOwnLib();
   const n={active:0,out:0,retired:0};
-  _colorLib.forEach(c=>{n[c.status||'active']=(n[c.status||'active']||0)+1;});
+  _colorLib.forEach(c=>{const k=_clrSt(c.code);n[k]=(n[k]||0)+1;});
   const low=_colorLib.filter(c=>c.status!=='retired'&&_clrIsLow(c));
   const st=document.getElementById('clrHeadStats');
   if(st) st.innerHTML=`🟢 ${n.active} متوفّر · 🟡 ${n.out} خلص · ⚫️ ${n.retired} متوقّف`+
@@ -5095,7 +5154,8 @@ function renderColorLib(){
     return;
   }
   list.innerHTML=_clrRecoverHtml()+_colorLib.map((c,i)=>{
-    const s=CLR_ST[c.status||'active']||CLR_ST.active;
+    const _ef=_clrSt(c.code),_cy=c.outCycle===true&&c.status!=='retired';   // الحالة الفعلية (🔁 «خلص» بيمشي مع الكمية)
+    const s=CLR_ST[_ef]||CLR_ST.active;
     const hex=c.hex||'';
     const q=Number(c.qty);
     const lowOn=_clrIsLow(c);
@@ -5106,6 +5166,7 @@ function renderColorLib(){
         <div style="flex:1;min-width:0;">
           <div style="font-weight:800;font-size:0.86rem;color:#22211F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_clrEsc(c.name)||'<span style="color:#D8CFC2;">بلا اسم</span>'}</div>
           <div style="font-size:0.68rem;color:${s.color};font-weight:700;">${s.icon} ${s.label} · ${c.counted===true?`<span style="color:${lowOn?'#8F6420':q<=0?'#B5483A':'#66625B'};">${q||0} قطعة${lowOn?' ⚠️':''}</span>`:'<span style="color:#D8CFC2;">لسا ما انجرد</span>'}</div>
+          ${_cy?`<div data-cyc style="font-size:0.62rem;color:#8F6420;font-weight:700;">🔁 ${_ef==='out'?'بيرجع «متوفّر» لحاله أول ما تضيفه بالوارد':'لما تخلص كميته بيرجع «خلص» لحاله'}</div>`:''}
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
           <button onclick="clrMove('${c.id}',-1)" ${i===0?'disabled':''} style="width:26px;height:26px;border:1px solid #E2DACF;background:#fff;border-radius:7px;cursor:pointer;font-size:0.7rem;${i===0?'opacity:.3;':''}">▲</button>
@@ -5127,7 +5188,7 @@ function renderColorLib(){
           <button onclick="clrSave('${c.id}')" style="padding:9px 16px;background:#3E8E5A;color:#fff;border:none;border-radius:9px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;font-weight:800;cursor:pointer;">💾 حفظ</button>
         </div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;">
-          ${['active','out','retired'].map(k=>{const v=CLR_ST[k];const on=(c.status||'active')===k;
+          ${['active','out','retired'].map(k=>{const v=CLR_ST[k];const on=_cy?k==='out':(c.status||'active')===k;
             return `<button onclick="clrSetStatus('${c.id}','${k}')" style="flex:1;min-width:92px;padding:8px 6px;border:1.5px solid ${on?v.color:v.bd};background:${on?v.color:v.bg};color:${on?'#fff':v.color};border-radius:9px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.76rem;font-weight:800;cursor:pointer;">${v.icon} ${v.label}</button>`;}).join('')}
         </div>
         <div style="font-size:0.66rem;color:#9C968D;line-height:1.7;">⚫️ المتوقّف ما بيظهر بالطلبات الجديدة، بس بيضلّ يبيّن بالطلبات القديمة — ورقمه ما بياخده حدا غيره أبداً.</div>
@@ -5177,7 +5238,12 @@ async function clrSave(id){
 
 async function clrSetStatus(id,status){
   try{
-    await db.collection('color_library').doc(id).update({status,outAuto:false});
+    // 🔁 «خلص» بيمشي مع الكمية: بيرجع متوفّر لحاله مع الوارد، وبيرجع خلص لما تخلص. «متوفّر»/«متوقّف» بيطلّعه من هالنظام
+    const c=_colorLib.find(x=>x.id===id),F=firebase.firestore.FieldValue;
+    const u={status,outAuto:false};
+    if(status==='out'){u.outCycle=true;u.outBase=(c&&c.counted===true)?(Number(c.qty)||0):0;}
+    else{u.outCycle=false;u.outBase=F.delete();}
+    await db.collection('color_library').doc(id).update(u);
     await loadColorLibrary(true);
     renderColorLib();
     toast(`${CLR_ST[status].icon} ${CLR_ST[status].label}`);
