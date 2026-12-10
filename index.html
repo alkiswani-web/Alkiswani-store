@@ -1229,7 +1229,8 @@ let AREA='',STORE=null;
 // (حتى الرابط القديم اللي فيه متجر g= — هداك بس بيكون مختار مسبقاً)
 const stores=()=>(Array.isArray(CFG.stores)?CFG.stores:[]).filter(x=>x&&x.id);
 function paintStores(){
-  const L=SHOP?[]:stores(),w=$('#ckStoreW');
+  // 🛒 ربح الكتالوج بينقسم على متجرين (CFG.split) ⇒ ما في داعي نسأل الزبون عن الصفحة
+  const L=SHOP||CFG.split?[]:stores(),w=$('#ckStoreW');
   if(L.length<2){w.hidden=true;STORE=L[0]||null;return;}
   w.hidden=false;
   if(STORE&&!L.some(x=>x.id===STORE.id))STORE=null;
@@ -1295,7 +1296,7 @@ async function submitReq(){
     pieces:extras.reduce((t,x)=>t+x.qty,0),customer:{name,phone,area:AREA,address,notes},
     channel:SHOP&&!EMP?'site':CH==='m'?'messenger':'whatsapp',workerId:EMPOK?EMP:'',status:'new',source:SHOP?'site':'catalog',
     ...((SHOP&&!EMP)||(EMP&&!EMPOK)?{toAdmin:true}:{}),...(EMP&&!EMPOK?{fromWorker:EMP}:{}),
-    ...(STORE?{pageId:STORE.id,pageName:STORE.label||''}:PGID?{pageId:PGID,...(PGD.name?{pageName:PGD.name}:{})}:{}),
+    ...(CFG.split?{}:STORE?{pageId:STORE.id,pageName:STORE.label||''}:PGID?{pageId:PGID,...(PGD.name?{pageName:PGD.name}:{})}:{}),
     createdAt:firebase.firestore.FieldValue.serverTimestamp()};
   sending=true;const b=$('#sheetWa');b.disabled=true;b.textContent='⏳ عم نسجّل طلبك…';
   let saved=false,short=[];
