@@ -27,7 +27,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-<script defer src="app.js?v468"></script>
+<script defer src="app.js?v469"></script>
 
 <!-- الخطوط لا تحجب الرسم: تُحمَّل كـprint ثم تُفعَّل عند الجهوز.
      كان وسم stylesheet عادياً يمنع أول رسم حتى تعود رحلة شبكة خارجية. -->
@@ -3297,6 +3297,13 @@ input,select,textarea{min-width:0;}
                   <span style="font-size:0.7rem;color:#9C968D;">د.أ/طلب</span>
                   <button onclick="ewSaveRate()" style="padding:7px 11px;background:var(--green-dark);color:#fff;border:none;border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.78rem;font-weight:700;cursor:pointer;">💾</button>
                 </div>
+                <div style="display:flex;gap:6px;align-items:center;margin-top:7px;flex-wrap:wrap;">
+                  <span style="font-size:0.7rem;color:#3F5F7A;font-weight:700;">يبدأ من</span>
+                  <input type="date" id="ewRateFrom" oninput="this.dataset.touched='1'" style="flex:1;min-width:120px;padding:6px;border:1.5px solid var(--border);border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.8rem;outline:none;background:#fff;">
+                  <button type="button" onclick="var f=document.getElementById('ewRateFrom');f.value='';f.dataset.touched='1';" style="padding:5px 8px;background:#fff;color:#3F5F7A;border:1.5px solid var(--border);border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.7rem;font-weight:700;cursor:pointer;">من أوّل يوم</button>
+                </div>
+                <div style="font-size:0.66rem;color:#66625B;margin-top:5px;line-height:1.6;">الطلبات قبل هالتاريخ بتضل على أجرها القديم — الرصيد ما بيتغيّر.</div>
+                <div id="ewRateHist" style="margin-top:6px;border-top:1px dashed var(--border);padding-top:4px;"></div>
               </div>
             </div>
             <div style="background:#EEF5EF;border:1.5px solid #CFE3D4;border-radius:12px;padding:11px;margin-bottom:14px;">

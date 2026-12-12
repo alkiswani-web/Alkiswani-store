@@ -1321,6 +1321,24 @@ function _hrRateOn(d,date){
   return r;
 }
 function _hrAny(d){return _hrHist(d).some(x=>x.rate>0);}
+// ── أجر الطلب بتاريخ (زي أجر الساعة): الأجر الجديد بيبدأ من يوم معيّن وما بيمسّ الطلبات اللي قبله ──
+// emp_wage_rates.rateHist = {متجر: [{from:'YYYY-MM-DD',rate}]}، و rates[متجر] = آخر أجر (للقديم).
+// موظف بلا سجل: أجر rates[متجر] على كل الطلبات زي قبل. الطلب بينحسب بأجر يوم إدخاله (date)
+function _orHist(d,sid){
+  const H=d&&d.rateHist&&d.rateHist[sid];
+  const h=(Array.isArray(H)?H:[]).filter(x=>x&&x.from!=null).map(x=>({from:String(x.from),rate:parseFloat(x.rate)||0}))
+    .sort((a,b)=>a.from.localeCompare(b.from));
+  if(!h.length)return [{from:'',rate:parseFloat(d&&d.rates&&d.rates[sid]||0)||0}];
+  if(h[0].from!=='')h[0]={from:'',rate:h[0].rate};
+  return h;
+}
+function _orRateOn(d,sid,date){const h=_orHist(d,sid),t=String(date||'');let r=h[0].rate;h.forEach(x=>{if(x.from<=t)r=x.rate;});return r;}
+function _orAny(d,sid){return _orHist(d,sid).some(x=>x.rate>0);}
+// مجموع أجر طلبات — كل طلب بأجر يوم إدخاله
+function _orEarned(d,sid,orders){
+  const by={};(orders||[]).forEach(o=>{const r=_orRateOn(d,sid,o&&o.date);by[r]=(by[r]||0)+1;});
+  return Math.round(Object.keys(by).reduce((t,r)=>t+Number(r)*by[r],0)*100)/100;
+}
 // مجموع أجر سجلات دوام — كل سجل بسعر يومه. بنجمّع الثواني حسب السعر
 // ومنقرّب مرّة لكل سعر، فالموظف بسعر واحد بيطلع نفس رقمه القديم بالضبط.
 function _hrEarned(d,recs,secsOf){
@@ -1390,11 +1408,11 @@ async function ewOpenStore(storeId){
     // ولا تُحتسب لها طلبات ألغاها الزبون رغم أنّها أدّت شغلها فيها.
     const orders=ordersSnap.docs.map(d=>d.data());
     const payments=paymentsSnap.docs.map(d=>({id:d.id,...d.data()}));
-    const ratesMap={};
-    ratesSnap.docs.forEach(d=>{ratesMap[d.id]=d.data().rates||{};});
+    const ratesMap={},rateDocs={};
+    ratesSnap.docs.forEach(d=>{ratesMap[d.id]=d.data().rates||{};rateDocs[d.id]=d.data()||{};});
     // الموظفون الظاهرون: يلي عندهم طلبات + يلي محدد إلهم أجر يدوي لهذا المتجر (حتى لو ما عندهم طلبات بعد)
     const adjs=(adjSnap.docs||[]).map(d=>d.data());
-    const withRate=Object.keys(ratesMap).filter(wid=>parseFloat(ratesMap[wid]?.[storeId]||0)>0);
+    const withRate=Object.keys(rateDocs).filter(wid=>_orAny(rateDocs[wid],storeId));
     // يظهر كمان كل موظف إله دفعة أو تعديل حساب هون — ولولا هيك بيختفي من
     // القائمة الموظفُ اللي ما إله أجر طلب محدد، ومعه حساب مفتوح فعلاً.
     const workerIds=[...new Set([...orders.map(o=>o.workerId).filter(Boolean),...withRate,
@@ -1403,10 +1421,10 @@ async function ewOpenStore(storeId){
     if(!workerIds.length){list.innerHTML='<div style="color:#9C968D;font-size:0.82rem;padding:10px 10px 14px;">لا يوجد موظفين لهذا المتجر بعد — أضف موظف وحدد له أجر الطلب.</div>'+addBtn;return;}
     list.innerHTML=workerIds.map(wid=>{
       const w=workers.find(x=>x.id===wid)||{id:wid,name:wid};
-      const rate=parseFloat(ratesMap[wid]?.[storeId]||0);
-      const count=orders.filter(o=>o.workerId===wid).length;
+      const rd=rateDocs[wid]||{},wOrders=orders.filter(o=>o.workerId===wid),count=wOrders.length;
+      const rate=_orRateOn(rd,storeId,jordanDateStr()),multi=_orHist(rd,storeId).length>1;
       const adj=Math.round(adjs.filter(a=>a.workerId===wid).reduce((s,a)=>s+(parseFloat(a.amount)||0),0)*100)/100;
-      const earned=count*rate+adj;
+      const earned=Math.round((_orEarned(rd,storeId,wOrders)+adj)*100)/100;
       const paid=payments.filter(p=>p.workerId===wid).reduce((s,p)=>s+parseFloat(p.amount||0),0);
       const bal=earned-paid;
       const balColor=bal>0.01?'#C25B4C':bal<-0.01?'#D59A3A':'#4C9A68';
@@ -1416,7 +1434,7 @@ async function ewOpenStore(storeId){
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div>
             <div style="font-weight:800;color:#22211F;font-size:0.9rem;">👤 ${name}</div>
-            <div style="font-size:0.72rem;color:#9C968D;margin-top:3px;">${count} طلب × ${rate.toFixed(2)} د.أ${Math.abs(adj)>0.001?` ${adj>0?'+':'−'} ${Math.abs(adj).toFixed(2)} تعديل`:''} = ${earned.toFixed(2)} · مدفوع ${paid.toFixed(2)}</div>
+            <div style="font-size:0.72rem;color:#9C968D;margin-top:3px;">${count} طلب ${multi?'(بأكتر من أجر)':'× '+rate.toFixed(2)+' د.أ'}${Math.abs(adj)>0.001?` ${adj>0?'+':'−'} ${Math.abs(adj).toFixed(2)} تعديل`:''} = ${earned.toFixed(2)} · مدفوع ${paid.toFixed(2)}</div>
           </div>
           <div style="font-weight:800;color:${balColor};font-size:0.85rem;">${balLabel}</div>
         </div>
@@ -1460,6 +1478,7 @@ async function ewOpenEmployee(workerId,workerName){
   // افتراضياً عرض كامل تراكمي (بدون تحديد شهر)
   const picker=document.getElementById('ewMonthPicker');
   if(picker)picker.value=_ewMonth||'';
+  const rf=document.getElementById('ewRateFrom');if(rf)delete rf.dataset.touched;   // «يبدأ من» = اليوم لكل موظف
   await _ewRefreshEmployee();
 }
 
@@ -1506,12 +1525,13 @@ async function _ewRefreshEmployee(){
         .catch(()=>({docs:[]}))
     ]);
 
-    const rates=(rateDoc.exists?rateDoc.data().rates:{})||{};
-    _ewRate=isMashghal?0:parseFloat(rates[_ewStore.id]||0);
-    const rateInput=document.getElementById('ewRateInput');
-    if(rateInput)rateInput.value=_ewRate.toFixed(2);
     const _rDoc=rateDoc.exists?(rateDoc.data()||{}):{};
     _ewRateDoc=_rDoc;
+    // أجر الطلب هلّق (آخر أجر) — والطلبات القديمة كل واحد بأجر يومه
+    _ewRate=isMashghal?0:_orRateOn(_rDoc,_ewStore.id,jordanDateStr());
+    const rateInput=document.getElementById('ewRateInput');
+    if(rateInput)rateInput.value=_ewRate.toFixed(2);
+    if(!isMashghal)_ewOrHistPaint();
     const hourlyRate=_hrRateOn(_rDoc,jordanDateStr());
     const hrInput=document.getElementById('ewHourlyRateInput');
     if(hrInput)hrInput.value=hourlyRate?hourlyRate.toFixed(2):'';
@@ -1535,7 +1555,7 @@ async function _ewRefreshEmployee(){
     const countedOrders=ordersSnap.docs.map(d=>d.data())
       .filter(o=>!hasMonth||((o.date||'')>=dateFrom&&(o.date||'')<=dateTo));
     const orderCount=countedOrders.length;
-    const orderEarned=orderCount*_ewRate;
+    const orderEarned=isMashghal?0:_orEarned(_rDoc,_ewStore.id,countedOrders);
 
     // التعديلات اليدوية تدخل على جهة «المستحق» لا على جهة «المدفوع» — بالموجب
     // تزيد اللي إله، وبالسالب تنقّصه.
@@ -1586,12 +1606,12 @@ async function _ewRefreshEmployee(){
     });
     // الطلبات — سطر لكل يوم لا لكل طلب، فلا يغرق الكشف. ولولا هذه الأسطر
     // لظهر مستحقُّ الطلبات رقماً في الملخّص بلا ما يقابله في الكشف.
-    if(_ewRate>0){
+    if(!isMashghal&&_orAny(_rDoc,_ewStore.id)){
       const byDay={};
       countedOrders.forEach(o=>{const d=o.date||'';byDay[d]=(byDay[d]||0)+1;});
-      Object.keys(byDay).forEach(d=>{
-        entries.push({type:'ord',date:d,count:byDay[d],
-          earned:Math.round(byDay[d]*_ewRate*100)/100,
+      Object.keys(byDay).forEach(d=>{const rt=_orRateOn(_rDoc,_ewStore.id,d);
+        entries.push({type:'ord',date:d,count:byDay[d],rate:rt,
+          earned:Math.round(byDay[d]*rt*100)/100,
           ts:new Date((d||'1970-01-01')+'T12:00:00').getTime()});
       });
     }
@@ -1641,7 +1661,7 @@ async function _ewRefreshEmployee(){
           <span style="font-size:0.78rem;color:#3A3833;font-weight:700;">${(e.date||'—').slice(5)||'—'}</span>
           <div style="font-size:0.78rem;color:#3A3833;">
             <span style="color:#3F5F7A;">📦 ${e.count} طلب</span>
-            <span style="color:#9C968D;font-size:0.7rem;margin-right:6px;">× ${_ewRate.toFixed(2)}</span>
+            <span style="color:#9C968D;font-size:0.7rem;margin-right:6px;">× ${(e.rate!=null?e.rate:_ewRate).toFixed(2)}</span>
           </div>
           <span style="font-size:0.82rem;font-weight:900;color:#3F5F7A;text-align:left;">+${e.earned.toFixed(2)}</span>
         </div>`;
@@ -1676,22 +1696,65 @@ async function _ewRefreshEmployee(){
   }catch(e){toast('❌ '+e.message);}
 }
 
+// أجر الطلب: الجديد بيبدأ من التاريخ المختار (افتراضياً اليوم) — الطلبات قبله بتضل بأجرها القديم
 async function ewSaveRate(){
   if(!_ewWorker||!_ewStore)return;
   const rate=parseFloat(document.getElementById('ewRateInput').value)||0;
+  const from=(document.getElementById('ewRateFrom')?.value||'').trim(),sid=_ewStore.id;
   try{
-    const rateDoc=await db.collection('emp_wage_rates').doc(_ewWorker.id).get();
-    const existing=(rateDoc.exists?rateDoc.data().rates:{})||{};
-    existing[_ewStore.id]=rate;
-    await db.collection('emp_wage_rates').doc(_ewWorker.id).set({
-      workerId:_ewWorker.id,workerName:_ewWorker.name,rates:existing,
-      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-    },{merge:true}); // بلا merge كان يمسح أجر الساعة وسجلّه
-    _ewRate=rate;
-    toast('✅ تم حفظ الراتب');
+    const ref=db.collection('emp_wage_rates').doc(_ewWorker.id);
+    const snap=await ref.get();const d=snap.exists?(snap.data()||{}):{};
+    let h=_orHist(d,sid);
+    // أوّل مرّة بيتحدّد الأجر (كان صفر) أو «من أوّل يوم» ⇒ على كل الطلبات
+    const _first=h.length===1&&!h[0].rate;
+    if(!from||_first){
+      if(!_first&&!confirm(`الأجر ${rate.toFixed(2)} رح ينطبق على كل الطلبات من الأوّل — وكل الحساب القديم رح يتغيّر.\n\nمتأكّد؟`))return;
+      h=[{from:'',rate}];
+    }else{
+      const cur=_orRateOn(d,sid,from);
+      if(Math.abs(cur-rate)<0.0001&&!h.some(x=>x.from===from)){toast('ℹ️ هاد نفس الأجر من هاد التاريخ');return;}
+      h=h.filter(x=>x.from===''||x.from<from);
+      h.push({from,rate});
+    }
+    const rates=Object.assign({},d.rates||{});rates[sid]=h[h.length-1].rate;
+    const rateHist=Object.assign({},d.rateHist||{});rateHist[sid]=h;
+    await ref.set({workerId:_ewWorker.id,workerName:_ewWorker.name,rates,rateHist,
+      updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}); // بلا merge كان يمسح أجر الساعة وسجلّه
+    _ewRate=_orRateOn({rates,rateHist},sid,jordanDateStr());
+    toast(from&&h.length>1?`✅ الأجر ${rate.toFixed(2)} من ${from.split('-').reverse().join('/')} — الطلبات قبله ما تغيّرت`:'✅ تم حفظ أجر الطلب');
     await _ewRefreshEmployee();
   }catch(e){toast('❌ '+e.message);}
 }
+function _ewOrHistPaint(){
+  const box=document.getElementById('ewRateHist');if(!box||!_ewStore)return;
+  const fe=document.getElementById('ewRateFrom');
+  if(fe&&!fe.dataset.touched)fe.value=jordanDateStr();
+  const h=_orHist(_ewRateDoc,_ewStore.id);
+  if(h.length<2&&!h[0].rate){box.innerHTML='';return;}
+  const dd=x=>x?x.split('-').reverse().join('/'):'';
+  box.innerHTML=h.map((x,i)=>{
+    const nx=h[i+1];
+    const when=!x.from&&!nx?'على كل الطلبات':!x.from?`لحد ${dd(_ewPrevDay(nx.from))}`:nx?`من ${dd(x.from)} لحد ${dd(_ewPrevDay(nx.from))}`:`من ${dd(x.from)}`;
+    return `<div style="display:flex;align-items:center;gap:6px;font-size:0.72rem;color:#3F5F7A;padding:3px 0;${nx?'':'font-weight:800;'}">
+      <span style="min-width:44px;font-weight:900;">${x.rate.toFixed(2)}</span><span style="flex:1;">${when}</span>
+      ${i>0?`<button onclick="ewDelRate('${x.from}')" title="شيل هالأجر" style="border:none;background:#F6E1DC;color:#B5483A;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:0.68rem;">🗑</button>`:''}
+    </div>`;}).join('');
+}
+async function ewDelRate(from){
+  if(!_ewWorker||!_ewStore||!from)return;
+  if(!confirm('شيل الأجر اللي بيبدأ من '+from.split('-').reverse().join('/')+'؟\nالطلبات من هداك التاريخ بترجع للأجر اللي قبله.'))return;
+  const sid=_ewStore.id;
+  try{
+    const ref=db.collection('emp_wage_rates').doc(_ewWorker.id);
+    const snap=await ref.get();const d=snap.exists?(snap.data()||{}):{};
+    const h=_orHist(d,sid).filter(x=>x.from!==from);
+    const rates=Object.assign({},d.rates||{});rates[sid]=h[h.length-1].rate;
+    const rateHist=Object.assign({},d.rateHist||{});rateHist[sid]=h;
+    await ref.set({rates,rateHist,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    toast('🗑 انشال');await _ewRefreshEmployee();
+  }catch(e){toast('❌ '+e.message);}
+}
+window.ewDelRate=ewDelRate;
 
 let _ewRateDoc={};
 function _ewHrHistPaint(){
@@ -19002,10 +19065,10 @@ async function _payHubWages(){
     const jobs=[];
     ratesSnap.docs.forEach(d=>{
       const r=d.data()||{},wid=d.id;
-      Object.entries(r.rates||{}).forEach(([sid,rate])=>{
-        const rt=parseFloat(rate)||0;if(rt<=0)return;
+      [...new Set([...Object.keys(r.rates||{}),...Object.keys(r.rateHist||{})])].forEach(sid=>{
+        if(!_orAny(r,sid))return;
         const st=stores.find(s=>s.id===sid);if(!st)return;
-        jobs.push({wid,sid,name:wname[wid]||r.workerName||wid,store:st.name||'',rate:rt,pageId:st.pageId||''});
+        jobs.push({wid,sid,name:wname[wid]||r.workerName||wid,store:st.name||'',rate:_orRateOn(r,sid,jordanDateStr()),pageId:st.pageId||'',rDoc:r,multi:_orHist(r,sid).length>1});
       });
       if(_hrAny(r)) jobs.push({wid,sid:'__mashghal__',name:wname[wid]||r.workerName||wid,store:'المشغل',hourly:_hrRateOn(r,jordanDateStr()),hrDoc:r});
     });
@@ -19027,11 +19090,15 @@ async function _payHubWages(){
           earned+=_hrEarned(j.hrDoc||{hourlyRate:j.hourly},a.docs.map(d=>d.data()));
         }catch(e){}
       }else{
+        // أكتر من أجر بالتاريخ ⇒ لازم تاريخ كل طلب (كل طلب بأجر يومه)
+        if(j.multi){try{const L=await _fsLite('employee_orders',[['workerId','==',j.wid],['pageId','==',j.pageId]],['date']);earned+=_orEarned(j.rDoc,j.sid,L);}catch(e){}}
+        else{
         const q=db.collection('employee_orders').where('workerId','==',j.wid).where('pageId','==',j.pageId);
         let n=null;
         try{ if(typeof q.count==='function'){const s=await q.count().get();n=s&&s.data?s.data().count:null;} }catch(e){}
         if(n==null){ try{ n=(await q.get()).size; }catch(e){ n=0; } }
         earned+=(n||0)*j.rate;
+        }
       }
       const bal=Math.round((earned-(paid[j.wid+'|'+j.sid]||0))*100)/100;
       if(bal>0.009) rows.push({icon:'👷',name:j.name,sub:j.store,amount:bal,
