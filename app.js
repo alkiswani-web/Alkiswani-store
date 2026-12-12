@@ -1273,14 +1273,21 @@ let _ewAllWorkers=[];
 
 function _ewShow(n){['ewScreen1','ewScreen2','ewScreen3'].forEach((id,i)=>{const el=document.getElementById(id);if(el)el.style.display=i+1===n?'block':'none';});}
 
+// 🛒 الكتالوج بالرواتب: زي متجر — طلبات صفحة «🛒 الكتالوج» بتنحسب لموظفها بأجر طلب للكتالوج لحاله
+const EW_CAT_ID='__catalog__';
+function _ewCatStore(){return {id:EW_CAT_ID,name:'🛒 الكتالوج',pageId:'catalog-page',isCatalog:true};}
 async function loadEmpWages(){
   _ewShow(1);
   const grid=document.getElementById('ewStoreGrid');
   if(!grid)return;
   grid.innerHTML='<div style="color:#9C968D;font-size:0.82rem;grid-column:1/-1;padding:10px;">⏳ جاري التحميل...</div>';
   try{
-    const storesSnap=await db.collection('operator_stores').orderBy('name').get();
+    const [storesSnap,catPg]=await Promise.all([db.collection('operator_stores').orderBy('name').get(),
+      db.collection('employee_pages').doc('catalog-page').get().catch(()=>null)]);
     _ewStores=storesSnap.docs.map(d=>({id:d.id,...d.data()})).filter(s=>!s.archived);
+    // صفحة الكتالوج موجودة (تقسيم ربح الكتالوج انفعّل) ⇒ كرت إلها جنب المتاجر
+    const _hasCat=!!(catPg&&catPg.exists);
+    if(_hasCat)_ewStores.push(_ewCatStore());
 
     const mashghalCard=`<div onclick="ewOpenMashghal()" style="position:relative;overflow:hidden;background:linear-gradient(150deg,#2B2A27,#1c5140 60%,#2a6e52);border:1px solid rgba(196,154,124,.28);border-radius:18px;padding:16px 14px;cursor:pointer;text-align:center;box-shadow:0 10px 24px rgba(18,53,40,.28);grid-column:1/-1;color:#fff;">
       <div style="position:absolute;top:-30px;left:-20px;width:120px;height:120px;background:radial-gradient(circle,rgba(230,207,146,.2),transparent 70%);"></div>
@@ -1293,6 +1300,11 @@ async function loadEmpWages(){
     if(!_ewStores.length){grid.innerHTML=mashghalCard;return;}
 
     grid.innerHTML=mashghalCard+_ewStores.map(store=>{
+      if(store.isCatalog)return `<div onclick="ewOpenStore('${EW_CAT_ID}')" style="background:rgba(47,107,69,.16);border:1px solid rgba(143,217,182,.3);border-radius:16px;padding:16px 12px;cursor:pointer;text-align:center;">
+        <div style="width:44px;height:44px;margin:0 auto 8px;border-radius:12px;background:linear-gradient(145deg,#B8D4BF,#4C9A68);display:grid;place-items:center;font-size:1.35rem;">🛒</div>
+        <div style="font-weight:800;color:#F3EEE7;font-size:0.9rem;margin-bottom:6px;">الكتالوج</div>
+        <div style="font-size:0.7rem;color:#B8D4BF;font-weight:600;">أجر طلبات الكتالوج ←</div>
+      </div>`;
       return `<div onclick="ewOpenStore('${store.id}')" style="background:rgba(255,255,255,.05);border:1px solid rgba(196,154,124,.18);border-radius:16px;padding:16px 12px;cursor:pointer;text-align:center;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 8px 20px rgba(0,0,0,.2);">
         <div style="width:44px;height:44px;margin:0 auto 8px;border-radius:12px;background:linear-gradient(145deg,#E3C6AB,#A27C64);display:grid;place-items:center;font-size:1.35rem;">🏪</div>
         <div style="font-weight:800;color:#F3EEE7;font-size:0.9rem;margin-bottom:6px;">${store.name}</div>
@@ -1389,7 +1401,7 @@ async function ewOpenStore(storeId){
   _ewStore=_ewStores.find(s=>s.id===storeId)||null;
   if(!_ewStore)return;
   _ewShow(2);
-  document.getElementById('ewScreen2Title').innerHTML=`🏪 ${_ewStore.name}`;
+  document.getElementById('ewScreen2Title').innerHTML=_ewStore.isCatalog?_ewStore.name:`🏪 ${_ewStore.name}`;
   document.getElementById('ewBackStoreLabel').textContent=_ewStore.name;
   const list=document.getElementById('ewEmpList');
   list.innerHTML='<div style="color:#9C968D;font-size:0.82rem;padding:10px;">⏳</div>';
@@ -1705,11 +1717,13 @@ async function ewSaveRate(){
     const ref=db.collection('emp_wage_rates').doc(_ewWorker.id);
     const snap=await ref.get();const d=snap.exists?(snap.data()||{}):{};
     let h=_orHist(d,sid);
-    // أوّل مرّة بيتحدّد الأجر (كان صفر) أو «من أوّل يوم» ⇒ على كل الطلبات
+    // «من أوّل يوم» ⇒ على كل الطلبات. أوّل أجر بتاريخ ⇒ من هالتاريخ (اللي قبله بلا أجر)
     const _first=h.length===1&&!h[0].rate;
-    if(!from||_first){
+    if(!from){
       if(!_first&&!confirm(`الأجر ${rate.toFixed(2)} رح ينطبق على كل الطلبات من الأوّل — وكل الحساب القديم رح يتغيّر.\n\nمتأكّد؟`))return;
       h=[{from:'',rate}];
+    }else if(_first){
+      h=[{from:'',rate:0},{from,rate}];
     }else{
       const cur=_orRateOn(d,sid,from);
       if(Math.abs(cur-rate)<0.0001&&!h.some(x=>x.from===from)){toast('ℹ️ هاد نفس الأجر من هاد التاريخ');return;}
@@ -19061,7 +19075,7 @@ async function _payHubWages(){
     (adjSnap.docs||[]).forEach(d=>{const a=d.data()||{};const k=(a.workerId||'')+'|'+(a.storeId||'');
       adjMap[k]=(adjMap[k]||0)+(parseFloat(a.amount)||0);
       adjMeta[k]={wid:a.workerId||'',sid:a.storeId||'',name:a.workerName||'',store:a.storeName||''};});
-    const stores=((_opAllStoresList&&_opAllStoresList.length)?_opAllStoresList:_opStoresList)||[];
+    const stores=[...(((_opAllStoresList&&_opAllStoresList.length)?_opAllStoresList:_opStoresList)||[]),_ewCatStore()];
     const jobs=[];
     ratesSnap.docs.forEach(d=>{
       const r=d.data()||{},wid=d.id;
