@@ -10680,10 +10680,12 @@ function _showOpOrderDetail(o){
         ${_currentAdminUser&&_SALE_PRE.includes(o.status)&&(o.catEditPrev||(o.catalogReq&&(o.editHistory||[]).some(e=>/الزبون عدّل طلبه من الكتالوج/.test(e.note||''))&&!(o.editHistory||[]).some(e=>/↩️ رجع الطلب/.test(e.note||''))))
           ?_dBtn('↩️ رجّع الطلب الأصلي + الإضافة',`catEditUndo('${o.id}',true)`,'primary')+_dBtn('↩️ رجّع الطلب قبل التعديل',`catEditUndo('${o.id}',false)`):''}
         ${_currentAdminUser&&_SALE_PRE.includes(o.status)?_dBtn(`🏪 استلمه ${String(o.pageName||'المتجر').replace(/[<>"'`]/g,'')}`,`_storePickup('${o.id}')`,'primary'):''}
+        ${_currentAdminUser?_dBtn('🔄 غيّر الحالة',`closeOpOrderDetail();openStatusPicker('${o.id}')`):''}
         ${_dBtn('🚫 إلغاء الطلب',`_cancelOpOrderFromDetail('${o.id}')`,'danger')}
       </div>`
       :o.status==='delivered'?`<div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${_dBtn(o.deliveryRepName?'🔄 تغيير مندوب':'تعيين مندوب',`closeOpOrderDetail();_openRepPickerFromDetail('${o.id}')`,'primary')}
+        ${_currentAdminUser?_dBtn('🔄 غيّر الحالة',`closeOpOrderDetail();openStatusPicker('${o.id}')`):''}
         ${_dBtn('🚫 إلغاء الطلب',`_cancelOpOrderFromDetail('${o.id}')`,'danger')}
       </div>`
       :`<div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -11401,6 +11403,7 @@ function openOpCardMenu(id,isOperator){
     `<button class="lux-menu-item" onclick="closeOpCardMenu();openOrderImage('${o.id}')">🖼️ صورة الطلب</button>`,
     `<button class="lux-menu-item" onclick="closeOpCardMenu();printOrderQR('${o.id}')">🏷️ ليبل QR</button>`,
     o.status==='prepared'?`<button class="lux-menu-item" onclick="closeOpCardMenu();openDeliveryModal('${o.id}')">📱 إرسال واتساب</button>`:'',
+    (isOperator&&_currentAdminUser)?`<button class="lux-menu-item" onclick="closeOpCardMenu();openStatusPicker('${o.id}')">🔄 غيّر الحالة</button>`:'',
     isOperator?`<button class="lux-menu-item" onclick="closeOpCardMenu();copyOrderTrackingLink('${o.id}')">🔗 رابط التتبع</button>`:'',
     isOperator?`<button class="lux-menu-item" onclick="closeOpCardMenu();openInternalNote('${o.id}','${noteEsc}')">🔒 ${o.internalNote?'تعديل الملاحظة الداخلية':'ملاحظة داخلية'}</button>`:'',
     (!isClosed&&!isHold&&isOperator)?`<button class="lux-menu-item" onclick="closeOpCardMenu();openEmpHoldModal('${o.id}')">⏸ تعليق الطلب</button>`:'',
@@ -11426,6 +11429,42 @@ function openOpCardMenu(id,isOperator){
     ${items}
   </div>`;
 }
+// 🔄 تغيير حالة الطلب (للإدارة): لقدّام أو لورا — مثلاً «قيد التوصيل» بالغلط ⇒ «جديد».
+// الرجوع لورا قبل التوصيل بيشيل المندوب وتاريخ التوصيل وبيطلّع الطلب من حساب المتجر لحد ما يرجع للتوصيل؛
+// المخزون ما بيتغيّر (الطلب لسّا شغّال). «قيد التوصيل» بلا مندوب ⇒ اختيار مندوب، و«ملغي/عالق» بشاشتهم
+function openStatusPicker(id){
+  const o=(_opOrdersAllData||[]).find(x=>x.id===id)||(_empOrdersAllData||[]).find(x=>x.id===id);
+  if(!o||!_currentAdminUser)return;
+  const label=o.orderNum?`#${o.orderNum}`:'#'+(o.id||'').slice(-5).toUpperCase();
+  const L=['pending','preparing','prepared','waiting_rep','delivering','delivered','onhold','cancelled'];
+  let m=document.getElementById('stPickModal');
+  if(!m){m=document.createElement('div');m.id='stPickModal';document.body.appendChild(m);}
+  m.className='lux-menu-overlay';m.style.display='flex';
+  m.onclick=e=>{if(e.target===m)m.style.display='none';};
+  m.innerHTML=`<div class="lux-menu-sheet">
+    <div style="width:40px;height:4px;background:#e4e4e7;border-radius:3px;margin:2px auto 12px;"></div>
+    <div style="padding:0 12px 10px;border-bottom:1px solid #F1ECE4;margin-bottom:6px;font-weight:800;font-size:0.95rem;color:#22211F;">🔄 حالة الطلب ${_roEsc(label)} <span style="font-size:0.72rem;color:#9C968D;font-weight:600;">· هلّق «${_roEsc(_empSt(o.status).label)}»</span></div>
+    ${L.map(k=>{const st=_empSt(k),cur=o.status===k;
+      return `<button class="lux-menu-item" ${cur?'disabled style="opacity:.55;"':''} onclick="pickOrderStatus('${o.id}','${k}')"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${st.color};margin-left:8px;"></span>${st.label}${cur?' ✓':''}</button>`;}).join('')}
+  </div>`;
+}
+async function pickOrderStatus(id,k){
+  const m=document.getElementById('stPickModal');if(m)m.style.display='none';
+  const o=(_opOrdersAllData||[]).find(x=>x.id===id)||(_empOrdersAllData||[]).find(x=>x.id===id);
+  if(!o||o.status===k)return;
+  if(k==='cancelled'){openEmpCancelModal(id);return;}
+  if(k==='onhold'){openEmpHoldModal(id);return;}
+  if(k==='delivering'&&!o.deliveryRepName){_openRepPickerFromDetail(id);return;}
+  const order=['pending','preparing','prepared','waiting_rep','queued','delivering','delivered'];
+  const back=order.indexOf(k)>-1&&order.indexOf(o.status)>-1&&order.indexOf(k)<order.indexOf(o.status);
+  const label=o.orderNum?'#'+o.orderNum:'';
+  if(back){
+    const wasOut=['delivering','delivered','onhold','postponed','queued'].includes(o.status);
+    if(!confirm(`نرجّع الطلب ${label} لـ«${_empSt(k).label}»؟`+(wasOut&&['pending','preparing','prepared','waiting_rep'].includes(k)?'\n\nبينشال عنه المندوب وبيطلع من حساب المتجر لحد ما يرجع للتوصيل. المخزون ما بيتغيّر.':'')))return;
+  }
+  await updateEmpOrderStatus(id,k);
+}
+window.openStatusPicker=openStatusPicker;window.pickOrderStatus=pickOrderStatus;
 function closeOpCardMenu(){
   const m=document.getElementById('opCardMenuModal');
   if(m)m.style.display='none';
@@ -12123,9 +12162,9 @@ async function updateEmpOrderStatus(id,newStatus){
       extraFields.deliveredDate=firebase.firestore.FieldValue.delete();
     // طلب طلّعه المتجر ورجع لورا: بيرجع طلب عادي (لو طلّعناه احنا بعدين ما يضل محسوب عالمتجر)
     if(data.fulfilledBy==='store'&&newStatus!=='delivered') extraFields.fulfilledBy=firebase.firestore.FieldValue.delete();
-    // Clear rep assignment when moving back to waiting_rep
+    // Clear rep assignment when moving back to waiting_rep — أو لورا أكتر (جديد/تجهيز/تم التجهيز): الطلب ما عاد مع مندوب
     const _deleteFields=[];
-    if(newStatus==='waiting_rep'){
+    if(newStatus==='waiting_rep'||(['pending','preparing','prepared'].includes(newStatus)&&(data.deliveryRepName||data.deliveryRepPhone||data.assignedAt))){
       extraFields.deliveryRepName=firebase.firestore.FieldValue.delete();
       extraFields.deliveryRepPhone=firebase.firestore.FieldValue.delete();
       extraFields.assignedAt=firebase.firestore.FieldValue.delete();
