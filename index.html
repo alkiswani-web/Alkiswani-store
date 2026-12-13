@@ -1202,7 +1202,7 @@ function closeSheet(fromPop){
   if(was&&!fromPop){try{if(history.state&&history.state.sh)popSelf();}catch(e){}}
 }
 function paintSheet(){
-  $('#sl').hidden=sview!=='cart';$('#vForm').hidden=sview!=='form';$('#vDone').hidden=sview!=='done';if(sview==='done')thxPrime();
+  $('#sl').hidden=sview!=='cart';$('#vForm').hidden=sview!=='form';$('#vDone').hidden=sview!=='done';if(sview==='form')thxPrime();
   $('#sheet').dataset.v=sview;
   // عنوان بلونين: كلمة فحمي + كلمة بنّي
   $('#shH').innerHTML=EDIT&&sview!=='done'?`تعديل <em class="n">#${esc(EDIT.ref)}</em>`:sview==='form'?'طلبك <em>جاهز</em>':sview==='done'?'شكراً <em>إلك</em>':'راجع <em>طلبك</em>';
@@ -1323,7 +1323,7 @@ async function submitReq(){
   // ما في رسالة تأكيد يبعتها الزبون: الطلب وصل للموظفة، وهي بتتواصل معه من نفس محادثة المتجر
   $('#doneP').innerHTML=`سجّلنا طلبك${r.reserved?' و<b>'+(r.colRes?'ألوانك':'القطع')+' محجوزة إلك 24 ساعة</b> 🔒':''}<br>${SHOP&&!EMP?'رح نتواصل معك على الواتساب عرقمك لنأكّد التوصيل 💚':'رح نتواصل معك بنفس المحادثة لنأكّد التوصيل 💚'}`;
   $('#doneRef').textContent='رقم الطلب '+r.ref;
-  paintSheet();
+  paintSheet();thxPlay();
 }
 // ── طلباتي: الزبون بيشوف حالة طلبه، وبيزيد عليه طول ما هو «جديد» ──
 // الطلبات محفوظة على نفس الموبايل. «جديد» = لسّا ما انسجّل، أو انسجّل بوليصة وحالتها لسّا «جديد».
@@ -1469,7 +1469,7 @@ async function submitEdit(){
   if(msg==='err'){paintSheet();toast('النت ضعيف — جرّب كمان مرّة');return;}
   ME={name,phone,area:AREA,address,...(STORE?{store:STORE.id}:{})};LS.set('_clrMe',ME);
   const ref=EDIT.ref;CART=EDIT.backup||{};EDIT=null;saveCart();render();paint();paintMine();
-  sview='done';$('#doneP').innerHTML=`✏️ ${msg} 💚`;$('#doneRef').textContent='رقم الطلب '+ref;paintSheet();
+  sview='done';$('#doneP').innerHTML=`✏️ ${msg} 💚`;$('#doneRef').textContent='رقم الطلب '+ref;paintSheet();thxPlay();
 }
 const toExtras=XL=>XL.map(x=>({pid:x.pid,name:x.name,price:x.price,qty:x.qty,...(x.colorNumbers?{colorNumbers:x.colorNumbers.map(c=>({num:c.num,tag:String(c.tag),qty:c.qty}))}:{}),
   ...(x.color?{color:x.color}:{}),...(x.writing?{writing:x.writing}:{})}));
@@ -1512,7 +1512,7 @@ async function submitAdd(){
   if(msg==='stopped'){ADD=null;paintMine();paint();closeSheet();toast('طلبك صار قيد التجهيز — ما بتقدر تزيد عليه هلّأ');return;}
   if(msg==='err'){paintSheet();toast('النت ضعيف — جرّب كمان مرّة');return;}
   const ref=ADD.ref;ADD=null;CART={};saveCart();PROJ=null;LS.set('_clrProj',null);render();paint();paintMine();
-  sview='done';$('#doneP').innerHTML=`➕ ${msg} 💚`;$('#doneRef').textContent='رقم الطلب '+ref;paintSheet();
+  sview='done';$('#doneP').innerHTML=`➕ ${msg} 💚`;$('#doneRef').textContent='رقم الطلب '+ref;paintSheet();thxPlay();
 }
 // فتح المحادثة على نفس القناة اللي إجا منها الزبون
 function chatUrl(text){
@@ -1531,19 +1531,23 @@ async function openChat(text){
   $('#doneP').innerHTML='📋 <b>نسخنا رسالة التأكيد</b><br>سكّر هالصفحة (✕ فوق) وارجع لمحادثتنا والصقها 👌';
   toast('📋 نسخنا الرسالة — ارجع للمحادثة والصقها');
 }
-// 🔊 رسالة شكر بصوت روز: بتشتغل لما الزبون يضغط «تمام» بصفحة «وصل طلبك».
-// التشغيل جوّا نفس الكبسة (المتصفّح بيمنع الصوت التلقائي)، والملف بيتحمّل من أوّل ما تطلع الصفحة.
-const THX_SRC='media/rose-thanks.mp3?v1';let THX=null;
+// 🔊 رسالة شكر بصوت روز: بتشتغل لحالها أوّل ما يثبت الطلب (صفحة «وصل طلبك»).
+// المتصفّح ما بيسمح بالصوت إلا من كبسة، والطلب بيثبت بعد ما يرجع السيرفر: فمنفتح الصوت بصمت
+// جوّا كبسة «ثبّت» نفسها (play وpause فوراً)، ولما يوصل الطلب منشغّله.
+// لو المتصفّح منعه رغم هيك، بيشتغل لما يضغط «تمام».
+const THX_SRC='media/rose-thanks.mp3?v1';let THX=null,THX_ST='';
 function thxPrime(){try{if(!THX){THX=new Audio(THX_SRC);THX.preload='auto';}}catch(e){THX=null;}}
-function thxPlay(){try{thxPrime();if(!THX)return;THX.currentTime=0;const p=THX.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+function thxUnlock(){try{thxPrime();if(!THX||!THX.paused)return;const p=THX.play();THX.pause();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+function thxPlay(){THX_ST='wait';try{thxPrime();if(!THX){THX_ST='fail';return;}THX.currentTime=0;const p=THX.play();
+  if(p&&p.then)p.then(()=>{THX_ST='ok';},()=>{THX_ST='fail';});else THX_ST='ok';}catch(e){THX_ST='fail';}}
 function go(){
-  if(sview==='done'&&$('#sheet').classList.contains('on')){thxPlay();closeSheet();return;}
+  if(sview==='done'&&$('#sheet').classList.contains('on')){if(THX_ST==='fail')thxPlay();closeSheet();return;}
   if(cartEmpty()){toast('اختار إشي أوّل');return;}
-  if(ADD){if(!$('#sheet').classList.contains('on'))openSheet();else submitAdd();return;}
-  if(EDIT){if(!$('#sheet').classList.contains('on')){openSheet();return;}if(sview==='cart'){showForm();return;}submitEdit();return;}
+  if(ADD){if(!$('#sheet').classList.contains('on'))openSheet();else{thxUnlock();submitAdd();}return;}
+  if(EDIT){if(!$('#sheet').classList.contains('on')){openSheet();return;}if(sview==='cart'){showForm();return;}thxUnlock();submitEdit();return;}
   if(!$('#sheet').classList.contains('on')||sview==='done'){showForm();return;}
   if(sview==='cart'){showForm();return;}
-  submitReq();
+  thxUnlock();submitReq();
 }
 // زيادة مع سقف المخزون
 function bump(id,num,d){
