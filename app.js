@@ -1274,7 +1274,8 @@ let _ewAllWorkers=[];
 function _ewShow(n){['ewScreen1','ewScreen2','ewScreen3'].forEach((id,i)=>{const el=document.getElementById(id);if(el)el.style.display=i+1===n?'block':'none';});}
 
 // 🛒 الكتالوج بالرواتب: زي متجر — طلبات صفحة «🛒 الكتالوج» بتنحسب لموظفها بأجر طلب للكتالوج لحاله
-const EW_CAT_ID='__catalog__';
+// ⚠️ مش «__catalog__»: فايربيس بيرفض اسم حقل بيبلّش وبيخلص بـ«__» (rates.<المعرّف>)
+const EW_CAT_ID='catalog';
 function _ewCatStore(){return {id:EW_CAT_ID,name:'🛒 الكتالوج',pageId:'catalog-page',isCatalog:true};}
 async function loadEmpWages(){
   _ewShow(1);
