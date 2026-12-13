@@ -29,7 +29,7 @@ try {
   // بلا إشعارات خلفية — لكنّ التخزين المؤقّت أدناه يعمل، وهو الأهم للسرعة.
 }
 
-const CACHE = 'alkiswani-v472';
+const CACHE = 'alkiswani-v473';
 // كاش ثابت لملفات لا تتغيّر أبداً (رابطها يحمل رقم إصدارها).
 // اسمه لا يتغيّر مع رفع النسخة، فلا يُعاد تنزيل Firebase SDK في كل مرة.
 const STATIC = 'alkiswani-static-1';
@@ -184,6 +184,8 @@ self.addEventListener('fetch', e => {
   // كتالوج الزباين (colors.html و /c/…): دايماً من الشبكة — نسخة قديمة مخزّنة كانت تبعت
   // تأكيد الزبون على رقم غلط. منخلّي المتصفّح يجيبها عادي بلا كاش التطبيق.
   try{const u=new URL(url);if(u.origin===self.location.origin&&(u.pathname==='/colors.html'||u.pathname.startsWith('/c/')))return;}catch(_){}
+  // الصوت (رسالة الشكر): المتصفّح بيطلبه بأجزاء (Range) — منخلّيه يجيبه مباشرة بلا كاش التطبيق
+  if(e.request.destination === 'audio' || /\.mp3(\?|$)/.test(url)) return;
   // HTML (navigation): الشبكة أولاً بمهلة قصيرة — التحديث يصل من أول فتحة.
   if(e.request.mode === 'navigate' || e.request.destination === 'document') {
     e.respondWith(navigationStrategy(e.request, CACHE, 1500));
