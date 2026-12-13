@@ -1202,7 +1202,7 @@ function closeSheet(fromPop){
   if(was&&!fromPop){try{if(history.state&&history.state.sh)popSelf();}catch(e){}}
 }
 function paintSheet(){
-  $('#sl').hidden=sview!=='cart';$('#vForm').hidden=sview!=='form';$('#vDone').hidden=sview!=='done';
+  $('#sl').hidden=sview!=='cart';$('#vForm').hidden=sview!=='form';$('#vDone').hidden=sview!=='done';if(sview==='done')thxPrime();
   $('#sheet').dataset.v=sview;
   // عنوان بلونين: كلمة فحمي + كلمة بنّي
   $('#shH').innerHTML=EDIT&&sview!=='done'?`تعديل <em class="n">#${esc(EDIT.ref)}</em>`:sview==='form'?'طلبك <em>جاهز</em>':sview==='done'?'شكراً <em>إلك</em>':'راجع <em>طلبك</em>';
@@ -1531,8 +1531,13 @@ async function openChat(text){
   $('#doneP').innerHTML='📋 <b>نسخنا رسالة التأكيد</b><br>سكّر هالصفحة (✕ فوق) وارجع لمحادثتنا والصقها 👌';
   toast('📋 نسخنا الرسالة — ارجع للمحادثة والصقها');
 }
+// 🔊 رسالة شكر بصوت روز: بتشتغل لما الزبون يضغط «تمام» بصفحة «وصل طلبك».
+// التشغيل جوّا نفس الكبسة (المتصفّح بيمنع الصوت التلقائي)، والملف بيتحمّل من أوّل ما تطلع الصفحة.
+const THX_SRC='media/rose-thanks.mp3?v1';let THX=null;
+function thxPrime(){try{if(!THX){THX=new Audio(THX_SRC);THX.preload='auto';}}catch(e){THX=null;}}
+function thxPlay(){try{thxPrime();if(!THX)return;THX.currentTime=0;const p=THX.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
 function go(){
-  if(sview==='done'&&$('#sheet').classList.contains('on')){closeSheet();return;}
+  if(sview==='done'&&$('#sheet').classList.contains('on')){thxPlay();closeSheet();return;}
   if(cartEmpty()){toast('اختار إشي أوّل');return;}
   if(ADD){if(!$('#sheet').classList.contains('on'))openSheet();else submitAdd();return;}
   if(EDIT){if(!$('#sheet').classList.contains('on')){openSheet();return;}if(sview==='cart'){showForm();return;}submitEdit();return;}
