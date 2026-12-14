@@ -965,15 +965,20 @@ function paintPromo(){
   const b=$('#promo');if(!b)return;
   const on=promoOn()&&(typeof view==='undefined'||view==='home');
   b.hidden=!on;if(!on)return;
-  const P=CFG.promo,left=promoLeft(),go=!!String(P.cat||'').trim();
+  const P=CFG.promo,left=promoLeft(),ids=promoIds(),go=!!String(P.cat||'').trim()||ids.length>0;
   const html=`<span>🏷️ ${esc(String(P.text).trim())}</span>${left?`<span class="left">⏳ ${left}</span>`:''}${go?`<span class="ar">${IC.arrow}</span>`:''}`;
   if(b.innerHTML!==html)b.innerHTML=html;
-  b.classList.toggle('go',go);b.setAttribute('aria-label',String(P.text).trim()+(go?' — شوف '+nmCat(String(P.cat).trim()):''));
+  b.classList.toggle('go',go);b.setAttribute('aria-label',String(P.text).trim()+(ids.length?' — شوف منتجات العرض':go?' — شوف '+nmCat(String(P.cat).trim()):''));
 }
 setInterval(paintPromo,30000);
-// كبسة البانر: بيفتح القسم (المتجر: فلتر القسم — الكتالوج: بينزل لعنوان القسم)
+// منتجات العرض (لما العرض على منتجات معيّنة) — بس اللي ظاهرين بالمتجر
+function promoIds(){const P=CFG&&CFG.promo;return P&&Array.isArray(P.pids)?P.pids.map(String).filter(id=>HOME.includes(id)):[];}
+// كبسة البانر: عرض على منتجات ⇐ بيعرضها لحالها. عرض على قسم ⇐ بيفتح القسم (المتجر: فلتر القسم — الكتالوج: بينزل لعنوانه)
 function promoGo(){
-  if(!promoOn())return;const c=String(CFG.promo.cat||'').trim();if(!c)return;
+  if(!promoOn())return;
+  if(promoIds().length){PROMOF=true;SHC='';if(view!=='home')showHome();render();
+    setTimeout(()=>{const el=$(SHOP?'#shProds':'#grid');el&&el.scrollIntoView({behavior:'smooth',block:'start'});},30);return;}
+  const c=String(CFG.promo.cat||'').trim();if(!c)return;
   if(SHOP){SHC=c;render();setTimeout(()=>{const el=$('#shProds');el&&el.scrollIntoView({behavior:'smooth',block:'start'});},30);return;}
   const h=[...document.querySelectorAll('.cath')].find(x=>x.dataset.cn===c);
   if(h){document.querySelectorAll('.catbar button').forEach(x=>x.classList.toggle('on',x.dataset.cat===h.id.slice(3)));h.scrollIntoView({behavior:'smooth',block:'start'});}
@@ -1012,6 +1017,10 @@ function renderHome(){
   if(SHOP&&qq&&!L.length){$('#grid').className='grid';$('#grid').innerHTML=`<div class="empty" style="grid-column:1/-1">ما لقينا «${esc(qq)}» — جرّب كلمة ثانية</div>`;return;}
   $('#foot').innerHTML='بتقدر تختار من أكثر من نوع — وكلهم بطلب واحد.<br>الصور حقيقية بس الشاشة ممكن تغيّر درجة اللون شوي.';
   const g=$('#grid');g.className='hp';
+  // 🏷️ «منتجات العرض» (من كبسة البانر)
+  const pf=PROMOF&&promoOn()&&promoIds().length?promoIds():null;if(PROMOF&&!pf)PROMOF=false;
+  if(pf){const P=L.filter(p=>pf.includes(p.id));g.className='';
+    g.innerHTML=`<div class="cath">🏷️ ${esc(String(CFG.promo.text).trim())} <small class="n">${P.length}</small><button class="tog" data-promox="1" style="margin-inline-start:auto;font-size:13px">كل المنتجات</button></div><div class="hp">${P.map(cardHTML).join('')}</div>`;return;}
   if(!L.length){if(loading){skeleton();return;}g.className='grid';g.innerHTML='<div class="empty" style="grid-column:1/-1">لسّا ما في منتجات بالكتالوج</div>';return;}
   // أقسام: بنفس أقسام المنتجات، وبترتيب أوّل منتج من كل قسم بالكتالوج
   const groups=[];L.forEach(p=>{const c=String(p.category||'').trim()||'منتجات أخرى';let gr=groups.find(x=>x.c===c);if(!gr)groups.push(gr={c,ps:[]});gr.ps.push(p);});
@@ -1617,7 +1626,7 @@ function bump(id,num,d){
 // ── 🏪 الرئيسية بتصميم الواجهة («ناعم وعصري») ──
 // بانرات بتتقلّب، أقسام بصور، فلتر حسب القسم، وكروت بصور طويلة. القسم والبانرات
 // بتنحسب من منتجات حساب المشغل نفسها؛ و CFG.shopBanners إذا الإدارة حدّدت بانرات.
-let SHC='',BNI=0,BNT=null,shBuilt='',shPHs='',CATALL=false;
+let SHC='',BNI=0,BNT=null,shBuilt='',shPHs='',CATALL=false,PROMOF=false;   // PROMOF: عم نعرض منتجات العرض بس
 // اسم القسم: اللي كتبته الإدارة من «🛍️ الواجهة»، وإلا تصحيح بسيط للإملاء
 const nmCat=c=>{const o=CFG.shopCats&&CFG.shopCats[c];return (o&&String(o.name||'').trim())||(c==='اشجار'?'أشجار':c==='ضيافه'?'ضيافة':c);};
 function shopCats(L){
@@ -1709,12 +1718,14 @@ function renderShop(){
     $('#shLinks').innerHTML=`<button data-shn="home">الرئيسية</button>`+G.slice(0,4).map(g=>`<button data-shc="${esc(g.c)}">${esc(nmCat(g.c))}</button>`).join('')+`<button data-shn="mine">طلباتي</button>`;
     bnWire();
   }
-  const L=all.filter(p=>(!SHC||String(p.category||'').trim()===SHC)&&(!qq||String(p.name||'').includes(qq)||String(p.category||'').includes(qq)));
+  // 🏷️ «منتجات العرض» (من كبسة البانر) — وبيرجع عادي لما يخلص العرض
+  const pf=PROMOF&&promoOn()&&promoIds().length?promoIds():null;if(PROMOF&&!pf)PROMOF=false;
+  const L=all.filter(p=>(pf?pf.includes(p.id):(!SHC||String(p.category||'').trim()===SHC))&&(!qq||String(p.name||'').includes(qq)||String(p.category||'').includes(qq)));
   // عنوان المنتجات + حبّات الأقسام: بتنبنى من جديد بس لما تتغيّر (عشان ما يرجع تمرير الحبّات لأوّل)
-  const s2=SHC+'|'+qq+'|'+L.length+'|'+G.map(g=>g.c+'='+nmCat(g.c)).join(',');
+  const s2=SHC+'|'+(pf?pf.join(',')+String(CFG.promo.text):'')+'|'+qq+'|'+L.length+'|'+G.map(g=>g.c+'='+nmCat(g.c)).join(',');
   if(s2!==shPHs){shPHs=s2;
-    $('#shPH').innerHTML=`<div class="shh" id="shProds"><b>${qq?'نتائج البحث':SHC?esc(nmCat(SHC)):'منتجاتنا'}${L.length?`<small class="n">${L.length}</small>`:''}</b>${SHC?'<button data-shc="">كل المنتجات</button>':''}</div>`;
-    $('#shChips').innerHTML=!qq&&G.length>1?`<div class="schips">${[['','الكل'],...G.map(g=>[g.c,nmCat(g.c)])].map(([c,t])=>`<button data-shc="${esc(c)}" aria-pressed="${SHC===c}">${esc(t)}</button>`).join('')}</div>`:'';
+    $('#shPH').innerHTML=`<div class="shh" id="shProds"><b>${qq?'نتائج البحث':pf?'🏷️ '+esc(String(CFG.promo.text).trim()):SHC?esc(nmCat(SHC)):'منتجاتنا'}${L.length?`<small class="n">${L.length}</small>`:''}</b>${SHC||pf?'<button data-shc="">كل المنتجات</button>':''}</div>`;
+    $('#shChips').innerHTML=!qq&&G.length>1?`<div class="schips">${[['','الكل'],...G.map(g=>[g.c,nmCat(g.c)])].map(([c,t])=>`<button data-shc="${esc(c)}" aria-pressed="${!pf&&SHC===c}">${esc(t)}</button>`).join('')}</div>`:'';
     // الحبّة المختارة بالنص (بلا ما تتحرّك الصفحة)
     const on=SHC&&$('#shChips [aria-pressed="true"]');
     if(on){const box=on.parentElement,a=on.getBoundingClientRect(),b=box.getBoundingClientRect();box.scrollLeft+=(a.left+a.width/2)-(b.left+b.width/2);}
@@ -2108,10 +2119,11 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-fdmore]')){FD.more=true;fdPaint();return;}
   const fa=e.target.closest('[data-fdadd]');if(fa){fdAdd(Number(fa.dataset.fdadd));return;}
   const fs=e.target.closest('[data-fdsee]');if(fs){openLb(Number(fs.dataset.fdsee));return;}
-  const shc=e.target.closest('[data-shc]');if(shc){SHC=shc.dataset.shc;render();setTimeout(()=>$('#shProds')&&$('#shProds').scrollIntoView({behavior:'smooth',block:'start'}),30);return;}
+  const shc=e.target.closest('[data-shc]');if(shc){SHC=shc.dataset.shc;PROMOF=false;render();setTimeout(()=>$('#shProds')&&$('#shProds').scrollIntoView({behavior:'smooth',block:'start'}),30);return;}
   const shn=e.target.closest('[data-shn]');if(shn){shopNav(shn.dataset.shn);return;}
   const op=e.target.closest('[data-open]');if(op){openProd(op.dataset.open,true);return;}
   if(e.target.closest('[data-home]')){showHome();return;}
+  if(e.target.closest('[data-promox]')){PROMOF=false;render();setTimeout(()=>{const x=$('#grid');x&&x.scrollIntoView({behavior:'smooth',block:'start'});},30);return;}
   const ct=e.target.closest('[data-cat]');if(ct){document.querySelectorAll('.catbar button').forEach(b=>b.classList.toggle('on',b===ct));
     document.getElementById('cat'+ct.dataset.cat)?.scrollIntoView({behavior:'smooth',block:'start'});return;}
   const t=e.target.closest('[data-i]');if(t){openLb(Number(t.dataset.i));return;}
