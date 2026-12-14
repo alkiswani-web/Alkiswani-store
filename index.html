@@ -147,6 +147,10 @@ body.v-prod:not(.shop) .tools{position:sticky;top:0;z-index:5;background:#fff;pa
 .sc .row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 6px;margin-top:auto}
 .sc .pr{font-family:var(--fd);font-weight:700;font-size:16px;white-space:nowrap}
 .sc .pr small{font-family:var(--fb);font-size:11px;color:var(--mu);font-weight:500}
+/* 🏷️ السعر القديم (عرض): مشطوب جنب/فوق السعر الجديد */
+s.was{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--mu);font-weight:500}
+.sc .pr s.was{display:block;font-size:12px;line-height:1.1;margin-bottom:1px}
+.price s.was{font-family:var(--fd);font-size:16px;font-weight:600;margin-bottom:4px;line-height:1}
 .sc .pill{width:34px;height:34px;border-radius:50%;border:0;padding:0;background:var(--ch);color:#fff;display:grid;place-items:center;flex:0 0 auto}
 .sc .pill.on{background:var(--panel)}
 .sc.out .im{filter:grayscale(.8);opacity:.6}
@@ -613,7 +617,7 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
     <div class="psh">
       <div class="pt">
         <div class="pn"><span class="pcat" id="pCat"></span><h1 class="kufi" id="pName">كتالوج المنتجات</h1></div>
-        <div class="price" id="pPrice" hidden><b class="n" id="pPriceV"></b><small>د.أ <span id="pUnit">للقطعة</span></small></div>
+        <div class="price" id="pPrice" hidden><s class="was n" id="pPriceOld" hidden></s><b class="n" id="pPriceV"></b><small>د.أ <span id="pUnit">للقطعة</span></small></div>
       </div>
       <p id="pSub">عم نجهّز الكتالوج…</p>
     </div>
@@ -996,6 +1000,9 @@ function renderHome(){
 }
 // منتج لسّا بلا صورة: أيقونة حسب قسمه
 const catIc=p=>{const c=String(p&&p.category||'');return /شجر|اشجار|أشجار/.test(c)?'🌳':/مبخر|مباخر/.test(c)?'🪔':/ورد|ورود/.test(c)?'🌹':/برواز|براويز|جدار/.test(c)?'🖼️':/صوف|شانيل/.test(c)?'🧶':/هدي/.test(c)?'🎁':/كوفي|قهو/.test(c)?'☕':/ضياف/.test(c)?'🍬':/معلم/.test(c)?'📚':/طباع/.test(c)?'🖨️':'🛍️';};
+// 🏷️ السعر القديم (عرض): بيبيّن بس لو أعلى من سعر البيع
+const oldPr=p=>{const o=Number(p&&p.oldPrice)||0,s=Number(p&&p.sellPrice)||0;return s>0&&o>s?o:0;};
+const wasHTML=p=>{const o=oldPr(p);return o?`<s class="was n" aria-label="بدل ${f2(o)}">${f2(o)}</s>`:'';};
 function cardHTML(p){
     const k=kind(p),os=opts(p),img=pImg(p),t=cTot(p.id),pr=Number(p.sellPrice)||0;
     const av=os?os.filter(o=>!o.out).length:null;
@@ -1008,7 +1015,7 @@ function cardHTML(p){
       :`<span class="go2">${t?'✓ عدّل اختيارك':k==='size'?'اختار القياس ←':'اختار الألوان ←'}</span>`;
     return `<${k==='plain'?'div':'button'} class="pc${t?' sel':''}${(k!=='plain'&&k!=='opt'&&av===0)||(pa!=null&&pa<=0)?' out':''}"${k==='plain'?'':` data-open="${esc(p.id)}"`}>
       <div class="im${ctImg(p)?' ct':''}" style="${img?`background-image:url('${img}')`:''}">${img?'':catIc(p)}</div>${t?`<span class="in n">×${t} بطلبك</span>`:''}
-      <div class="bd"><b>${esc(p.name||'')}</b>${pr>0?`<small><span class="n">${f2(pr)}</span> د.أ للقطعة</small>`:''}${sub?`<small class="mu">${sub}</small>`:''}${ctl}</div></${k==='plain'?'div':'button'}>`;
+      <div class="bd"><b>${esc(p.name||'')}</b>${pr>0?`<small>${oldPr(p)?wasHTML(p)+' ':''}<span class="n">${f2(pr)}</span> د.أ للقطعة</small>`:''}${sub?`<small class="mu">${sub}</small>`:''}${ctl}</div></${k==='plain'?'div':'button'}>`;
 }
 // صور الصوف (كبّة على خلفية بيضا) بتنعرض كاملة بلا قصّ؛ باقي المنتجات صورة كاملة الإطار
 const ctImg=p=>['own','lib'].includes(kind(p));
@@ -1030,7 +1037,8 @@ function renderProd(){
   document.title=(kind(p)==='size'?'':'ألوان ')+(p.name||'');
   $('#pName').textContent=p.name||'';
   paintPHead(p);
-  if(Number(p.sellPrice)>0){$('#pPrice').hidden=false;$('#pPriceV').textContent=f2(p.sellPrice);}else $('#pPrice').hidden=true;
+  if(Number(p.sellPrice)>0){$('#pPrice').hidden=false;$('#pPriceV').textContent=f2(p.sellPrice);
+    const op=oldPr(p);$('#pPriceOld').hidden=!op;$('#pPriceOld').textContent=op?f2(op):'';}else $('#pPrice').hidden=true;
   if(kind(p)==='opt'){renderOpt(p);return;}
   const os=opts(p);
   if(os==null){skeleton();return;}
@@ -1636,7 +1644,7 @@ function shopCard(p){
     :`<button class="pill" data-open="${esc(p.id)}" aria-label="${out?'خلص':k==='opt'?'اختار':k==='size'?'اختار القياس':'اختار الألوان'} — ${esc(p.name||'')}">${IC.plus}</button>`;
   return `<div class="sc${out?' out':''}"><div class="imw"><button class="im${ctImg(p)?' ct':''}" data-open="${esc(p.id)}" aria-label="${esc(p.name||'')}" style="${img?`background-image:url('${img}')`:''}">${img?'':catIc(p)}</button>${t?`<span class="inb n">×${t}</span>`:''}</div>
     <button class="tx" data-open="${esc(p.id)}"><b>${esc(p.name||'')}</b>${sub?`<span class="sub">${esc(sub)}</span>`:''}</button>
-    <div class="row">${pr>0?`<span class="pr"><span class="n">${f2(pr)}</span> <small>د.أ</small></span>`:'<span></span>'}${pill}</div></div>`;
+    <div class="row">${pr>0?`<span class="pr">${wasHTML(p)}<span class="n">${f2(pr)}</span> <small>د.أ</small></span>`:'<span></span>'}${pill}</div></div>`;
 }
 // تحت المنتجات: مكتشف الألوان، «طلبك وين وصل؟»، والفوتر
 let shAft='';
