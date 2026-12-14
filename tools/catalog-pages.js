@@ -78,13 +78,13 @@ async function main() {
   const res = await fetch(`https://firestore.googleapis.com/v1/projects/alkiswani-store/databases/(default)/documents:runQuery?key=${KEY}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'operator_products' }],
-      select: { fields: ['name', 'hasColorNumbers', 'isRawMaterial', 'imageDataUrl', 'images', 'sellPrice', 'oldPrice'].map(f => ({ fieldPath: f })) } } })
+      select: { fields: ['name', 'hasColorNumbers', 'isRawMaterial', 'imageDataUrl', 'images', 'sellPrice', 'oldPrice', 'hideInStore'].map(f => ({ fieldPath: f })) } } })
   });
   if (!res.ok) throw new Error('firestore ' + res.status);
   const all = (await res.json()).filter(r => r.document).map(r => {
     const f = r.document.fields || {};
     return { id: r.document.name.split('/').pop(), name: val(f.name) || '', has: val(f.hasColorNumbers) === true,
-      raw: val(f.isRawMaterial) === true, img: val(f.imageDataUrl) || '', price: Number(val(f.sellPrice)) || 0, old: Number(val(f.oldPrice)) || 0,
+      raw: val(f.isRawMaterial) === true, img: val(f.imageDataUrl) || '', price: Number(val(f.sellPrice)) || 0, old: Number(val(f.oldPrice)) || 0, hide: val(f.hideInStore) === true,
       url: (f.images && f.images.arrayValue && val((f.images.arrayValue.values || [])[0])) || '' };
   });
   const rows = all.filter(p => p.has && !p.raw && p.name);
@@ -135,14 +135,15 @@ ${size ? `<meta property="og:image:width" content="${size.w}">\n<meta property="
     keep.add(p.id + '.html');
   }
   // الكتالوج الموحّد: c/index.html ⇒ /c/?c=…&e=…
-  const home = (Array.isArray(cfg.products) ? cfg.products.map(id => all.find(p => p.id === id)) : rows).filter(p => p && !p.raw && p.name);
+  // الكتالوج = نفس منتجات المتجر (كل منتج مش «مخفي من المتجر»)
+  const home = all.filter(p => p && !p.raw && !p.hide && p.name);
   // صورة المعاينة: كولاج من صور كل منتجات الكتالوج (مش أوّل منتج بس — عشان ما يبيّن إنه للصوف بس)
   let cover = null;
   try { cover = await collage(home.filter(p => /^data:image\//.test(p.img)).slice(0, 8)); } catch (e) { console.error('collage:', e.message); }
   if (cover) keep.add('img/_catalog.jpg');
   cover = cover || home.map(ogOf).find(Boolean) || { url: `${SITE}/icon-512.png`, size: { w: 512, h: 512 } };
   const hTitle = (cfg.title || '').trim() || 'كتالوج المنتجات';
-  const hDesc = home.length ? home.map(p => p.name).join(' · ') + ' — اختار واطلب من هون' : 'اختار المنتج وألوانه من الصور واطلب من هون';
+  const hDesc = home.length ? home.slice(0, 12).map(p => p.name).join(' · ') + (home.length > 12 ? ' وغيرهم' : '') + ' — اختار واطلب من هون' : 'اختار المنتج وألوانه من الصور واطلب من هون';
   fs.writeFileSync(path.join(OUT, 'index.html'), `<!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

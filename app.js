@@ -4610,19 +4610,11 @@ function _catLinkPaint(){
   // رابط واحد: القناة (واتساب/ماسنجر) بتنعرف لحالها عند الزبون، والتأكيد بيرجع لنفس المحادثة،
   // والمتجر بالبوليصة بينختار من آخر طلب للزبون — فما في داعي يختار قناة ولا متجر
   if(!L.fixedWid){
-    const xs=_catHomeIds(L.cfg),all=(_opProductsList&&_opProductsList.length?_opProductsList:(_empSharedProducts||[])).filter(p=>p&&!p.isRawMaterial);
-    body+=`<button type="button" onclick="_catLink.xOpen=!_catLink.xOpen;_catLinkPaint()" style="${F}width:100%;margin-top:14px;padding:10px 12px;border:1.5px dashed #C49A7C;border-radius:11px;background:#FBF5EA;color:#7A5A1E;font-size:.84rem;font-weight:900;cursor:pointer;text-align:right;">🛍️ منتجات الكتالوج (${xs.length}) ${L.xOpen?'▴':'▾'}</button>`;
+    // 🛍️ الكتالوج صار بنفس منتجات المتجر: كل منتج مش «مخفي من المتجر» بيطلع بالاثنين (ما في قائمة لحالها)
+    const all=(_opProductsList&&_opProductsList.length?_opProductsList:(_empSharedProducts||[])).filter(p=>p&&!p.isRawMaterial&&p.hideInStore!==true&&String(p.name||'').trim());
+    body+=`<button type="button" onclick="_catLink.xOpen=!_catLink.xOpen;_catLinkPaint()" style="${F}width:100%;margin-top:14px;padding:10px 12px;border:1.5px dashed #C49A7C;border-radius:11px;background:#FBF5EA;color:#7A5A1E;font-size:.84rem;font-weight:900;cursor:pointer;text-align:right;">🛍️ منتجات الكتالوج (${all.length}) ${L.xOpen?'▴':'▾'}</button>`;
     if(L.xOpen){
-      // مقسّمة بأقسام المنتجات (زي قسم المنتجات) — وكل قسم إله «علّم الكل»
-      const groups={};all.forEach(p=>{const c=((p.category||'').trim())||'بدون قسم';(groups[c]=groups[c]||[]).push(p);});
-      const cats=Object.keys(groups).sort((a,b)=>a==='بدون قسم'?1:b==='بدون قسم'?-1:a.localeCompare(b,'ar'));
-      body+=`<div style="font-size:.72rem;color:#66625B;font-weight:700;margin:6px 0;">علّم المنتجات اللي بتبيّن للزبون بالكتالوج — بتطلعله مقسّمة بنفس الأقسام، وبتتحدّث مباشرة على كل الروابط</div>`+
-        cats.map(c=>{const ps=groups[c],n=ps.filter(p=>xs.includes(p.id)).length,allOn=n===ps.length;
-          return `<div style="margin-top:10px;border:1.5px solid #f3e8d0;border-radius:12px;overflow:hidden;">
-            <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#FBF5EA;">
-              <b style="flex:1;font-size:.84rem;color:#7A5A1E;">📂 ${_clrEsc(c)} <span style="font-weight:700;opacity:.75;">(${n}/${ps.length})</span></b>
-              <button type="button" onclick="_catXCat(${_clrEsc(JSON.stringify(ps.map(p=>p.id)))},${allOn?0:1})" style="${F}padding:5px 10px;border-radius:9px;border:1.5px solid #e5c98a;background:#fff;color:#7A5A1E;font-size:.74rem;font-weight:800;cursor:pointer;">${allOn?'شيل الكل':'✓ علّم الكل'}</button></div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;">${ps.map(p=>chip(xs.includes(p.id),`_catXToggle('${p.id}')`,(xs.includes(p.id)?'✓ ':'')+_clrEsc(p.name),'#8F6420')).join('')}</div></div>`;}).join('');
+      body+=`<div style="font-size:.76rem;color:#66625B;font-weight:700;margin:8px 0;line-height:1.8;padding:10px 12px;background:#FBF5EA;border-radius:11px;">🔗 الكتالوج صار بنفس منتجات المتجر — أي منتج بيطلع بالمتجر بيطلع بالكتالوج لحاله (${all.length} منتج)، مع السعر القديم وبانر العروض.<br>بدّك تخبّي منتج؟ من شاشة المنتج علّم «مخفي من المتجر» — بيختفي من الاثنين.</div>`;
       body+=`
 <div style="font-size:.74rem;color:#66625B;font-weight:700;margin-top:10px;">اسم الكتالوج (بيطلع فوق عند الزبون)</div>
       <input id="catTitle" value="${_clrEsc((L.cfg&&L.cfg._title!=null)?L.cfg._title:((L.cfg&&L.cfg.title)||''))}" placeholder="كتالوج المنتجات" style="${F}width:100%;box-sizing:border-box;margin-top:5px;padding:10px;border:1.5px solid #D8CFC2;border-radius:10px;font-size:.88rem;">`;
@@ -4661,10 +4653,10 @@ function _catKeepInputs(){
   const c=_catLink.cfg=_catLink.cfg||{};
   const t=document.getElementById('catTitle');if(t)c._title=t.value;
 }
-// منتجات الكتالوج الموحّد: اللي الأدمن علّمها — وقبل ما يعلّم، كل منتجات الألوان (زي ما الزبون بيشوفها)
-function _catHomeIds(cfg){
-  if(cfg&&Array.isArray(cfg.products))return cfg.products.slice();
-  return _catProducts().map(p=>p.id);
+// منتجات الكتالوج الموحّد = نفس منتجات المتجر (كل منتج مش «مخفي من المتجر») — زي ما الزبون بيشوفها
+function _catHomeIds(){
+  const L=(_opProductsList&&_opProductsList.length?_opProductsList:(_empSharedProducts||[]));
+  return L.filter(p=>p&&!p.isRawMaterial&&p.hideInStore!==true&&String(p.name||'').trim()).map(p=>p.id);
 }
 async function _catXToggle(id){
   _catKeepInputs();
@@ -30215,7 +30207,23 @@ window.openSecurity=openSecurity;window._secCopyRules=_secCopyRules;
 // ═══ 🛍️ تعديل الواجهة (الصفحة الرئيسية للموقع) ═══
 // البنرات (صورة مرفوعة أو صورة منتج، نص، والكبسة لمنتج أو قسم أو كل المنتجات)،
 // الأقسام (اسم، صورة، إخفاء، ترتيب)، واسم المتجر — كلها بـ catalog_cfg.
-let _se={cfg:null,title:'',banners:[],cats:{},busy:false};
+let _se={cfg:null,title:'',banners:[],cats:{},promo:{},busy:false};
+// 🏷️ بانر العروض (catalog_cfg.promo): نص + قسم + من/لحد (ms) — الموقع بيخفيه لحاله لما يخلص
+const _seDTv=ms=>{const n=Number(ms);if(!(n>0))return '';const d=new Date(n);return new Date(n-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
+const _seDT=v=>{if(!v)return null;const t=new Date(v).getTime();return isFinite(t)?t:null;};
+function _seWhen(ms){const d=new Date(ms),D=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  return D[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)+' · '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function _sePromoTxt(P){
+  P=P||{};const t=String(P.text||'').trim(),now=Date.now(),to=Number(P.to)||0,from=Number(P.from)||0;
+  if(!t)return {c:'#9fb0a6',m:'فاضي = ما في بانر عروض'};
+  if(!to)return {c:'#f2c97d',m:'⚠️ حدّد «لحد» — إمتى بيخلص العرض'};
+  if(from&&to<=from)return {c:'#f2a49b',m:'⚠️ «لحد» لازم يكون بعد «من»'};
+  if(to<=now)return {c:'#f2a49b',m:'⛔ وقته خلص — ما بيطلع بالموقع'};
+  if(from>now)return {c:'#f2c97d',m:'⏳ بيبلّش '+_seWhen(from)+' — وبيخلص '+_seWhen(to)};
+  const d=Math.ceil((to-now)/864e5);
+  return {c:'#8fd9b6',m:'✅ شغّال هلّق بالموقع والكتالوج — بيخلص '+_seWhen(to)+(d<=1?' (آخر يوم)':d===2?' (باقي يومين)':d<=10?' (باقي '+d+' أيام)':' (باقي '+d+' يوم)')};
+}
+function _sePromoSt(){const el=document.getElementById('sePromoSt');if(!el)return;const r=_sePromoTxt(_se.promo);el.style.color=r.c;el.textContent=r.m;}
 function _seCats(){
   const m={};
   (_opProductsList||[]).filter(p=>!p.isRawMaterial).forEach(p=>{const c=String(p.category||'').trim();if(!c)return;
@@ -30232,7 +30240,7 @@ async function openShopEditor(){
     if(!(_opProductsList||[]).length)await loadOpProducts(true);
     const d=await db.collection('operator_config').doc('catalog_cfg').get();
     const c=(d.exists&&d.data())||{};
-    _se={cfg:c,title:c.shopTitle||'',banners:(Array.isArray(c.shopBanners)?c.shopBanners:[]).map(b=>({...b})),cats:JSON.parse(JSON.stringify(c.shopCats||{})),busy:false};
+    _se={cfg:c,title:c.shopTitle||'',banners:(Array.isArray(c.shopBanners)?c.shopBanners:[]).map(b=>({...b})),cats:JSON.parse(JSON.stringify(c.shopCats||{})),promo:Object.assign({},c.promo||{}),busy:false};
     // ترتيب الأقسام يبلّش من الترتيب الحالي
     _seCats().forEach((g,i)=>{const o=_se.cats[g.c]||(_se.cats[g.c]={});if(!Number.isFinite(Number(o.order)))o.order=i;});
   }catch(e){toast('❌ '+(e.message||e));return;}
@@ -30287,6 +30295,18 @@ function _sePaint(){
     </div>`;}).join('');
   ov.querySelector('.szW').innerHTML=`<div class="szTop"><h2>🛍️ تعديل الواجهة</h2><button class="szX" onclick="_szClose('szShop')" aria-label="إغلاق">✕</button></div>
     <div class="szCard"><label class="szL">اسم المتجر فوق الصفحة</label><input style="${inp}" value="${_clrEsc(_se.title)}" placeholder="روزميري" oninput="_se.title=this.value"></div>
+    <div class="szCard" style="gap:8px">
+      <b style="font-size:1.05rem">🏷️ بانر العروض</b>
+      <div class="szL" style="line-height:1.8">شريط فوق الموقع والكتالوج — مثلاً «عروض على الصوف». بيطلع بس بالوقت اللي بتحدّده، وبيختفي لحاله لما يخلص.</div>
+      <label class="szL">نص العرض</label><input id="sePromoT" style="${inp}" maxlength="60" value="${_clrEsc(_se.promo.text||'')}" placeholder="عروض على الصوف 🧶" oninput="_se.promo.text=this.value;_sePromoSt()">
+      <label class="szL">لما الزبون يكبس عليه بيفتح</label>
+      <select style="${inp}" onchange="_se.promo.cat=this.value">${opt('','— ولا إشي (نص بس) —',_se.promo.cat||'')}${cats.map(g=>opt(g.c,(_se.cats[g.c]||{}).name||g.c,_se.promo.cat||'')).join('')}</select>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="min-width:0"><label class="szL">من</label><input id="sePromoF" type="datetime-local" style="${inp}" value="${_seDTv(_se.promo.from)}" onchange="_se.promo.from=_seDT(this.value);_sePromoSt()"></div>
+        <div style="min-width:0"><label class="szL">لحد</label><input id="sePromoTo" type="datetime-local" style="${inp}" value="${_seDTv(_se.promo.to)}" onchange="_se.promo.to=_seDT(this.value);_sePromoSt()"></div></div>
+      <div id="sePromoSt" class="szL" style="font-weight:700;line-height:1.7"></div>
+      ${String(_se.promo.text||'').trim()?`<button style="${sm};color:#f2a49b;align-self:flex-start" onclick="_se.promo={};_sePaint()">🗑 شيل العرض</button>`:''}
+    </div>
     <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.05rem">🖼 البنرات</b><button style="${sm}" onclick="_se.banners.push({tag:'',title:'',btn:''});_sePaint()">＋ بنر</button></div>
     ${bn||`<div class="szCard" style="gap:10px"><div class="szL" style="line-height:1.8">هلأ البنرات تلقائية من المنتجات. بتقدر تنسخها وتعدّلها، أو تعمل بنر جديد.</div><button class="szBtn szGhost" onclick="_seAutoBanners()">📋 انسخ البنرات الحالية وعدّلها</button></div>`}
     <b style="font-size:1.05rem">🗂 الأقسام</b>
@@ -30295,6 +30315,7 @@ function _sePaint(){
     <div style="position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0;background:#0b1210">
       <button class="szBtn szMint" id="seSave" onclick="_seSave()">💾 احفظ الواجهة</button>
       <a class="szBtn szGhost" href="/" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:grid;place-items:center">👁 شوف</a></div>`;
+  _sePromoSt();
 }
 function _seMove(k,i,d){
   if(k==='b'){const A=_se.banners,j=i+d;if(j<0||j>=A.length)return;[A[i],A[j]]=[A[j],A[i]];}
@@ -30320,12 +30341,20 @@ async function _seSave(){
     const cats={};Object.entries(_se.cats).forEach(([c,o])=>{const v={};if(String(o.name||'').trim())v.name=String(o.name).trim().slice(0,30);
       if(o.img)v.img=o.img;else if(o.imgPid)v.imgPid=o.imgPid;if(o.hide)v.hide=true;if(Number.isFinite(Number(o.order)))v.order=Number(o.order);if(Object.keys(v).length)cats[c]=v;});
     const dropped=_se.banners.length-banners.length;
-    await db.collection('operator_config').doc('catalog_cfg').set({shopTitle:String(_se.title||'').trim().slice(0,40),shopBanners:banners,shopCats:cats},{merge:true});
+    // 🏷️ بانر العروض: فاضي ⇐ بينشال. وإلا لازم «لحد» (وبعد «من»)
+    const P=_se.promo||{},pt=String(P.text||'').trim().slice(0,60);let promo;
+    if(!pt)promo=firebase.firestore.FieldValue.delete();
+    else{const to=Number(P.to)||0,from=Number(P.from)||0;
+      if(!to){toast('⚠️ بانر العروض: حدّد «لحد» — إمتى بيخلص');throw {quiet:1};}
+      if(from&&to<=from){toast('⚠️ بانر العروض: «لحد» لازم يكون بعد «من»');throw {quiet:1};}
+      promo={text:pt,from:from||Date.now(),to};const pc=String(P.cat||'').trim();if(pc)promo.cat=pc;}
+    await db.collection('operator_config').doc('catalog_cfg').set({shopTitle:String(_se.title||'').trim().slice(0,40),shopBanners:banners,shopCats:cats,promo},{merge:true});
+    if(pt){_se.promo=Object.assign({},promo);_sePromoSt();}
     toast('✅ انحفظت الواجهة'+(dropped?` (${dropped} بنر بلا صورة ولا منتج ما انحفظ)`:''));
-  }catch(e){toast('❌ '+(e.message||e));}
+  }catch(e){if(!(e&&e.quiet))toast('❌ '+(e.message||e));}
   _se.busy=false;if(b){b.disabled=false;b.textContent='💾 احفظ الواجهة';}
 }
-window.openShopEditor=openShopEditor;window._sePaint=_sePaint;window._seMove=_seMove;window._seUpload=_seUpload;window._seSave=_seSave;
+window.openShopEditor=openShopEditor;window._sePaint=_sePaint;window._sePromoSt=_sePromoSt;window._seDT=_seDT;window._seMove=_seMove;window._seUpload=_seUpload;window._seSave=_seSave;
 
 // نفس البنرات التلقائية اللي بالواجهة — نسخة قابلة للتعديل
 function _seAutoBanners(){
