@@ -57,15 +57,22 @@ svg{flex:0 0 auto}
 .shann{display:none;min-height:calc(34px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 12px 0;margin:0 -16px;background:var(--ch);color:var(--bg);align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:500;text-align:center;
   border-image:linear-gradient(var(--ch) 0 0) fill 0//0 100vw}
 .shop.sh-home .shann{display:flex}
-/* 🏷️ بانر العروض: فوق الموقع والكتالوج — النص والوقت من «🛍️ تعديل الواجهة»، وبيختفي لحاله لما يخلص */
-.promo{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:auto;margin:0 -16px;border:0;padding:calc(env(safe-area-inset-top,0px) + 9px) 14px 9px;
-  background:#8A5A3B;color:#fff;font:inherit;font-size:13px;font-weight:700;line-height:1.5;text-align:center;cursor:default;
-  border-image:linear-gradient(#8A5A3B 0 0) fill 0//0 100vw}
+/* 🏷️ بانر العروض: كرت واضح أوّل الصفحة (تحت الهيدر) بالمتجر والكتالوج — النص والوقت من «🛍️ تعديل الواجهة»، وبيختفي لحاله لما يخلص */
+.promo{position:relative;overflow:hidden;display:grid;grid-template-columns:1fr;gap:10px;width:100%;margin:12px 0 8px;border:0;border-radius:26px;padding:18px 20px 20px;
+  text-align:right;color:#fff;font:inherit;cursor:default;isolation:isolate;
+  background:radial-gradient(130% 150% at 100% 0%,#C4905F 0%,#9A6542 48%,#6E4330 100%);box-shadow:0 14px 30px -16px rgba(110,67,48,.7)}
 .promo[hidden]{display:none}
 .promo.go{cursor:pointer}
-.promo .left{font-size:11px;font-weight:600;background:rgba(255,255,255,.18);border-radius:999px;padding:1px 9px;white-space:nowrap}
-.promo .ar{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.2)}
-.promo:not([hidden])+.shann{padding-top:0;min-height:34px}
+.promo::before,.promo::after{content:'';position:absolute;z-index:-1;border-radius:50%;background:rgba(255,255,255,.08)}
+.promo::before{width:190px;height:190px;left:-60px;bottom:-90px}
+.promo::after{width:90px;height:90px;left:70px;top:-40px;background:rgba(255,255,255,.06)}
+.promo .pt{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.promo .tg{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.18);border-radius:999px;padding:4px 11px}
+.promo .left{font-size:12.5px;font-weight:800;background:#fff;color:#7A4A2F;border-radius:999px;padding:4px 11px;white-space:nowrap}
+.promo .ttl{display:block;font-family:var(--fd);font-size:27px;line-height:1.25;font-weight:900;letter-spacing:-.3px}
+.promo .cta{justify-self:start;display:inline-flex;align-items:center;gap:10px;background:#fff;color:var(--ch);border-radius:999px;padding:6px 6px 6px 16px;padding-inline:16px 6px;font-weight:800;font-size:14px}
+.promo .cta i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ch);color:#fff}
+.hero+.promo{margin-top:0}
 .shtop{position:sticky;top:0;z-index:16;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:0 -16px;padding:env(safe-area-inset-top,0px) 16px 0;min-height:64px;background:rgba(243,238,231,.93);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .shop.sh-home .shtop{padding-top:0}
 .sht-r,.sht-l{display:flex;align-items:center;gap:8px;min-width:0}
@@ -531,7 +538,10 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
 @media (min-width:900px){
   .shop.sh-home .wrap{max-width:1180px;padding:0 32px}
   .shop.sh-home .shann{margin:0 -32px;min-height:40px;font-size:13px}
-  .shop.sh-home .promo{margin:0 -32px;font-size:14px}
+  .shop.sh-home .promo{grid-template-columns:1fr auto;grid-template-areas:"pt pt" "ttl cta";align-items:center;padding:26px 34px 28px;margin:18px 0 26px}
+  .shop.sh-home .promo .pt{grid-area:pt;justify-content:flex-start}
+  .shop.sh-home .promo .ttl{grid-area:ttl;font-size:38px}
+  .shop.sh-home .promo .cta{grid-area:cta;font-size:15px}
   .shop.sh-home .shtop{margin:0 -32px;padding:0 32px;min-height:84px}
   .shop.sh-home #shMenuB{display:none}
   .shop.sh-home .shlinks{display:flex;gap:22px}
@@ -600,7 +610,6 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
 </head>
 <body>
 <div class="wrap">
-  <button class="promo" id="promo" type="button" hidden></button>
   <div class="shann"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>توصيل لكل المحافظات · الدفع عند الاستلام</div>
   <div class="shtop" id="shTop" hidden>
     <div class="sht-r">
@@ -633,6 +642,7 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
       <p id="pSub">عم نجهّز الكتالوج…</p>
     </div>
   </header>
+  <button class="promo" id="promo" type="button" hidden></button>
   <div id="shHome" hidden></div>
   <div id="mine" hidden></div>
   <div id="shPH" hidden></div>
@@ -960,13 +970,14 @@ function syncHome(){
 function promoOn(){const P=CFG&&CFG.promo,now=Date.now();
   return !!(P&&String(P.text||'').trim()&&Number(P.to)>now&&!(Number(P.from)>now));}
 function promoLeft(){const ms=Number(CFG.promo.to)-Date.now();if(ms<864e5)return 'آخر يوم';
-  const d=Math.ceil(ms/864e5);return d>7?'':d===2?'باقي يومين':d<=10?'باقي '+d+' أيام':'باقي '+d+' يوم';}
+  const d=Math.ceil(ms/864e5),e=new Date(Number(CFG.promo.to));
+  return d>7?'لحد '+e.getDate()+'/'+(e.getMonth()+1):d===2?'باقي يومين':d<=10?'باقي '+d+' أيام':'باقي '+d+' يوم';}
 function paintPromo(){
   const b=$('#promo');if(!b)return;
   const on=promoOn()&&(typeof view==='undefined'||view==='home');
   b.hidden=!on;if(!on)return;
   const P=CFG.promo,left=promoLeft(),ids=promoIds(),go=!!String(P.cat||'').trim()||ids.length>0;
-  const html=`<span>🏷️ ${esc(String(P.text).trim())}</span>${left?`<span class="left">⏳ ${left}</span>`:''}${go?`<span class="ar">${IC.arrow}</span>`:''}`;
+  const html=`<span class="pt"><span class="tg">🏷️ عرض خاص</span>${left?`<span class="left">⏳ ${left}</span>`:''}</span><b class="ttl">${esc(String(P.text).trim())}</b>${go?`<span class="cta">شوف العرض<i>${IC.arrow}</i></span>`:''}`;
   if(b.innerHTML!==html)b.innerHTML=html;
   b.classList.toggle('go',go);b.setAttribute('aria-label',String(P.text).trim()+(ids.length?' — شوف منتجات العرض':go?' — شوف '+nmCat(String(P.cat).trim()):''));
 }
