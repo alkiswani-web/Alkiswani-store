@@ -30252,6 +30252,45 @@ function _sePromoPick(id,btn){
   const n=document.getElementById('sePromoN');if(n)n.textContent=a.length+' منتج';_sePromoSt();}
 function _sePromoFilter(q){q=String(q||'').trim().toLowerCase();
   document.querySelectorAll('#sePromoPick [data-pg]').forEach(g=>{let any=false;g.querySelectorAll('[data-pp]').forEach(b=>{const v=!q||b.dataset.nm.includes(q);b.style.display=v?'':'none';if(v)any=true;});g.style.display=any?'':'none';});}
+// ↩️ رجّع أسعار العروض: كل منتج عليه «سعر قديم» (أعلى من سعر البيع = مشطوب بالموقع) ⇐ سعر البيع بيرجع القديم وبينشال الشطب
+const _seRvList=()=>(_opProductsList||[]).filter(p=>p&&!p.isRawMaterial&&Number(p.oldPrice)>(Number(p.sellPrice)||0)&&Number(p.sellPrice)>0)
+  .sort((a,b)=>String(a.category||'').localeCompare(String(b.category||''),'ar')||String(a.name).localeCompare(String(b.name),'ar'));
+function _seRvCard(inp,sm){
+  const L=_seRvList();
+  const pOn=!!(_se.cfg&&_se.cfg.promo&&String(_se.cfg.promo.text||'').trim());
+  return `<div class="szCard" style="gap:8px" id="seRv">
+      <b style="font-size:1.05rem">↩️ رجّع أسعار العروض</b>
+      <div class="szL" style="line-height:1.8">المنتجات اللي عليها «سعر قديم» (مشطوب بالموقع). بكبسة وحدة سعرها بيرجع القديم والشطب بينشال — من الموقع والكتالوج سوا.</div>
+      ${L.length?`<div style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto">${L.map(p=>`<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:11px;background:#0f1814;cursor:pointer">
+          <input type="checkbox" data-rv="${_clrEsc(p.id)}" checked onchange="_seRvCount()" style="width:18px;height:18px;accent-color:#8fd9b6">
+          <span style="flex:1;min-width:0;font-weight:700">${_clrEsc(p.name)}</span>
+          <span style="white-space:nowrap;font-weight:800;direction:ltr"><span style="color:#9fb0a6">${(Number(p.sellPrice)||0).toFixed(2)}</span> → <span style="color:#8fd9b6">${Number(p.oldPrice).toFixed(2)}</span></span></label>`).join('')}</div>
+        ${pOn?`<label class="szL" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="seRvPromo" checked style="width:18px;height:18px;accent-color:#8fd9b6">وكمان شيل بانر العروض من فوق الموقع</label>`:''}
+        <button class="szBtn szMint" id="seRvBtn" onclick="_seRevertAll()">↩️ رجّع أسعار ${L.length} منتج</button>`
+      :`<div class="szL" style="color:#9fb0a6">ما في ولا منتج عليه سعر قديم هلّق 👌</div>`}
+    </div>`;
+}
+function _seRvIds(){return [...document.querySelectorAll('#seRv [data-rv]')].filter(x=>x.checked).map(x=>x.dataset.rv);}
+function _seRvCount(){const b=document.getElementById('seRvBtn');if(!b)return;const n=_seRvIds().length;b.textContent='↩️ رجّع أسعار '+n+' منتج';b.disabled=!n;b.style.opacity=n?1:.5;}
+async function _seRevertAll(){
+  if(_se.busy)return;
+  const ids=_seRvIds(),L=_seRvList().filter(p=>ids.includes(p.id));if(!L.length){toast('علّم منتج واحد ع الأقل');return;}
+  const pc=document.getElementById('seRvPromo'),endPromo=!!(pc&&pc.checked);
+  if(!confirm('رح يرجع سعر '+L.length+' منتج للسعر القديم وينشال الشطب'+(endPromo?'، وبانر العروض بينشال':'')+'.\nأكيد؟'))return;
+  _se.busy=true;const b=document.getElementById('seRvBtn');if(b){b.disabled=true;b.textContent='⏳';}
+  try{
+    const DEL=firebase.firestore.FieldValue.delete();
+    for(let i=0;i<L.length;i+=400){const bt=db.batch();
+      L.slice(i,i+400).forEach(p=>bt.update(db.collection('operator_products').doc(p.id),{sellPrice:Math.round(Number(p.oldPrice)*100)/100,oldPrice:DEL}));
+      if(endPromo&&i===0)bt.set(db.collection('operator_config').doc('catalog_cfg'),{promo:DEL},{merge:true});
+      await bt.commit();}
+    L.forEach(p=>{p.sellPrice=Math.round(Number(p.oldPrice)*100)/100;delete p.oldPrice;});
+    if(endPromo){_se.promo={};if(_se.cfg)delete _se.cfg.promo;}
+    _empSharedProducts=null;
+    toast('✅ رجعت أسعار '+L.length+' منتج'+(endPromo?' وانشال بانر العروض':''));
+  }catch(e){toast('❌ '+(e.message||e));}
+  _se.busy=false;_sePaint();
+}
 function _sePromoSt(){const el=document.getElementById('sePromoSt');if(!el)return;const r=_sePromoTxt(_se.promo);el.style.color=r.c;el.textContent=r.m;}
 function _seCats(){
   const m={};
@@ -30339,6 +30378,7 @@ function _sePaint(){
       <div id="sePromoSt" class="szL" style="font-weight:700;line-height:1.7"></div>
       ${String(_se.promo.text||'').trim()?`<button style="${sm};color:#f2a49b;align-self:flex-start" onclick="_se.promo={};_sePaint()">🗑 شيل العرض</button>`:''}
     </div>
+    ${_seRvCard(inp,sm)}
     <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.05rem">🖼 البنرات</b><button style="${sm}" onclick="_se.banners.push({tag:'',title:'',btn:''});_sePaint()">＋ بنر</button></div>
     ${bn||`<div class="szCard" style="gap:10px"><div class="szL" style="line-height:1.8">هلأ البنرات تلقائية من المنتجات. بتقدر تنسخها وتعدّلها، أو تعمل بنر جديد.</div><button class="szBtn szGhost" onclick="_seAutoBanners()">📋 انسخ البنرات الحالية وعدّلها</button></div>`}
     <b style="font-size:1.05rem">🗂 الأقسام</b>
@@ -30391,7 +30431,7 @@ async function _seSave(){
   }catch(e){if(!(e&&e.quiet))toast('❌ '+(e.message||e));}
   _se.busy=false;if(b){b.disabled=false;b.textContent='💾 احفظ الواجهة';}
 }
-window.openShopEditor=openShopEditor;window._sePaint=_sePaint;window._seTop=_seTop;window._sePromoSt=_sePromoSt;window._seDT=_seDT;window._sePromoTarget=_sePromoTarget;window._sePromoPick=_sePromoPick;window._sePromoFilter=_sePromoFilter;window._seMove=_seMove;window._seUpload=_seUpload;window._seSave=_seSave;
+window.openShopEditor=openShopEditor;window._sePaint=_sePaint;window._seRevertAll=_seRevertAll;window._seRvCount=_seRvCount;window._seTop=_seTop;window._sePromoSt=_sePromoSt;window._seDT=_seDT;window._sePromoTarget=_sePromoTarget;window._sePromoPick=_sePromoPick;window._sePromoFilter=_sePromoFilter;window._seMove=_seMove;window._seUpload=_seUpload;window._seSave=_seSave;
 
 // نفس البنرات التلقائية اللي بالواجهة — نسخة قابلة للتعديل
 function _seAutoBanners(){
