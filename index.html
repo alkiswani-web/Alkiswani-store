@@ -954,16 +954,22 @@ function load(){
   lazyFull();
 }
 // منتجات الرئيسية: المتجر والكتالوج نفس المنتجات — كل منتج ظاهر بالمتجر (مش «مخفي من المتجر») بيطلع بالاثنين
+// 🗂 ترتيب الأقسام من «🛍️ تعديل الواجهة» (CFG.shopCats[قسم].order) — نفسه بالمتجر والكتالوج.
+// المنتجات بتنرتّب: قسمها حسب الترتيب، وبعدين اسم القسم، وبعدين اسم المنتج. اللي بلا قسم آخر إشي
+const catOrd=c=>{const o=c&&CFG.shopCats&&CFG.shopCats[c];return o&&Number.isFinite(Number(o.order))?Number(o.order):999;};
+function sortHome(){
+  const cat=v=>String((v&&v.category)||'').trim();
+  HOME.sort((a,b)=>{const A=PR[a],B=PR[b];if(!A||!B)return !A-!B;const ca=cat(A),cb=cat(B);
+    return (ca?0:1)-(cb?0:1)||catOrd(ca)-catOrd(cb)||ca.localeCompare(cb,'ar')||String(A.name).localeCompare(String(B.name),'ar');});
+}
 function syncHome(){
   paintPromo();
-  if(allSub)return;
+  if(allSub){sortHome();changed();return;}
   // سحبة وحدة لكل المنتجات (مباشرة) بدل مستمع لكل منتج
   allSub=db.collection('operator_products').onSnapshot(s=>{
     s.docs.forEach(d=>{const v=d.data();PR[d.id]=(v&&!v.isRawMaterial)?{id:d.id,...v}:null;prSub[d.id]=prSub[d.id]||(()=>{});if(PR[d.id])need(PR[d.id]);});
     const ok=d=>{const v=d.data();return v&&!v.isRawMaterial&&v.hideInStore!==true&&String(v.name||'').trim();};
-    const cat=v=>String(v.category||'').trim();
-    HOME=s.docs.filter(ok).map(d=>d.id).sort((a,b)=>{const A=PR[a],B=PR[b];
-      return (cat(A)?0:1)-(cat(B)?0:1)||cat(A).localeCompare(cat(B),'ar')||String(A.name).localeCompare(String(B.name),'ar');});
+    HOME=s.docs.filter(ok).map(d=>d.id);sortHome();
     changed();},()=>{HOME=[];changed();});
 }
 // 🏷️ بانر العروض (catalog_cfg.promo = {text, cat, from, to}): بيطلع فوق المتجر والكتالوج بالرئيسية بس وقت العرض
@@ -1038,8 +1044,10 @@ function renderHome(){
   const oi=groups.findIndex(x=>x.c==='منتجات أخرى');if(oi>=0&&oi<groups.length-1)groups.push(groups.splice(oi,1)[0]);
   if(groups.length<2){g.innerHTML=L.map(cardHTML).join('');return;}
   g.className='';
-  g.innerHTML=`<div class="catbar">${groups.map((x,i)=>`<button data-cat="${i}">${esc(x.c)}</button>`).join('')}</div>`+
-    groups.map((x,i)=>`<div class="cath" id="cat${i}" data-cn="${esc(x.c)}">${esc(x.c)} <small class="n">${x.ps.length}</small></div><div class="hp">${x.ps.map(cardHTML).join('')}</div>`).join('');
+  // ترتيب الأقسام وأساميها من «🛍️ تعديل الواجهة» (زي المتجر) — والقسم المخفي ما إله زرّ فوق
+  const hid=c=>!!(CFG.shopCats&&CFG.shopCats[c]&&CFG.shopCats[c].hide);
+  g.innerHTML=`<div class="catbar">${groups.map((x,i)=>hid(x.c)?'':`<button data-cat="${i}">${esc(nmCat(x.c))}</button>`).join('')}</div>`+
+    groups.map((x,i)=>`<div class="cath" id="cat${i}" data-cn="${esc(x.c)}">${esc(nmCat(x.c))} <small class="n">${x.ps.length}</small></div><div class="hp">${x.ps.map(cardHTML).join('')}</div>`).join('');
 }
 // منتج لسّا بلا صورة: أيقونة حسب قسمه
 const catIc=p=>{const c=String(p&&p.category||'');return /شجر|اشجار|أشجار/.test(c)?'🌳':/مبخر|مباخر/.test(c)?'🪔':/ورد|ورود/.test(c)?'🌹':/برواز|براويز|جدار/.test(c)?'🖼️':/صوف|شانيل/.test(c)?'🧶':/هدي/.test(c)?'🎁':/كوفي|قهو/.test(c)?'☕':/ضياف/.test(c)?'🍬':/معلم/.test(c)?'📚':/طباع/.test(c)?'🖨️':'🛍️';};
