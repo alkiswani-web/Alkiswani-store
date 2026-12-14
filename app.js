@@ -30316,7 +30316,9 @@ function _sePaint(){
           <input style="${inp}" value="${_clrEsc(o.name||'')}" placeholder="${_clrEsc(g.c)}" aria-label="اسم القسم" oninput="(_se.cats['${_payEsc(g.c)}']=_se.cats['${_payEsc(g.c)}']||{}).name=this.value">
           <span class="szL">${g.n} منتج · بالمنتجات اسمه «${_clrEsc(g.c)}»</span></div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <span style="${sm};display:inline-grid;place-items:center;cursor:default;color:#8fd9b6">${i+1}</span>
         <button style="${sm}" onclick="_seMove('c',${i},-1)" aria-label="لفوق">↑</button><button style="${sm}" onclick="_seMove('c',${i},1)" aria-label="لتحت">↓</button>
+        ${i>0?`<button style="${sm}" onclick="_seTop(${i})" aria-label="لأوّل">⤒ أوّل</button>`:''}
         <button style="${sm}" onclick="const o=_se.cats['${_payEsc(g.c)}']=_se.cats['${_payEsc(g.c)}']||{};o.hide=!o.hide;_sePaint()">${o.hide?'👁 أظهره':'🙈 خبّيه'}</button>
         <label style="${sm};display:inline-flex;align-items:center;gap:6px">📷 صورة<input type="file" accept="image/*" style="display:none" onchange="_seUpload(this,'c','${_payEsc(g.c)}')"></label>
         ${o.img||o.imgPid?`<button style="${sm}" onclick="delete _se.cats['${_payEsc(g.c)}'].img;delete _se.cats['${_payEsc(g.c)}'].imgPid;_sePaint()">↩️ تلقائي</button>`:''}</div>
@@ -30340,13 +30342,14 @@ function _sePaint(){
     <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.05rem">🖼 البنرات</b><button style="${sm}" onclick="_se.banners.push({tag:'',title:'',btn:''});_sePaint()">＋ بنر</button></div>
     ${bn||`<div class="szCard" style="gap:10px"><div class="szL" style="line-height:1.8">هلأ البنرات تلقائية من المنتجات. بتقدر تنسخها وتعدّلها، أو تعمل بنر جديد.</div><button class="szBtn szGhost" onclick="_seAutoBanners()">📋 انسخ البنرات الحالية وعدّلها</button></div>`}
     <b style="font-size:1.05rem">🗂 الأقسام</b>
-    <div class="szL">الأقسام بتطلع من «القسم» تبع كل منتج. هون بتغيّر الاسم اللي بيشوفه الزبون، الصورة، الترتيب، أو تخبّي قسم.</div>
+    <div class="szL" style="line-height:1.8">الأقسام بتطلع من «القسم» تبع كل منتج. هون بتغيّر الاسم اللي بيشوفه الزبون، الصورة، الترتيب، أو تخبّي قسم.<br><b style="color:#8fd9b6">🗂 الترتيب والأسامي بيمشوا عالموقع والكتالوج مع بعض</b> — ↑↓ بتحرّك القسم خطوة، و«⤒ أوّل» بتطلّعه لفوق. لا تنسى «احفظ».</div>
     ${ct||'<div class="szCard szL">ما في أقسام — حطّ «قسم» للمنتجات من صفحة المنتجات</div>'}
     <div style="position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0;background:#0b1210">
       <button class="szBtn szMint" id="seSave" onclick="_seSave()">💾 احفظ الواجهة</button>
       <a class="szBtn szGhost" href="/" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:grid;place-items:center">👁 شوف</a></div>`;
   _sePromoSt();
 }
+function _seTop(i){const L=_seCats();if(i<=0||i>=L.length)return;const [g]=L.splice(i,1);L.unshift(g);L.forEach((x,n)=>{(_se.cats[x.c]=_se.cats[x.c]||{}).order=n;});_sePaint();}
 function _seMove(k,i,d){
   if(k==='b'){const A=_se.banners,j=i+d;if(j<0||j>=A.length)return;[A[i],A[j]]=[A[j],A[i]];}
   else{const L=_seCats(),j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];L.forEach((g,n)=>{(_se.cats[g.c]=_se.cats[g.c]||{}).order=n;});}
@@ -30388,7 +30391,7 @@ async function _seSave(){
   }catch(e){if(!(e&&e.quiet))toast('❌ '+(e.message||e));}
   _se.busy=false;if(b){b.disabled=false;b.textContent='💾 احفظ الواجهة';}
 }
-window.openShopEditor=openShopEditor;window._sePaint=_sePaint;window._sePromoSt=_sePromoSt;window._seDT=_seDT;window._sePromoTarget=_sePromoTarget;window._sePromoPick=_sePromoPick;window._sePromoFilter=_sePromoFilter;window._seMove=_seMove;window._seUpload=_seUpload;window._seSave=_seSave;
+window.openShopEditor=openShopEditor;window._sePaint=_sePaint;window._seTop=_seTop;window._sePromoSt=_sePromoSt;window._seDT=_seDT;window._sePromoTarget=_sePromoTarget;window._sePromoPick=_sePromoPick;window._sePromoFilter=_sePromoFilter;window._seMove=_seMove;window._seUpload=_seUpload;window._seSave=_seSave;
 
 // نفس البنرات التلقائية اللي بالواجهة — نسخة قابلة للتعديل
 function _seAutoBanners(){
