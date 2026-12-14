@@ -9608,12 +9608,12 @@ async function empCatFill(id){
   set('emp_notes',[c.notes,r.extraText?'✍️ بدّه كمان: '+r.extraText:'',(r.channel==='site'?'🌐 من واجهة الموقع':'🛒 من الكتالوج'+(r.channel==='messenger'?' (ماسنجر)':' (واتساب)'))+(r.ref?' #'+r.ref:'')].filter(Boolean).join(' — '));
   if(c.area&&_EMP_AREAS.includes(c.area))_empPickArea(c.area);
   const cns=(r.items||[]).map(i=>({num:Number(i.num),qty:Math.max(1,Number(i.qty)||1)})).filter(i=>i.num>0).sort((a,b)=>a.num-b.num);
-  _empOrderCart=cns.length?[{id:r.pid,name:(prod&&prod.name)||r.productName||'',price:parseFloat((prod&&prod.sellPrice)||r.price||0),
+  _empOrderCart=cns.length?[{id:r.pid,name:(prod&&prod.name)||r.productName||'',price:_reqPrice(r.price,prod),
     qty:cns.reduce((t,i)=>t+i.qty,0)||1,color:'',writing:'',colorNumbers:cns}]:[];
   // إضافات «بدك كمان؟» — منتجات ثانية بنفس البوليصة
   (r.extras||[]).forEach(x=>{const xp=_prodById(x.pid);
     const xc=(x.colorNumbers||[]).map(i=>({num:Number(i.num),qty:Math.max(1,Number(i.qty)||1)})).filter(i=>i.num>0);
-    _empOrderCart.push({id:x.pid,name:(xp&&xp.name)||x.name||'',price:parseFloat((xp&&xp.sellPrice)||x.price||0),
+    _empOrderCart.push({id:x.pid,name:(xp&&xp.name)||x.name||'',price:_reqPrice(x.price,xp),
       qty:xc.length?xc.reduce((t,i)=>t+i.qty,0):Math.max(1,Number(x.qty)||1),color:x.color||'',writing:x.writing||'',...(xc.length?{colorNumbers:xc}:{})});});
   _empCatReqId=id;_empCatFillAdds=(r.adds||0)+(r.edits||0);
   renderEmpOrderCart();
@@ -9686,11 +9686,14 @@ async function _catSweep(force){
     return old.length+stuck.length;
   }catch(e){return 0;}
 }
+// 💰 سعر طلب الزبون (موقع/كتالوج): السعر اللي شافه وطلب فيه (محفوظ بالطلب) — مش سعر المنتج هلّق.
+// هيك لو العرض خلص (أو السعر تغيّر) قبل ما ينسجّل الطلب بوليصة، الزبون بيضل على سعره. بلا سعر محفوظ ⇐ سعر المنتج الحالي
+function _reqPrice(saved,prod){const v=Number(saved);return v>0?Math.round(v*100)/100:(parseFloat((prod&&prod.sellPrice)||0)||0);}
 // منتجات طلب الكتالوج بشكل منتجات البوليصة
 function _catProductsOf(r){
   const src=[...((r.items||[]).length?[{pid:r.pid,name:r.productName,price:r.price,colorNumbers:r.items}]:[]),...(r.extras||[])];
   return src.map(x=>{const p=_prodById(x.pid),cns=(x.colorNumbers||[]).map(i=>({num:Number(i.num),qty:Math.max(1,Number(i.qty)||1)})).filter(i=>i.num>0);
-    return {id:x.pid,name:(p&&p.name)||x.name||'',price:parseFloat((p&&p.sellPrice)||x.price||0),qty:cns.length?cns.reduce((t,i)=>t+i.qty,0):Math.max(1,Number(x.qty)||1),
+    return {id:x.pid,name:(p&&p.name)||x.name||'',price:_reqPrice(x.price,p),qty:cns.length?cns.reduce((t,i)=>t+i.qty,0):Math.max(1,Number(x.qty)||1),
       ...(cns.length?{colorNumbers:cns}:{}),...(x.color?{color:x.color}:{}),...(x.writing?{writing:x.writing}:{})};});
 }
 // ➕ الزبون زاد على طلب انسجّل بوليصة (ولسّا «جديد»): الإضافة بتنضاف على نفس البوليصة
@@ -14671,7 +14674,7 @@ async function catAdmReg(rid){
   const gp=await _catGuessPage(r,P);
   const pg=gp?gp.id:((P.find(p=>p.id===dp||p.name===dp)||{}).id||'');
   const lines=[...((r.items||[]).length?[{pid:r.pid,name:r.productName,price:r.price,qty:(r.items||[]).reduce((t,i)=>t+(i.qty||0),0),colorNumbers:r.items}]:[]),...(r.extras||[])];
-  const sub=lines.reduce((t,x)=>t+(Number((_prodById(x.pid)||{}).sellPrice)||Number(x.price)||0)*(x.qty||0),0);
+  const sub=lines.reduce((t,x)=>t+_reqPrice(x.price,_prodById(x.pid))*(x.qty||0),0);
   const F="font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;",S=`${F}width:100%;padding:10px;border:1.5px solid #D8CFC2;border-radius:10px;font-size:.88rem;background:#fff;`;
   document.getElementById('catAdmReg')?.remove();
   const ov=document.createElement('div');ov.id='catAdmReg';
@@ -14705,7 +14708,7 @@ async function catAdmRegGo(rid){
     if(!(_opProductsList||[]).length&&typeof loadOpProducts==='function')await loadOpProducts(true);
     const src=[...((r.items||[]).length?[{pid:r.pid,name:r.productName,price:r.price,colorNumbers:r.items}]:[]),...(r.extras||[])];
     const products=src.map(x=>{const p=_prodById(x.pid),cns=(x.colorNumbers||[]).map(i=>({num:Number(i.num),qty:Math.max(1,Number(i.qty)||1)})).filter(i=>i.num>0);
-      return {id:x.pid,name:(p&&p.name)||x.name||'',price:parseFloat((p&&p.sellPrice)||x.price||0),qty:cns.length?cns.reduce((t,i)=>t+i.qty,0):Math.max(1,Number(x.qty)||1),
+      return {id:x.pid,name:(p&&p.name)||x.name||'',price:_reqPrice(x.price,p),qty:cns.length?cns.reduce((t,i)=>t+i.qty,0):Math.max(1,Number(x.qty)||1),
         ...(cns.length?{colorNumbers:cns}:{}),...(x.color?{color:x.color}:{}),...(x.writing?{writing:x.writing}:{})};});
     const sub=products.reduce((t,i)=>t+i.price*i.qty,0);
     const W=_catAdm.workers||{};
