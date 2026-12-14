@@ -57,6 +57,15 @@ svg{flex:0 0 auto}
 .shann{display:none;min-height:calc(34px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 12px 0;margin:0 -16px;background:var(--ch);color:var(--bg);align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:500;text-align:center;
   border-image:linear-gradient(var(--ch) 0 0) fill 0//0 100vw}
 .shop.sh-home .shann{display:flex}
+/* 🏷️ بانر العروض: فوق الموقع والكتالوج — النص والوقت من «🛍️ تعديل الواجهة»، وبيختفي لحاله لما يخلص */
+.promo{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:auto;margin:0 -16px;border:0;padding:calc(env(safe-area-inset-top,0px) + 9px) 14px 9px;
+  background:#8A5A3B;color:#fff;font:inherit;font-size:13px;font-weight:700;line-height:1.5;text-align:center;cursor:default;
+  border-image:linear-gradient(#8A5A3B 0 0) fill 0//0 100vw}
+.promo[hidden]{display:none}
+.promo.go{cursor:pointer}
+.promo .left{font-size:11px;font-weight:600;background:rgba(255,255,255,.18);border-radius:999px;padding:1px 9px;white-space:nowrap}
+.promo .ar{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.2)}
+.promo:not([hidden])+.shann{padding-top:0;min-height:34px}
 .shtop{position:sticky;top:0;z-index:16;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:0 -16px;padding:env(safe-area-inset-top,0px) 16px 0;min-height:64px;background:rgba(243,238,231,.93);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .shop.sh-home .shtop{padding-top:0}
 .sht-r,.sht-l{display:flex;align-items:center;gap:8px;min-width:0}
@@ -522,6 +531,7 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
 @media (min-width:900px){
   .shop.sh-home .wrap{max-width:1180px;padding:0 32px}
   .shop.sh-home .shann{margin:0 -32px;min-height:40px;font-size:13px}
+  .shop.sh-home .promo{margin:0 -32px;font-size:14px}
   .shop.sh-home .shtop{margin:0 -32px;padding:0 32px;min-height:84px}
   .shop.sh-home #shMenuB{display:none}
   .shop.sh-home .shlinks{display:flex;gap:22px}
@@ -590,6 +600,7 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
 </head>
 <body>
 <div class="wrap">
+  <button class="promo" id="promo" type="button" hidden></button>
   <div class="shann"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>توصيل لكل المحافظات · الدفع عند الاستلام</div>
   <div class="shtop" id="shTop" hidden>
     <div class="sht-r">
@@ -703,7 +714,7 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
 <script>
 (function(){
 'use strict';
-// كتالوج موحّد: الصفحة الرئيسية فيها المنتجات اللي الأدمن اختارها (catalog_cfg.products)،
+// كتالوج موحّد: الصفحة الرئيسية فيها نفس منتجات المتجر (كل منتج مش «مخفي من المتجر»)،
 // الزبون بيفوت على النوع وبيختار ألوانه، وبيجمع من أكثر من منتج بطلب واحد.
 // ?p=<منتج> بيفتح المنتج على طول (الروابط القديمة) و«كل المنتجات» بترجّعه للرئيسية.
 const $=s=>document.querySelector(s);
@@ -932,30 +943,46 @@ function load(){
   watchMine();
   lazyFull();
 }
-// منتجات الرئيسية: اللي الأدمن حدّدها — وإذا لسّا ما حدّد، كل منتجات الألوان
+// منتجات الرئيسية: المتجر والكتالوج نفس المنتجات — كل منتج ظاهر بالمتجر (مش «مخفي من المتجر») بيطلع بالاثنين
 function syncHome(){
-  if(SHOP){
-    if(allSub)return;
-    // سحبة وحدة لكل المنتجات (مباشرة) بدل مستمع لكل منتج
-    allSub=db.collection('operator_products').onSnapshot(s=>{
-      s.docs.forEach(d=>{const v=d.data();PR[d.id]=(v&&!v.isRawMaterial)?{id:d.id,...v}:null;prSub[d.id]=prSub[d.id]||(()=>{});if(PR[d.id])need(PR[d.id]);});
-      const ok=d=>{const v=d.data();return v&&!v.isRawMaterial&&v.hideInStore!==true&&String(v.name||'').trim();};
-      const cat=v=>String(v.category||'').trim();
-      HOME=s.docs.filter(ok).map(d=>d.id).sort((a,b)=>{const A=PR[a],B=PR[b];
-        return (cat(A)?0:1)-(cat(B)?0:1)||cat(A).localeCompare(cat(B),'ar')||String(A.name).localeCompare(String(B.name),'ar');});
-      changed();},()=>{HOME=[];changed();});
-    return;
-  }
-  if(Array.isArray(CFG.products)){
-    if(allSub){allSub();allSub=null;}
-    HOME=CFG.products.map(String).filter(Boolean).slice(0,300);HOME.forEach(watchP);changed();   // كان 40 بس — المنتجات الجديدة (آخر القائمة) ما كانت تبيّن
-  }else if(!allSub){
-    allSub=db.collection('operator_products').where('hasColorNumbers','==',true).onSnapshot(s=>{
-      if(Array.isArray(CFG.products))return;
-      s.docs.forEach(d=>{const v=d.data();if(!prSub[d.id]){PR[d.id]=(v&&!v.isRawMaterial)?{id:d.id,...v}:null;if(PR[d.id])need(PR[d.id]);}});
-      HOME=s.docs.filter(d=>!d.data().isRawMaterial).map(d=>d.id).sort((a,b)=>String(PR[a]&&PR[a].name).localeCompare(String(PR[b]&&PR[b].name),'ar'));
-      HOME.forEach(watchP);changed();},()=>{HOME=[];changed();});
-  }
+  paintPromo();
+  if(allSub)return;
+  // سحبة وحدة لكل المنتجات (مباشرة) بدل مستمع لكل منتج
+  allSub=db.collection('operator_products').onSnapshot(s=>{
+    s.docs.forEach(d=>{const v=d.data();PR[d.id]=(v&&!v.isRawMaterial)?{id:d.id,...v}:null;prSub[d.id]=prSub[d.id]||(()=>{});if(PR[d.id])need(PR[d.id]);});
+    const ok=d=>{const v=d.data();return v&&!v.isRawMaterial&&v.hideInStore!==true&&String(v.name||'').trim();};
+    const cat=v=>String(v.category||'').trim();
+    HOME=s.docs.filter(ok).map(d=>d.id).sort((a,b)=>{const A=PR[a],B=PR[b];
+      return (cat(A)?0:1)-(cat(B)?0:1)||cat(A).localeCompare(cat(B),'ar')||String(A.name).localeCompare(String(B.name),'ar');});
+    changed();},()=>{HOME=[];changed();});
+}
+// 🏷️ بانر العروض (catalog_cfg.promo = {text, cat, from, to}): بيطلع فوق المتجر والكتالوج بالرئيسية بس وقت العرض
+function promoOn(){const P=CFG&&CFG.promo,now=Date.now();
+  return !!(P&&String(P.text||'').trim()&&Number(P.to)>now&&!(Number(P.from)>now));}
+function promoLeft(){const ms=Number(CFG.promo.to)-Date.now();if(ms<864e5)return 'آخر يوم';
+  const d=Math.ceil(ms/864e5);return d>7?'':d===2?'باقي يومين':d<=10?'باقي '+d+' أيام':'باقي '+d+' يوم';}
+function paintPromo(){
+  const b=$('#promo');if(!b)return;
+  const on=promoOn()&&(typeof view==='undefined'||view==='home');
+  b.hidden=!on;if(!on)return;
+  const P=CFG.promo,left=promoLeft(),ids=promoIds(),go=!!String(P.cat||'').trim()||ids.length>0;
+  const html=`<span>🏷️ ${esc(String(P.text).trim())}</span>${left?`<span class="left">⏳ ${left}</span>`:''}${go?`<span class="ar">${IC.arrow}</span>`:''}`;
+  if(b.innerHTML!==html)b.innerHTML=html;
+  b.classList.toggle('go',go);b.setAttribute('aria-label',String(P.text).trim()+(ids.length?' — شوف منتجات العرض':go?' — شوف '+nmCat(String(P.cat).trim()):''));
+}
+setInterval(paintPromo,30000);
+// منتجات العرض (لما العرض على منتجات معيّنة) — بس اللي ظاهرين بالمتجر
+function promoIds(){const P=CFG&&CFG.promo;return P&&Array.isArray(P.pids)?P.pids.map(String).filter(id=>HOME.includes(id)):[];}
+// كبسة البانر: عرض على منتجات ⇐ بيعرضها لحالها. عرض على قسم ⇐ بيفتح القسم (المتجر: فلتر القسم — الكتالوج: بينزل لعنوانه)
+function promoGo(){
+  if(!promoOn())return;
+  if(promoIds().length){PROMOF=true;SHC='';if(view!=='home')showHome();render();
+    setTimeout(()=>{const el=$(SHOP?'#shProds':'#grid');el&&el.scrollIntoView({behavior:'smooth',block:'start'});},30);return;}
+  const c=String(CFG.promo.cat||'').trim();if(!c)return;
+  if(SHOP){SHC=c;render();setTimeout(()=>{const el=$('#shProds');el&&el.scrollIntoView({behavior:'smooth',block:'start'});},30);return;}
+  const h=[...document.querySelectorAll('.cath')].find(x=>x.dataset.cn===c);
+  if(h){document.querySelectorAll('.catbar button').forEach(x=>x.classList.toggle('on',x.dataset.cat===h.id.slice(3)));h.scrollIntoView({behavior:'smooth',block:'start'});}
+  else{const g=$('#grid');g&&g.scrollIntoView({behavior:'smooth',block:'start'});}
 }
 let rt=null;
 function changed(){clearTimeout(rt);rt=setTimeout(()=>{fixCart();render();paint();refreshLb();},30);}
@@ -974,6 +1001,7 @@ function render(){
   pjBarPaint();
   paintMine();
   if(SHOP){document.body.classList.toggle('sh-home',view==='home');['#shHome','#shPH','#shChips','#shAfter'].forEach(s=>{$(s).hidden=view!=='home';});}
+  paintPromo();
   if(view==='home')return SHOP?renderShop():renderHome();
   renderProd();
 }
@@ -989,6 +1017,10 @@ function renderHome(){
   if(SHOP&&qq&&!L.length){$('#grid').className='grid';$('#grid').innerHTML=`<div class="empty" style="grid-column:1/-1">ما لقينا «${esc(qq)}» — جرّب كلمة ثانية</div>`;return;}
   $('#foot').innerHTML='بتقدر تختار من أكثر من نوع — وكلهم بطلب واحد.<br>الصور حقيقية بس الشاشة ممكن تغيّر درجة اللون شوي.';
   const g=$('#grid');g.className='hp';
+  // 🏷️ «منتجات العرض» (من كبسة البانر)
+  const pf=PROMOF&&promoOn()&&promoIds().length?promoIds():null;if(PROMOF&&!pf)PROMOF=false;
+  if(pf){const P=L.filter(p=>pf.includes(p.id));g.className='';
+    g.innerHTML=`<div class="cath">🏷️ ${esc(String(CFG.promo.text).trim())} <small class="n">${P.length}</small><button class="tog" data-promox="1" style="margin-inline-start:auto;font-size:13px">كل المنتجات</button></div><div class="hp">${P.map(cardHTML).join('')}</div>`;return;}
   if(!L.length){if(loading){skeleton();return;}g.className='grid';g.innerHTML='<div class="empty" style="grid-column:1/-1">لسّا ما في منتجات بالكتالوج</div>';return;}
   // أقسام: بنفس أقسام المنتجات، وبترتيب أوّل منتج من كل قسم بالكتالوج
   const groups=[];L.forEach(p=>{const c=String(p.category||'').trim()||'منتجات أخرى';let gr=groups.find(x=>x.c===c);if(!gr)groups.push(gr={c,ps:[]});gr.ps.push(p);});
@@ -996,7 +1028,7 @@ function renderHome(){
   if(groups.length<2){g.innerHTML=L.map(cardHTML).join('');return;}
   g.className='';
   g.innerHTML=`<div class="catbar">${groups.map((x,i)=>`<button data-cat="${i}">${esc(x.c)}</button>`).join('')}</div>`+
-    groups.map((x,i)=>`<div class="cath" id="cat${i}">${esc(x.c)} <small class="n">${x.ps.length}</small></div><div class="hp">${x.ps.map(cardHTML).join('')}</div>`).join('');
+    groups.map((x,i)=>`<div class="cath" id="cat${i}" data-cn="${esc(x.c)}">${esc(x.c)} <small class="n">${x.ps.length}</small></div><div class="hp">${x.ps.map(cardHTML).join('')}</div>`).join('');
 }
 // منتج لسّا بلا صورة: أيقونة حسب قسمه
 const catIc=p=>{const c=String(p&&p.category||'');return /شجر|اشجار|أشجار/.test(c)?'🌳':/مبخر|مباخر/.test(c)?'🪔':/ورد|ورود/.test(c)?'🌹':/برواز|براويز|جدار/.test(c)?'🖼️':/صوف|شانيل/.test(c)?'🧶':/هدي/.test(c)?'🎁':/كوفي|قهو/.test(c)?'☕':/ضياف/.test(c)?'🍬':/معلم/.test(c)?'📚':/طباع/.test(c)?'🖨️':'🛍️';};
@@ -1594,7 +1626,7 @@ function bump(id,num,d){
 // ── 🏪 الرئيسية بتصميم الواجهة («ناعم وعصري») ──
 // بانرات بتتقلّب، أقسام بصور، فلتر حسب القسم، وكروت بصور طويلة. القسم والبانرات
 // بتنحسب من منتجات حساب المشغل نفسها؛ و CFG.shopBanners إذا الإدارة حدّدت بانرات.
-let SHC='',BNI=0,BNT=null,shBuilt='',shPHs='',CATALL=false;
+let SHC='',BNI=0,BNT=null,shBuilt='',shPHs='',CATALL=false,PROMOF=false;   // PROMOF: عم نعرض منتجات العرض بس
 // اسم القسم: اللي كتبته الإدارة من «🛍️ الواجهة»، وإلا تصحيح بسيط للإملاء
 const nmCat=c=>{const o=CFG.shopCats&&CFG.shopCats[c];return (o&&String(o.name||'').trim())||(c==='اشجار'?'أشجار':c==='ضيافه'?'ضيافة':c);};
 function shopCats(L){
@@ -1686,12 +1718,14 @@ function renderShop(){
     $('#shLinks').innerHTML=`<button data-shn="home">الرئيسية</button>`+G.slice(0,4).map(g=>`<button data-shc="${esc(g.c)}">${esc(nmCat(g.c))}</button>`).join('')+`<button data-shn="mine">طلباتي</button>`;
     bnWire();
   }
-  const L=all.filter(p=>(!SHC||String(p.category||'').trim()===SHC)&&(!qq||String(p.name||'').includes(qq)||String(p.category||'').includes(qq)));
+  // 🏷️ «منتجات العرض» (من كبسة البانر) — وبيرجع عادي لما يخلص العرض
+  const pf=PROMOF&&promoOn()&&promoIds().length?promoIds():null;if(PROMOF&&!pf)PROMOF=false;
+  const L=all.filter(p=>(pf?pf.includes(p.id):(!SHC||String(p.category||'').trim()===SHC))&&(!qq||String(p.name||'').includes(qq)||String(p.category||'').includes(qq)));
   // عنوان المنتجات + حبّات الأقسام: بتنبنى من جديد بس لما تتغيّر (عشان ما يرجع تمرير الحبّات لأوّل)
-  const s2=SHC+'|'+qq+'|'+L.length+'|'+G.map(g=>g.c+'='+nmCat(g.c)).join(',');
+  const s2=SHC+'|'+(pf?pf.join(',')+String(CFG.promo.text):'')+'|'+qq+'|'+L.length+'|'+G.map(g=>g.c+'='+nmCat(g.c)).join(',');
   if(s2!==shPHs){shPHs=s2;
-    $('#shPH').innerHTML=`<div class="shh" id="shProds"><b>${qq?'نتائج البحث':SHC?esc(nmCat(SHC)):'منتجاتنا'}${L.length?`<small class="n">${L.length}</small>`:''}</b>${SHC?'<button data-shc="">كل المنتجات</button>':''}</div>`;
-    $('#shChips').innerHTML=!qq&&G.length>1?`<div class="schips">${[['','الكل'],...G.map(g=>[g.c,nmCat(g.c)])].map(([c,t])=>`<button data-shc="${esc(c)}" aria-pressed="${SHC===c}">${esc(t)}</button>`).join('')}</div>`:'';
+    $('#shPH').innerHTML=`<div class="shh" id="shProds"><b>${qq?'نتائج البحث':pf?'🏷️ '+esc(String(CFG.promo.text).trim()):SHC?esc(nmCat(SHC)):'منتجاتنا'}${L.length?`<small class="n">${L.length}</small>`:''}</b>${SHC||pf?'<button data-shc="">كل المنتجات</button>':''}</div>`;
+    $('#shChips').innerHTML=!qq&&G.length>1?`<div class="schips">${[['','الكل'],...G.map(g=>[g.c,nmCat(g.c)])].map(([c,t])=>`<button data-shc="${esc(c)}" aria-pressed="${!pf&&SHC===c}">${esc(t)}</button>`).join('')}</div>`:'';
     // الحبّة المختارة بالنص (بلا ما تتحرّك الصفحة)
     const on=SHC&&$('#shChips [aria-pressed="true"]');
     if(on){const box=on.parentElement,a=on.getBoundingClientRect(),b=box.getBoundingClientRect();box.scrollLeft+=(a.left+a.width/2)-(b.left+b.width/2);}
@@ -2085,10 +2119,11 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-fdmore]')){FD.more=true;fdPaint();return;}
   const fa=e.target.closest('[data-fdadd]');if(fa){fdAdd(Number(fa.dataset.fdadd));return;}
   const fs=e.target.closest('[data-fdsee]');if(fs){openLb(Number(fs.dataset.fdsee));return;}
-  const shc=e.target.closest('[data-shc]');if(shc){SHC=shc.dataset.shc;render();setTimeout(()=>$('#shProds')&&$('#shProds').scrollIntoView({behavior:'smooth',block:'start'}),30);return;}
+  const shc=e.target.closest('[data-shc]');if(shc){SHC=shc.dataset.shc;PROMOF=false;render();setTimeout(()=>$('#shProds')&&$('#shProds').scrollIntoView({behavior:'smooth',block:'start'}),30);return;}
   const shn=e.target.closest('[data-shn]');if(shn){shopNav(shn.dataset.shn);return;}
   const op=e.target.closest('[data-open]');if(op){openProd(op.dataset.open,true);return;}
   if(e.target.closest('[data-home]')){showHome();return;}
+  if(e.target.closest('[data-promox]')){PROMOF=false;render();setTimeout(()=>{const x=$('#grid');x&&x.scrollIntoView({behavior:'smooth',block:'start'});},30);return;}
   const ct=e.target.closest('[data-cat]');if(ct){document.querySelectorAll('.catbar button').forEach(b=>b.classList.toggle('on',b===ct));
     document.getElementById('cat'+ct.dataset.cat)?.scrollIntoView({behavior:'smooth',block:'start'});return;}
   const t=e.target.closest('[data-i]');if(t){openLb(Number(t.dataset.i));return;}
@@ -2135,7 +2170,7 @@ $('#lbAdd').onclick=()=>{const x=ITEMS[cur];if(!x)return;if(x.out){rwOpen(x);ret
 $('#q').addEventListener('input',()=>render());
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='oW')wpUpd();});
 $('#onlyAv').onclick=()=>{onlyAv=!onlyAv;$('#onlyAv').setAttribute('aria-pressed',onlyAv);render();};
-$('#barWa').onclick=go;$('#sheetWa').onclick=go;$('#barEdit').onclick=openSheet;$('#scrim').onclick=()=>closeSheet();$('#shX').onclick=()=>closeSheet();
+$('#promo').onclick=promoGo;$('#barWa').onclick=go;$('#sheetWa').onclick=go;$('#barEdit').onclick=openSheet;$('#scrim').onclick=()=>closeSheet();$('#shX').onclick=()=>closeSheet();
 if(CH==='m')$('#barWa').classList.add('ms');
 // زرّ الرجوع بالموبايل: بيسكّر الصورة أو الشيت، أو بيرجع لكل المنتجات
 window.addEventListener('popstate',()=>{
