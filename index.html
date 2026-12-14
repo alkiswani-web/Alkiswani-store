@@ -68,7 +68,13 @@ svg{flex:0 0 auto}
 .promo::after{width:90px;height:90px;left:70px;top:-40px;background:rgba(255,255,255,.06)}
 .promo .pt{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .promo .tg{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.18);border-radius:999px;padding:4px 11px}
-.promo .left{font-size:12.5px;font-weight:800;background:#fff;color:#7A4A2F;border-radius:999px;padding:4px 11px;white-space:nowrap}
+.promo .tmr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.promo .tl{font-size:12.5px;font-weight:700;opacity:.92}
+.promo .ud{display:flex;gap:6px}
+.promo .u{display:flex;flex-direction:column;align-items:center;min-width:46px;padding:6px 6px 4px;border-radius:12px;background:#fff;color:#7A4A2F;box-shadow:0 4px 10px -6px rgba(0,0,0,.35)}
+.promo .u[hidden]{display:none}
+.promo .u b{font-family:var(--fd);font-size:21px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.promo .u small{font-size:10px;font-weight:700;margin-top:3px;color:#9A6542}
 .promo .ttl{display:block;font-family:var(--fd);font-size:27px;line-height:1.25;font-weight:900;letter-spacing:-.3px}
 .promo .cta{justify-self:start;display:inline-flex;align-items:center;gap:10px;background:#fff;color:var(--ch);border-radius:999px;padding:6px 6px 6px 16px;padding-inline:16px 6px;font-weight:800;font-size:14px}
 .promo .cta i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ch);color:#fff}
@@ -538,10 +544,13 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
 @media (min-width:900px){
   .shop.sh-home .wrap{max-width:1180px;padding:0 32px}
   .shop.sh-home .shann{margin:0 -32px;min-height:40px;font-size:13px}
-  .shop.sh-home .promo{grid-template-columns:1fr auto;grid-template-areas:"pt pt" "ttl cta";align-items:center;padding:26px 34px 28px;margin:18px 0 26px}
+  .shop.sh-home .promo{grid-template-columns:1fr auto;grid-template-areas:"pt tmr" "ttl cta";align-items:center;row-gap:14px;padding:26px 34px 28px;margin:18px 0 26px}
   .shop.sh-home .promo .pt{grid-area:pt;justify-content:flex-start}
   .shop.sh-home .promo .ttl{grid-area:ttl;font-size:38px}
-  .shop.sh-home .promo .cta{grid-area:cta;font-size:15px}
+  .shop.sh-home .promo .tmr{grid-area:tmr;justify-self:end}
+  .shop.sh-home .promo .u{min-width:54px}
+  .shop.sh-home .promo .u b{font-size:24px}
+  .shop.sh-home .promo .cta{grid-area:cta;justify-self:end;font-size:15px}
   .shop.sh-home .shtop{margin:0 -32px;padding:0 32px;min-height:84px}
   .shop.sh-home #shMenuB{display:none}
   .shop.sh-home .shlinks{display:flex;gap:22px}
@@ -975,19 +984,29 @@ function syncHome(){
 // 🏷️ بانر العروض (catalog_cfg.promo = {text, cat, from, to}): بيطلع فوق المتجر والكتالوج بالرئيسية بس وقت العرض
 function promoOn(){const P=CFG&&CFG.promo,now=Date.now();
   return !!(P&&String(P.text||'').trim()&&Number(P.to)>now&&!(Number(P.from)>now));}
-function promoLeft(){const ms=Number(CFG.promo.to)-Date.now();if(ms<864e5)return 'آخر يوم';
-  const d=Math.ceil(ms/864e5),e=new Date(Number(CFG.promo.to));
-  return d>7?'لحد '+e.getDate()+'/'+(e.getMonth()+1):d===2?'باقي يومين':d<=10?'باقي '+d+' أيام':'باقي '+d+' يوم';}
 function paintPromo(){
   const b=$('#promo');if(!b)return;
   const on=promoOn()&&(typeof view==='undefined'||view==='home');
   b.hidden=!on;if(!on)return;
-  const P=CFG.promo,left=promoLeft(),ids=promoIds(),go=!!String(P.cat||'').trim()||ids.length>0;
-  const html=`<span class="pt"><span class="tg">🏷️ عرض خاص</span>${left?`<span class="left">⏳ ${left}</span>`:''}</span><b class="ttl">${esc(String(P.text).trim())}</b>${go?`<span class="cta">شوف العرض<i>${IC.arrow}</i></span>`:''}`;
-  if(b.innerHTML!==html)b.innerHTML=html;
+  const P=CFG.promo,ids=promoIds(),go=!!String(P.cat||'').trim()||ids.length>0;
+  // ⏳ تايمر: يوم · ساعة · دقيقة · ثانية — الأرقام بتتحدّث كل ثانية (promoTick) بلا ما ينعاد رسم الكرت
+  const U=(k,t)=>`<span class="u" data-u="${k}"><b class="n">00</b><small>${t}</small></span>`;
+  const html=`<span class="pt"><span class="tg">🏷️ عرض خاص</span></span><b class="ttl">${esc(String(P.text).trim())}</b>`+
+    `<span class="tmr" role="timer"><span class="tl">⏳ بيخلص العرض بعد</span><span class="ud">${U('d','يوم')}${U('h','ساعة')}${U('m','دقيقة')}${U('s','ثانية')}</span></span>`+
+    (go?`<span class="cta">شوف العرض<i>${IC.arrow}</i></span>`:'');
+  if(b.dataset.k!==html){b.innerHTML=html;b.dataset.k=html;}
   b.classList.toggle('go',go);b.setAttribute('aria-label',String(P.text).trim()+(ids.length?' — شوف منتجات العرض':go?' — شوف '+nmCat(String(P.cat).trim()):''));
+  promoTick();
 }
-setInterval(paintPromo,30000);
+function promoTick(){
+  const b=$('#promo');if(!b||b.hidden||!CFG.promo)return;
+  const ms=Number(CFG.promo.to)-Date.now();if(ms<=0){paintPromo();return;}
+  const t=Math.floor(ms/1000),v={d:Math.floor(t/86400),h:Math.floor(t%86400/3600),m:Math.floor(t%3600/60),s:t%60};
+  b.querySelectorAll('.tmr .u').forEach(u=>{const k=u.dataset.u,x=v[k];const n=k==='d'?String(x):String(x).padStart(2,'0');
+    const el=u.firstElementChild;if(el.textContent!==n)el.textContent=n;u.hidden=k==='d'&&x===0;});
+}
+// كل ثانية: التايمر — ولو العرض بلّش/خلص (أو الصفحة تغيّرت) بيرسم الكرت من جديد
+setInterval(()=>{const b=$('#promo');if(!b)return;const on=promoOn()&&(typeof view==='undefined'||view==='home');if(on===b.hidden)paintPromo();else if(on)promoTick();},1000);
 // منتجات العرض (لما العرض على منتجات معيّنة) — بس اللي ظاهرين بالمتجر
 function promoIds(){const P=CFG&&CFG.promo;return P&&Array.isArray(P.pids)?P.pids.map(String).filter(id=>HOME.includes(id)):[];}
 // كبسة البانر: عرض على منتجات ⇐ بيعرضها لحالها. عرض على قسم ⇐ بيفتح القسم (المتجر: فلتر القسم — الكتالوج: بينزل لعنوانه)
