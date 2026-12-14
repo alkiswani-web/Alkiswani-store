@@ -147,6 +147,10 @@ body.v-prod:not(.shop) .tools{position:sticky;top:0;z-index:5;background:#fff;pa
 .sc .row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 6px;margin-top:auto}
 .sc .pr{font-family:var(--fd);font-weight:700;font-size:16px;white-space:nowrap}
 .sc .pr small{font-family:var(--fb);font-size:11px;color:var(--mu);font-weight:500}
+/* 🏷️ السعر القديم (عرض): مشطوب جنب/فوق السعر الجديد */
+s.was{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--mu);font-weight:500}
+.sc .pr s.was{display:block;font-size:12px;line-height:1.1;margin-bottom:1px}
+.price s.was{font-family:var(--fd);font-size:16px;font-weight:600;margin-bottom:4px;line-height:1}
 .sc .pill{width:34px;height:34px;border-radius:50%;border:0;padding:0;background:var(--ch);color:#fff;display:grid;place-items:center;flex:0 0 auto}
 .sc .pill.on{background:var(--panel)}
 .sc.out .im{filter:grayscale(.8);opacity:.6}
@@ -613,7 +617,7 @@ body:not(.shop) .pimg::before{top:calc(50% + 22px)}
     <div class="psh">
       <div class="pt">
         <div class="pn"><span class="pcat" id="pCat"></span><h1 class="kufi" id="pName">كتالوج المنتجات</h1></div>
-        <div class="price" id="pPrice" hidden><b class="n" id="pPriceV"></b><small>د.أ <span id="pUnit">للقطعة</span></small></div>
+        <div class="price" id="pPrice" hidden><s class="was n" id="pPriceOld" hidden></s><b class="n" id="pPriceV"></b><small>د.أ <span id="pUnit">للقطعة</span></small></div>
       </div>
       <p id="pSub">عم نجهّز الكتالوج…</p>
     </div>
@@ -813,10 +817,14 @@ function opts(p){
       // «خلص» بس لما الإدارة علّمته بإيدها (مش التلقائي لما الكمية تصفّر). 🔁 والمعلّم «خلص» بيمشي مع الكمية:
       // في كمية ⇒ متوفّر، خلصت ⇒ خلص
       const q=Number(c.qty)||0,cy=c.outCycle===true&&c.counted===true;
-      const out=cy?q<=0:(c.status==='out'&&c.outAuto!==true);
+      // لما الزبون بيعدّل طلبه: اللي بطلبه من هاللون محسوب إله (انخصم من الكمية لما طلب)
+      const h=cy?heldOf(p,c.code):0;
+      const out=cy?(q<=0&&h<=0):(c.status==='out'&&c.outAuto!==true);
       return {key:c.id,num:c.code,tag:String(c.code),name:c.name||('لون '+c.code),img:c.img||'',hex:c.hex||'',stock:null,out,
         // 🏬 كميته صفر (أو أقل) بس بينطلب: «قريباً بالمعرض» — توصيل عادي
-        soon:!out&&c.counted===true&&q<=0};});
+        soon:!cy&&!out&&c.counted===true&&q<=0,
+        // 🔁 المعلّم «خلص» وهو متوفّر: بينطلب على قد الموجود بس (الرقم ما بيبيّن للزبون)
+        max:cy?Math.max(0,q)+h:null};});
   }
   const qm=(p.ownColorQty&&typeof p.ownColorQty==='object')?p.ownColorQty:{},size=k==='size',im=OWN[p.id]||{};
   const lbl=n=>{const l=size?((p.sizeLabels||{})[String(n)]):null;return (l!=null&&String(l).trim())?String(l).trim():String(n);};
@@ -826,11 +834,29 @@ function opts(p){
   const L=Object.keys(qm).map(Number).filter(n=>n>0&&ost[String(n)]!=='retired').map(n=>{
     const k=String(n),q=qm[k],st=ost[k];
     // 🔁 المعلّم «خلص» بيمشي مع الكمية (زي المكتبة)
-    const out=(k in cyc&&q!=null)?(Number(q)||0)<=0:st==='out';
-    return {key:'own__'+p.id+'__'+n,num:n,tag:lbl(n),name:(size?'قياس ':'لون ')+lbl(n),img:size?'':(im[String(n)]||''),hex:'',stock:null,out,soon:!out&&q!=null&&(Number(q)||0)<=0};});
+    const cy=k in cyc&&q!=null,h=cy?heldOf(p,n):0,out=cy?((Number(q)||0)<=0&&h<=0):st==='out';
+    return {key:'own__'+p.id+'__'+n,num:n,tag:lbl(n),name:(size?'قياس ':'لون ')+lbl(n),img:size?'':(im[String(n)]||''),hex:'',stock:null,out,soon:!cy&&!out&&q!=null&&(Number(q)||0)<=0,
+      max:cy?Math.max(0,Number(q)||0)+h:null};});
   const v=x=>{const f=parseFloat(String(x.tag).replace('٫','.'));return isNaN(f)?1e9+x.num:f;};
   return L.sort((a,b)=>size?(v(a)-v(b)||a.num-b.num):a.num-b.num);
 }
+// 🔁 سقف اللون للزبون: «stock» (لو انعرضت كمية) أو «max» (المعلّم «خلص» وهو متوفّر) — null = بلا سقف.
+// لما بيعدّل طلبه: اللي كان بطلبه محسوب عليه من قبل فبينزاد عالسقف (heldOf، جوّا opts).
+// ألوان المكتبة مشتركة بين المنتجات: اللي بالسلّة من نفس الرقم بمنتج تاني بينطرح.
+function heldOf(p,num){
+  if(!EDIT||!Array.isArray(EDIT.src)||!p)return 0;const lib=kind(p)==='lib';let h=0;
+  EDIT.src.forEach(x=>{const id=x.pid||x.id;if(!Array.isArray(x.colorNumbers))return;
+    if(lib?!(id===p.id||(PR[id]&&kind(PR[id])==='lib')):id!==p.id)return;
+    x.colorNumbers.forEach(c=>{if(Number(c.num)===Number(num))h+=Number(c.qty)||0;});});
+  return h;
+}
+function capFor(id,x){
+  const p=PR[id];if(!x||!p)return null;if(x.stock!=null)return x.stock;if(x.max==null)return null;
+  let c=x.max;
+  if(kind(p)==='lib')Object.keys(CART).forEach(j=>{if(j!==id&&PR[j]&&kind(PR[j])==='lib')c-=cQ(j,x.num);});
+  return Math.max(0,c);
+}
+const capMsg=(x,c)=>x.stock!=null?'الموجود من '+x.name+' '+c+' بس':'هاد كل الموجود من '+x.name+' حالياً';
 // ── السلّة ──
 const cQ=(id,num)=>{const c=CART[id];if(!c)return 0;return num==null?(c.q||0):((c.n||{})[num]||0);};
 const cTot=id=>{const c=CART[id];if(!c)return 0;if(c.L)return c.L.reduce((t,l)=>t+(l.q||0),0);return c.n?Object.values(c.n).reduce((t,q)=>t+q,0):(c.q||0);};
@@ -871,9 +897,9 @@ function fixCart(){
       return;}
     if(!c.n){delete CART[id];return;}
     const os=opts(p);if(!os)return;
-    Object.keys(c.n).forEach(n=>{const o=os.find(x=>String(x.num)===n);
-      if(!o||o.out){delete c.n[n];gone.push((p.name||'')+' '+(o?o.tag:n));}
-      else if(o.stock!=null&&c.n[n]>o.stock){c.n[n]=o.stock;cut.push((p.name||'')+' '+o.tag+' ('+o.stock+')');}});
+    Object.keys(c.n).forEach(n=>{const o=os.find(x=>String(x.num)===n),cp=o?capFor(id,o):null;
+      if(!o||o.out||cp===0){delete c.n[n];gone.push((p.name||'')+' '+(o?o.tag:n));}
+      else if(cp!=null&&c.n[n]>cp){c.n[n]=cp;cut.push((p.name||'')+' '+o.tag+' ('+cp+')');}});
     if(!Object.keys(c.n).length)delete CART[id];
   });
   if(gone.length||cut.length){saveCart();
@@ -974,6 +1000,9 @@ function renderHome(){
 }
 // منتج لسّا بلا صورة: أيقونة حسب قسمه
 const catIc=p=>{const c=String(p&&p.category||'');return /شجر|اشجار|أشجار/.test(c)?'🌳':/مبخر|مباخر/.test(c)?'🪔':/ورد|ورود/.test(c)?'🌹':/برواز|براويز|جدار/.test(c)?'🖼️':/صوف|شانيل/.test(c)?'🧶':/هدي/.test(c)?'🎁':/كوفي|قهو/.test(c)?'☕':/ضياف/.test(c)?'🍬':/معلم/.test(c)?'📚':/طباع/.test(c)?'🖨️':'🛍️';};
+// 🏷️ السعر القديم (عرض): بيبيّن بس لو أعلى من سعر البيع
+const oldPr=p=>{const o=Number(p&&p.oldPrice)||0,s=Number(p&&p.sellPrice)||0;return s>0&&o>s?o:0;};
+const wasHTML=p=>{const o=oldPr(p);return o?`<s class="was n" aria-label="بدل ${f2(o)}">${f2(o)}</s>`:'';};
 function cardHTML(p){
     const k=kind(p),os=opts(p),img=pImg(p),t=cTot(p.id),pr=Number(p.sellPrice)||0;
     const av=os?os.filter(o=>!o.out).length:null;
@@ -986,7 +1015,7 @@ function cardHTML(p){
       :`<span class="go2">${t?'✓ عدّل اختيارك':k==='size'?'اختار القياس ←':'اختار الألوان ←'}</span>`;
     return `<${k==='plain'?'div':'button'} class="pc${t?' sel':''}${(k!=='plain'&&k!=='opt'&&av===0)||(pa!=null&&pa<=0)?' out':''}"${k==='plain'?'':` data-open="${esc(p.id)}"`}>
       <div class="im${ctImg(p)?' ct':''}" style="${img?`background-image:url('${img}')`:''}">${img?'':catIc(p)}</div>${t?`<span class="in n">×${t} بطلبك</span>`:''}
-      <div class="bd"><b>${esc(p.name||'')}</b>${pr>0?`<small><span class="n">${f2(pr)}</span> د.أ للقطعة</small>`:''}${sub?`<small class="mu">${sub}</small>`:''}${ctl}</div></${k==='plain'?'div':'button'}>`;
+      <div class="bd"><b>${esc(p.name||'')}</b>${pr>0?`<small>${oldPr(p)?wasHTML(p)+' ':''}<span class="n">${f2(pr)}</span> د.أ للقطعة</small>`:''}${sub?`<small class="mu">${sub}</small>`:''}${ctl}</div></${k==='plain'?'div':'button'}>`;
 }
 // صور الصوف (كبّة على خلفية بيضا) بتنعرض كاملة بلا قصّ؛ باقي المنتجات صورة كاملة الإطار
 const ctImg=p=>['own','lib'].includes(kind(p));
@@ -1008,7 +1037,8 @@ function renderProd(){
   document.title=(kind(p)==='size'?'':'ألوان ')+(p.name||'');
   $('#pName').textContent=p.name||'';
   paintPHead(p);
-  if(Number(p.sellPrice)>0){$('#pPrice').hidden=false;$('#pPriceV').textContent=f2(p.sellPrice);}else $('#pPrice').hidden=true;
+  if(Number(p.sellPrice)>0){$('#pPrice').hidden=false;$('#pPriceV').textContent=f2(p.sellPrice);
+    const op=oldPr(p);$('#pPriceOld').hidden=!op;$('#pPriceOld').textContent=op?f2(op):'';}else $('#pPrice').hidden=true;
   if(kind(p)==='opt'){renderOpt(p);return;}
   const os=opts(p);
   if(os==null){skeleton();return;}
@@ -1124,7 +1154,7 @@ function lbPaint(){
   const src=FULL[x.key]||x.img;
   $('#lbImg').style.cssText=src?`background-image:url('${src}')`:(x.hex?`background:${x.hex}`:'');
   $('#lbNum').textContent=x.tag;$('#lbNm').textContent=x.name;$('#lbSt').innerHTML=stText(x);
-  if(x.stock!=null&&qv>x.stock)qv=Math.max(1,x.stock);$('#qV').textContent=qv;
+  const mx=capFor(CUR,x);if(mx!=null&&qv>mx)qv=Math.max(1,mx);$('#qV').textContent=qv;
   const inC=!!cQ(CUR,x.num),w=x.out&&rwHas(CUR,x.num);
   $('#lbAdd').textContent=x.out?(w?'✓ رح نبلّغك':'🔔 بلّغني لما يرجع'):inC?'✓ بطلبي':'أضف لطلبي';
   $('#lbAdd').classList.toggle('on',x.out?w:inC);$('#lbAdd').classList.toggle('rw',!!x.out);
@@ -1132,8 +1162,9 @@ function lbPaint(){
   $('#lbAdd').disabled=false;$('#lbAdd').style.opacity=1;
 }
 function openLb(i){
-  cur=i;const x=ITEMS[i];if(!x)return;qv=cQ(CUR,x.num)||(PROJ&&PROJ.pid===CUR?(x.stock!=null?Math.max(1,Math.min(PROJ.per,x.stock)):PROJ.per):1);lbPaint();
-  if(PROJ&&PROJ.pid===CUR&&!cQ(CUR,x.num)&&x.stock!=null&&x.stock<PROJ.per&&!x.out)toast('من هاللون في '+x.stock+' بس — مشروعك بدّه '+PROJ.per);
+  cur=i;const x=ITEMS[i];if(!x)return;const mx=capFor(CUR,x);
+  qv=cQ(CUR,x.num)||(PROJ&&PROJ.pid===CUR?(mx!=null?Math.max(1,Math.min(PROJ.per,mx)):PROJ.per):1);lbPaint();
+  if(PROJ&&PROJ.pid===CUR&&!cQ(CUR,x.num)&&mx!=null&&mx<PROJ.per&&!x.out)toast(x.stock!=null?'من هاللون في '+mx+' بس — مشروعك بدّه '+PROJ.per:'الموجود من هاللون حالياً أقل من اللي بدّه مشروعك ('+PROJ.per+')');
   $('#lb').classList.add('on');fetchFull(i);
   try{if(!history.state||!history.state.lb)history.pushState({lb:1},'');}catch(e){}
 }
@@ -1416,7 +1447,7 @@ function startEdit(id){
   const pend=s.edit==='order'&&_pendKid(id,'edit');
   const src=pend?TRK[pend.id].req.extras:(s.edit==='order'&&t.order?t.order.products:[...((v.items||[]).length?[{pid:v.pid,name:v.productName,price:v.price,colorNumbers:v.items}]:[]),...(v.extras||[])]);
   const cust=pend?TRK[pend.id].req.customer:(v.customer||{});
-  EDIT={id,ref:m.ref,via:s.edit,backup:CART,cust:{...cust},pageId:pend?TRK[pend.id].req.pageId:(v.pageId||''),kid:pend?pend.id:null};
+  EDIT={id,ref:m.ref,via:s.edit,backup:CART,cust:{...cust},pageId:pend?TRK[pend.id].req.pageId:(v.pageId||''),kid:pend?pend.id:null,src:src||[]};
   CART=linesToCart(src);ADD=null;
   showHome&&view==='prod'?showHome():null;
   render();paint();paintMine();window.scrollTo({top:0,behavior:'smooth'});
@@ -1555,8 +1586,8 @@ function bump(id,num,d){
   if(num==null){const a=d>0?pAvail(p):null;
     if(a!=null&&cQ(id,null)+d>a){toast(pOutTxt(p,a));return false;}
     setQ(id,null,cQ(id,null)+d);return true;}
-  const o=(opts(p)||[]).find(x=>x.num===num);const nv=cQ(id,num)+d;
-  if(d>0&&o&&(o.out||(o.stock!=null&&nv>o.stock))){toast(o.out?o.name+' خلص':'الموجود من '+o.name+' '+o.stock+' بس');return false;}
+  const o=(opts(p)||[]).find(x=>x.num===num);const nv=cQ(id,num)+d,cp=o?capFor(id,o):null;
+  if(d>0&&o&&(o.out||(cp!=null&&nv>cp))){toast(o.out?o.name+' خلص':capMsg(o,cp));return false;}
   setQ(id,num,nv);return true;
 }
 
@@ -1613,7 +1644,7 @@ function shopCard(p){
     :`<button class="pill" data-open="${esc(p.id)}" aria-label="${out?'خلص':k==='opt'?'اختار':k==='size'?'اختار القياس':'اختار الألوان'} — ${esc(p.name||'')}">${IC.plus}</button>`;
   return `<div class="sc${out?' out':''}"><div class="imw"><button class="im${ctImg(p)?' ct':''}" data-open="${esc(p.id)}" aria-label="${esc(p.name||'')}" style="${img?`background-image:url('${img}')`:''}">${img?'':catIc(p)}</button>${t?`<span class="inb n">×${t}</span>`:''}</div>
     <button class="tx" data-open="${esc(p.id)}"><b>${esc(p.name||'')}</b>${sub?`<span class="sub">${esc(sub)}</span>`:''}</button>
-    <div class="row">${pr>0?`<span class="pr"><span class="n">${f2(pr)}</span> <small>د.أ</small></span>`:'<span></span>'}${pill}</div></div>`;
+    <div class="row">${pr>0?`<span class="pr">${wasHTML(p)}<span class="n">${f2(pr)}</span> <small>د.أ</small></span>`:'<span></span>'}${pill}</div></div>`;
 }
 // تحت المنتجات: مكتشف الألوان، «طلبك وين وصل؟»، والفوتر
 let shAft='';
@@ -2090,12 +2121,13 @@ $('#lbX').onclick=()=>closeLb();
 $('#lb').addEventListener('click',e=>{if(e.target.id==='lb')closeLb();});
 $('#lbPrev').onclick=()=>step(-1);$('#lbNext').onclick=()=>step(1);
 $('#qMinus').onclick=()=>{const x=ITEMS[cur];if(!x)return;qv=Math.max(1,qv-1);$('#qV').textContent=qv;if(cQ(CUR,x.num)){setQ(CUR,x.num,qv);render();}};
-$('#qPlus').onclick=()=>{const x=ITEMS[cur];if(!x)return;const mx=x.stock!=null?x.stock:999;
-  if(qv>=mx){toast('الموجود من '+x.name+' '+mx+' بس');return;}
+$('#qPlus').onclick=()=>{const x=ITEMS[cur];if(!x)return;const mx=capFor(CUR,x);
+  if(mx!=null&&qv>=mx){toast(capMsg(x,mx));return;}
   qv=qv+1;$('#qV').textContent=qv;if(cQ(CUR,x.num)){setQ(CUR,x.num,qv);render();}};
 $('#lbAdd').onclick=()=>{const x=ITEMS[cur];if(!x)return;if(x.out){rwOpen(x);return;}
   if(cQ(CUR,x.num)){setQ(CUR,x.num,0);toast('انشال من طلبك');}
-  else{setQ(CUR,x.num,qv);toast('✓ انضاف '+x.name+(PROJ&&PROJ.pid===CUR?' × '+qv:''));
+  else{const mx=capFor(CUR,x);if(mx!=null&&qv>mx){if(mx<=0){toast(capMsg(x,mx));return;}qv=mx;}
+    setQ(CUR,x.num,qv);toast('✓ انضاف '+x.name+(PROJ&&PROJ.pid===CUR?' × '+qv:''));
     if(PROJ&&PROJ.pid===CUR&&pjPicked()>=PROJ.n){setTimeout(()=>{closeLb();toast('✓ مشروعك جاهز — اضغط «اطلب»');},350);}}
   lbPaint();render();};
 (function(){let x0=null;const el=$('#lbImg');el.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;},{passive:true});

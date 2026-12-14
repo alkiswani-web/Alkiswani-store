@@ -78,13 +78,13 @@ async function main() {
   const res = await fetch(`https://firestore.googleapis.com/v1/projects/alkiswani-store/databases/(default)/documents:runQuery?key=${KEY}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'operator_products' }],
-      select: { fields: ['name', 'hasColorNumbers', 'isRawMaterial', 'imageDataUrl', 'images', 'sellPrice'].map(f => ({ fieldPath: f })) } } })
+      select: { fields: ['name', 'hasColorNumbers', 'isRawMaterial', 'imageDataUrl', 'images', 'sellPrice', 'oldPrice'].map(f => ({ fieldPath: f })) } } })
   });
   if (!res.ok) throw new Error('firestore ' + res.status);
   const all = (await res.json()).filter(r => r.document).map(r => {
     const f = r.document.fields || {};
     return { id: r.document.name.split('/').pop(), name: val(f.name) || '', has: val(f.hasColorNumbers) === true,
-      raw: val(f.isRawMaterial) === true, img: val(f.imageDataUrl) || '', price: Number(val(f.sellPrice)) || 0,
+      raw: val(f.isRawMaterial) === true, img: val(f.imageDataUrl) || '', price: Number(val(f.sellPrice)) || 0, old: Number(val(f.oldPrice)) || 0,
       url: (f.images && f.images.arrayValue && val((f.images.arrayValue.values || [])[0])) || '' };
   });
   const rows = all.filter(p => p.has && !p.raw && p.name);
@@ -113,7 +113,7 @@ async function main() {
     const o = ogOf(p);
     if (o) { og = o.url; size = o.size; }
     const title = 'ألوان ' + p.name;
-    const desc = 'اختار ألوانك من الصور واطلب من هون' + (p.price > 0 ? ` — سعر القطعة ${p.price.toFixed(2)} د.أ` : '');
+    const desc = 'اختار ألوانك من الصور واطلب من هون' + (p.price > 0 ? ` — سعر القطعة ${p.price.toFixed(2)} د.أ` + (p.old > p.price ? ` بدل ${p.old.toFixed(2)} 🏷️` : '') : '');
     const to = '/?p=' + encodeURIComponent(p.id);
     const html = `<!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="UTF-8">

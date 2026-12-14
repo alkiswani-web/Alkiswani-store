@@ -15742,7 +15742,7 @@ function renderOpProductsList(){
         </div>
         <div style="background:#EEF5EF;border-radius:7px;padding:7px;text-align:center;">
           <div style="color:#2F6B45;margin-bottom:2px;">💰 سعر المنتج</div>
-          <div style="font-weight:800;color:#2F6B45;">${(p.sellPrice||0).toFixed(2)}</div>
+          <div style="font-weight:800;color:#2F6B45;">${Number(p.oldPrice)>(Number(p.sellPrice)||0)&&Number(p.sellPrice)>0?`<s style="font-weight:600;color:#9A938A;font-size:0.85em;">${Number(p.oldPrice).toFixed(2)}</s> `:''}${(p.sellPrice||0).toFixed(2)}</div>
         </div>
       </div>
       ${storePricesHtml}
@@ -15804,6 +15804,7 @@ async function editOpProduct(id){
   _editingProductId=id;
   document.getElementById('opp_name').value=p.name||'';
   document.getElementById('opp_sell').value=p.sellPrice||'';
+  {const o=document.getElementById('opp_old');if(o)o.value=Number(p.oldPrice)>0?p.oldPrice:'';_oppOldHint();}
   document.getElementById('opp_raw').value=p.rawMaterialCost||'';
   document.getElementById('opp_tree').value=p.treeCost||'';
   document.getElementById('opp_machine').value=p.machineWorkerWage||'';
@@ -15861,9 +15862,10 @@ async function editOpProduct(id){
 function cancelEditProduct(){
   _editingProductId=null;_oppOwnQty0={};
   _oppOwnQty={};_oppCnKind='color';_oppSizeLbl={};
-  ['opp_name','opp_raw','opp_tree','opp_machine','opp_assembly','opp_sell'].forEach(id=>{
+  ['opp_name','opp_raw','opp_tree','opp_machine','opp_assembly','opp_sell','opp_old'].forEach(id=>{
     const el=document.getElementById(id);if(el) el.value='';
   });
+  _oppOldHint();
   _opStoresList.forEach(s=>{
     const inp=document.getElementById(`opp_sp_${s.id}`);
     if(inp) inp.value='';
@@ -15902,6 +15904,21 @@ function cancelEditProduct(){
   document.getElementById('opp_cancel_btn').style.display='none';
 }
 
+// 🏷️ السعر القديم (عرض): بيطلع مشطوب جنب سعر البيع بالموقع والكتالوج. زرّ «رجّع» بيرجّعه سعر البيع وبيفضّي الخانة
+function _oppOldHint(){
+  const o=document.getElementById('opp_old'),s=document.getElementById('opp_sell'),h=document.getElementById('opp_old_hint'),b=document.getElementById('opp_old_back');
+  if(!o||!h)return;const ov=parseFloat(o.value)||0,sv=parseFloat(s&&s.value)||0;
+  if(b)b.hidden=!(ov>0);
+  h.style.color=ov>0&&ov<=sv?'#B3261E':'';
+  h.textContent=!(ov>0)?'إذا عبّيته، بيطلع مشطوب جنب السعر الجديد بالموقع والكتالوج (لازم يكون أعلى من سعر البيع). فضّيه لما يخلص العرض.'
+    :ov<=sv?'⚠️ السعر القديم لازم يكون أعلى من سعر البيع ('+sv.toFixed(2)+')'
+    :'بالموقع: '+ov.toFixed(2)+' مشطوب ← '+sv.toFixed(2)+' (توفير '+(ov-sv).toFixed(2)+' د.أ)';
+}
+function oppOldRevert(){
+  const o=document.getElementById('opp_old'),s=document.getElementById('opp_sell');if(!o||!s)return;
+  const ov=parseFloat(o.value)||0;if(!(ov>0))return;
+  s.value=ov;o.value='';_oppOldHint();toast('↩️ رجع السعر '+ov.toFixed(2)+' — اضغط «حفظ» ليتثبّت');
+}
 async function saveOpProduct(){
   const name=document.getElementById('opp_name').value.trim();
   const raw=parseFloat(document.getElementById('opp_raw').value)||0;
@@ -15910,6 +15927,14 @@ async function saveOpProduct(){
   const assembly=parseFloat(document.getElementById('opp_assembly').value)||0;
   const sell=parseFloat(document.getElementById('opp_sell').value)||0;
   if(!name){toast('⚠️ أدخل اسم المنتج');return;}
+  // 🏷️ السعر القديم: فاضي = بلا عرض (وبينمسح لو كان)، وإلا لازم يكون أعلى من سعر البيع
+  const _oldRaw=String(document.getElementById('opp_old')?.value||'').trim();
+  let oldPart={};
+  if(_oldRaw===''){if(_editingProductId)oldPart={oldPrice:firebase.firestore.FieldValue.delete()};}
+  else{const ov=Number(_oldRaw);
+    if(!isFinite(ov)||ov<=0){toast('⚠️ السعر القديم لازم رقم أكبر من صفر — أو فضّيه');return;}
+    if(!(sell>0)||ov<=sell){toast('⚠️ السعر القديم لازم يكون أعلى من سعر البيع ('+sell.toFixed(2)+')');return;}
+    oldPart={oldPrice:Math.round(ov*100)/100};}
   const storePrices={};
   _opStoresList.forEach(s=>{
     const inp=document.getElementById(`opp_sp_${s.id}`);
@@ -15967,7 +15992,7 @@ async function saveOpProduct(){
         name,rawMaterialCost:raw,treeCost:tree,machineWorkerWage:machine,
         assemblyWorkerWage:assembly,sellPrice:sell,storePrices,
         colors:_oppColors,requiresWriting,isRawMaterial,isTree,hasColorNumbers,colorNumbersCount:(_ownCount?_ownCount:colorNumbersCount),ownColorNumbers,...ownPart,colorCodes:(hasColorNumbers&&!ownColorNumbers)?_oppColorCodes:[],category,imageDataUrl:_oppCurrentImageUrl||'',priceOptions:_oppPriceOptions,
-        cnKind,sizeLabels,hideInStore,...stockPart
+        cnKind,sizeLabels,hideInStore,...stockPart,...oldPart
       });
       // كمية المنتج اللي تغيّرت من الشاشة كمان بتنسجّل
       if(stockPart.stockQty!==undefined&&typeof stockPart.stockQty==='number')
@@ -15985,7 +16010,7 @@ async function saveOpProduct(){
         name,rawMaterialCost:raw,treeCost:tree,machineWorkerWage:machine,
         assemblyWorkerWage:assembly,sellPrice:sell,
         storePrices,colors:_oppColors,requiresWriting,isRawMaterial,isTree,hasColorNumbers,colorNumbersCount:(_ownCount?_ownCount:colorNumbersCount),ownColorNumbers,ownColorQty,...(Object.keys(_cAt).length?{ownCountAt:_cAt}:{}),colorCodes:(hasColorNumbers&&!ownColorNumbers)?_oppColorCodes:[],category,imageDataUrl:_oppCurrentImageUrl||'',priceOptions:_oppPriceOptions,
-        cnKind,sizeLabels,hideInStore,...stockPart,
+        cnKind,sizeLabels,hideInStore,...stockPart,...oldPart,
         createdAt:firebase.firestore.FieldValue.serverTimestamp()
       });
       _mvWrite(_nb,_nmv,{src:'product',note:'منتج جديد',ref:_nref.id});});

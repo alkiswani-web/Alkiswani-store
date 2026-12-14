@@ -27,7 +27,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-<script defer src="app.js?v474"></script>
+<script defer src="app.js?v476"></script>
 
 <!-- الخطوط لا تحجب الرسم: تُحمَّل كـprint ثم تُفعَّل عند الجهوز.
      كان وسم stylesheet عادياً يمنع أول رسم حتى تعود رحلة شبكة خارجية. -->
@@ -2869,8 +2869,15 @@ input,select,textarea{min-width:0;}
             </div>
             <div class="fg">
               <label>💰 سعر البيع (د.أ)</label>
-              <input type="number" id="opp_sell" min="0" step="0.5" placeholder="0.00">
+              <input type="number" id="opp_sell" min="0" step="0.5" placeholder="0.00" oninput="typeof _oppOldHint==='function'&&_oppOldHint()">
             </div>
+          </div>
+          <!-- 🏷️ السعر القديم (اختياري): بيطلع مشطوب جنب سعر البيع بالموقع والكتالوج — عرض -->
+          <div class="fg" id="opp_old_wrap" style="margin-bottom:10px;">
+            <label style="font-size:0.8rem;font-weight:600;color:var(--text-mid);display:block;margin-bottom:4px;">🏷️ السعر القديم (اختياري — للعروض)</label>
+            <input type="number" id="opp_old" min="0" step="0.5" inputmode="decimal" placeholder="فاضي = ما في عرض" oninput="_oppOldHint()" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.9rem;">
+            <div id="opp_old_hint" style="font-size:0.72rem;color:var(--text-mid);margin-top:4px;line-height:1.7;">إذا عبّيته، بيطلع مشطوب جنب السعر الجديد بالموقع والكتالوج (لازم يكون أعلى من سعر البيع). فضّيه لما يخلص العرض.</div>
+            <button type="button" id="opp_old_back" onclick="oppOldRevert()" hidden style="margin-top:6px;padding:7px 12px;border:1.5px solid var(--border);border-radius:8px;background:#fff;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.8rem;font-weight:600;color:var(--green-dark);cursor:pointer;">↩️ رجّع السعر القديم (وخلّص العرض)</button>
           </div>
           <div class="fg" style="margin-bottom:10px;">
             <label style="font-size:0.8rem;font-weight:600;color:var(--text-mid);display:block;margin-bottom:4px;">📂 القسم (اختياري)</label>
