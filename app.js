@@ -2791,7 +2791,7 @@ let _opStmtUnsub=null;
 // طلبات الكشف بالذاكرة (بلا صور) — بتضل مزبوطة طول ما المستمع شغّال
 let _stmtMap=null,_stmtKey='',_stmtAlive=false;
 const _STMT_FIELDS=['address','area','assignedAt','cancelReason','catalogReq','colorStockApplied','colorStockReturned','createdAt','createdByAdmin',
-  'customerName','customerPhone','date','deliveredDate','deliveryFee','deliveryRepName','deliveryRepPhone','editHistory','fulfilledBy','holdReason',
+  'customerName','customerPhone','date','deliveredDate','deliveryFee','deliveryRepName','deliveryRepPhone','repDate','editHistory','fulfilledBy','holdReason',
   'internalNote','isFrameOrder','needsReview','netPrice','notes','orderNum','pageId','pageName','photoTaken','preZero','products','repIssue',
   'repTransferReq','returnReason','returns','source','status','storeIn','storeName','totalPrice','updatedAt','urgent','workerId','workerName'];
 let _opStmtPollId=null;
@@ -12164,7 +12164,8 @@ async function updateEmpOrderStatus(id,newStatus){
       extraFields.deliveryRepName=firebase.firestore.FieldValue.delete();
       extraFields.deliveryRepPhone=firebase.firestore.FieldValue.delete();
       extraFields.assignedAt=firebase.firestore.FieldValue.delete();
-      _deleteFields.push('deliveryRepName','deliveryRepPhone','assignedAt');
+      extraFields.repDate=firebase.firestore.FieldValue.delete();
+      _deleteFields.push('deliveryRepName','deliveryRepPhone','assignedAt','repDate');
     }
     const _st=await _stkStamp(data);
     await docRef.update({..._st,status:newStatus,editHistory,...extraFields,needsReview:firebase.firestore.FieldValue.delete(),
@@ -12429,7 +12430,7 @@ async function _storePickup(id){
     const FV=firebase.firestore.FieldValue,dd=jordanDateStr();
     const by=_currentAdminUser||'admin';
     const upd={status:'delivered',fulfilledBy:'store',deliveredDate:dd,
-      deliveryRepName:FV.delete(),deliveryRepPhone:FV.delete(),assignedAt:FV.delete(),needsReview:FV.delete(),
+      deliveryRepName:FV.delete(),deliveryRepPhone:FV.delete(),assignedAt:FV.delete(),repDate:FV.delete(),needsReview:FV.delete(),
       editHistory:[...(d.editHistory||[]),{by,at:jordanDisplayDate(),note:`${_empSt(d.status).label} ← استلمه المتجر (${nm})`}],
       updatedAt:FV.serverTimestamp()};
     Object.assign(upd,await _stkStamp(d));
@@ -18899,6 +18900,17 @@ function _crInStore(o){
 }
 function _crOpen(n){return Number(_courierCfg[n]&&_courierCfg[n].opening)||0;}
 function _crOrderDate(o){return o.deliveredDate||o.date||'';}
+// 🔄 تاريخ الطلب بحساب المندوب: اليوم اللي استلمه فيه المندوب الحالي (repDate — بينكتب لما يتغيّر المندوب)،
+// وإلا تاريخ الكشف زي قبل. لولاه: طلب راح لمندوب تاني حسابه منضبط بعد ما الطلب طلع ⇐ كان يختفي من الحسابين.
+// (الكاش والمتاجر بيضلّوا على deliveredDate — ما بيتغيّروا)
+function _repOrderDate(o){return (o&&o.repDate)||_crOrderDate(o||{});}
+// المندوب تغيّر؟ ⇐ {repDate:اليوم}. نفس المندوب (نفس الرقم أو نفس الاسم) ⇐ {} (ما منغيّر تاريخ حسابه)
+function _repSwap(o,name,phone){
+  const op=String((o&&o.deliveryRepPhone)||'').trim(),np=String(phone||'').trim(),on=_repNorm(o&&o.deliveryRepName),nn=_repNorm(name);
+  if(!nn&&!np)return {};
+  const same=(op&&np&&op===np)||(on&&nn&&on===nn);
+  return same?{}:{repDate:jordanDateStr()};
+}
 function _crIsCourier(name){
   return !!(name&&(_deliveryRepsCache||[]).some(r=>r.excludeFromBalance&&r.name===name));
 }
@@ -18909,13 +18921,13 @@ function _crStillHeld(o){
   const nm=o&&o.deliveryRepName;
   if(!_crIsCourier(nm)) return false;
   const st=_crStart(nm);
-  return !st||_crOrderDate(o)>=st;
+  return !st||_repOrderDate(o)>=st;
 }
 // الطلبات المعدودة على الشركة — بعد نقطة البداية
 function _crOrders(name){
   const st=_crStart(name);
   return (_opDayOrders||[]).filter(o=>o.deliveryRepName===name
-    &&(!st||_crOrderDate(o)>=st));
+    &&(!st||_repOrderDate(o)>=st));
 }
 function _isCourierId(id){return typeof id==='string'&&id.indexOf(CRR)===0;}
 function _courierName(id){return _isCourierId(id)?id.slice(CRR.length):'';}
@@ -18976,14 +18988,14 @@ function _crPreview(name){
   const el=document.getElementById('cr_prev');if(!el)return;
   const st=document.getElementById('cr_start')?.value||'';
   const op=parseFloat(document.getElementById('cr_open')?.value)||0;
-  const orders=(_opDayOrders||[]).filter(o=>o.deliveryRepName===name&&(!st||_crOrderDate(o)>=st));
+  const orders=(_opDayOrders||[]).filter(o=>o.deliveryRepName===name&&(!st||_repOrderDate(o)>=st));
   const sum=orders.reduce((t,o)=>t+Math.max(0,(o.netPrice!=null?o.netPrice:(o.totalPrice||0))-(o.deliveryFee||0)),0);
   const paid=(_opSessionSupPays||[]).filter(x=>x.supplierId===CRR+name).reduce((t,x)=>t+(Number(x.amount)||0),0);
   const held=Math.round((sum+op)*100)/100, bal=Math.round((held-paid)*100)/100;
   // صفرٌ بلا سبب بيحيّر: لو التاريخ بعد آخر طلب إلها، نقولها صراحةً ونقترح
   // الحلّ — بدل ما يظلّ يجرّب تواريخ ويشوف صفراً كل مرّة.
   const all=(_opDayOrders||[]).filter(o=>o.deliveryRepName===name);
-  const allDates=all.map(_crOrderDate).filter(Boolean).sort();
+  const allDates=all.map(_repOrderDate).filter(Boolean).sort();
   const last=allDates[allDates.length-1]||'';
   const tooLate=st&&all.length&&!orders.length&&last&&st>last;
   if(tooLate){
@@ -19006,7 +19018,7 @@ function _crStorePrev(name){
   const f=document.getElementById('cr_sfrom')?.value||'';
   const all=(_opDayOrders||[]).filter(o=>o.deliveryRepName===name);
   const amt=o=>Math.max(0,(o.netPrice!=null?o.netPrice:(o.totalPrice||0))-(o.deliveryFee||0));
-  const inn=f?all.filter(o=>_crOrderDate(o)>=f):[];
+  const inn=f?all.filter(o=>_repOrderDate(o)>=f):[];
   const sum=inn.reduce((t,o)=>t+amt(o),0);
   if(!f){el.innerHTML='<span style="color:#9C968D;">ما في طلبات رح تدخل حسابات المتاجر — كل شي زي ما هو.</span>';return;}
   el.innerHTML=`<span style="color:#2F6B45;">🏪 <b>${inn.length}</b> طلب بـ<b>${sum.toFixed(2)}</b> رح تدخل حسابات المتاجر (تزيد «قابل للسحب» والصافي بنفس المبلغ)، و<b>${all.length-inn.length}</b> طلب أقدم بيضلّوا برّا.</span>`;
@@ -23691,7 +23703,7 @@ async function sendAndMarkDelivering_withRep(waUrl, repName, repPhone){
       const prevStatus=data?.status||'prepared';
       const editEntry={by:_currentAdminUser||'admin',at:jordanDisplayDate(),note:`${_empSt(prevStatus).label} ← ${_empSt('delivering').label}`};
       const _dd=data?.deliveredDate||jordanDateStr();
-      await docRef.update({status:'delivering',...repUpdate,assignedAt:_batchAssignedAt,deliveredDate:_dd,editHistory:[...(data?.editHistory||[]),editEntry],updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      await docRef.update({status:'delivering',...repUpdate,...(repName?_repSwap(data,repName,repPhone):{}),assignedAt:_batchAssignedAt,deliveredDate:_dd,editHistory:[...(data?.editHistory||[]),editEntry],updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
       _enterDeliveringSync(id,{...data,deliveredDate:_dd});
     }catch(e){}
   });
@@ -24041,6 +24053,7 @@ async function repSetStatus(orderId,status,btn){
     if(status==='delivering'&&_repCurrentUser){
       upd.deliveryRepName=_repCurrentUser.name;
       upd.deliveryRepPhone=_repCurrentUser.phone;
+      try{const _o=(await db.collection('employee_orders').doc(orderId).get()).data()||{};Object.assign(upd,_repSwap(_o,_repCurrentUser.name,_repCurrentUser.phone));}catch(e){}
     }
     await db.collection('employee_orders').doc(orderId).update(upd);
     closeRepOrderModal();
@@ -24414,10 +24427,10 @@ window._settleRepCancels=_settleRepCancels;
 // الرصيد كمان بيتحدّث مع كل حركة بدون ما نرجع نجيب كل الطلبات.
 const _RL_ACTIVE=['delivering','queued','waiting_rep','onhold','postponed'];
 const _RL_OWED=['delivered','delivering','queued','waiting_rep','onhold','postponed'];
-const _RL_F=['status','netPrice','totalPrice','deliveryFee','deliveryRepPhone','deliveryRepName','deliveredDate','date',
+const _RL_F=['status','netPrice','totalPrice','deliveryFee','deliveryRepPhone','deliveryRepName','deliveredDate','date','repDate',
   'customerName','customerPhone','area','address','products','orderNum','pageName','notes','assignedAt','editHistory',
   'repIssue','repTransferReq','repCancel','cancelReason','cancelSettle','holdReason','workerName','updatedAt','createdAt'];
-const _RL_BALF=['status','netPrice','totalPrice','deliveryFee','deliveryRepPhone','deliveryRepName','deliveredDate','date'];
+const _RL_BALF=['status','netPrice','totalPrice','deliveryFee','deliveryRepPhone','deliveryRepName','deliveredDate','date','repDate'];
 let _rl={act:{},today:{},last:0,full:0,at:0,timer:null,busy:false,loaded:false,err:'',reps:[],locs:{},
   ow:null,paid:{},pts:{},balAt:0,f:'',q:'',open:{},co:false,feedAll:false};
 function _rlMs(t){if(!t)return 0;if(typeof t.toMillis==='function')return t.toMillis();if(t.seconds)return t.seconds*1000;const n=Date.parse(t);return isNaN(n)?0:n;}
@@ -24450,7 +24463,7 @@ function _rlPut(o){
   if(ms>_rl.last)_rl.last=ms;
   if(_rl.ow){
     const k=_RL_OWED.includes(o.status)?_rlKeyOf(o):'';
-    if(k)_rl.ow[o.id]=[k,_crOrderDate(o),_rlCol(o),o.status];else delete _rl.ow[o.id];
+    if(k)_rl.ow[o.id]=[k,_repOrderDate(o),_rlCol(o),o.status];else delete _rl.ow[o.id];
   }
 }
 async function _rlFull(){
@@ -24473,9 +24486,9 @@ async function _rlBalances(){
     db.collection('rep_payments').get(),
     db.collection('rep_points_payments').get()]);
   const ow={};
-  ord.forEach(o=>{const k=_rlKeyOf(o);if(k)ow[o.id]=[k,_crOrderDate(o),_rlCol(o),o.status];});
+  ord.forEach(o=>{const k=_rlKeyOf(o);if(k)ow[o.id]=[k,_repOrderDate(o),_rlCol(o),o.status];});
   // الحالات اللي وصلت مع التحديث المباشر أحدث من هالتحميل
-  Object.values(_rl.today).forEach(o=>{const k=_RL_OWED.includes(o.status)?_rlKeyOf(o):'';if(k)ow[o.id]=[k,_crOrderDate(o),_rlCol(o),o.status];else delete ow[o.id];});
+  Object.values(_rl.today).forEach(o=>{const k=_RL_OWED.includes(o.status)?_rlKeyOf(o):'';if(k)ow[o.id]=[k,_repOrderDate(o),_rlCol(o),o.status];else delete ow[o.id];});
   _rl.ow=ow;
   _rl.paid={};pays.docs.forEach(d=>{const p=d.data();const k=_repKey(p.repPhone,p.repName);if(!_rrIn(k,_srDate(p)))return;_rl.paid[k]=(_rl.paid[k]||0)+(Number(p.amount)||0);});
   _rl.pts={};pts.docs.forEach(d=>{const p=d.data();const k=_repKey(p.repPhone,p.repName);_rl.pts[k]=(_rl.pts[k]||0)+(Number(p.points)||0);});
@@ -24734,7 +24747,7 @@ async function _rrLoadRaw(reps){
       if(!ph&&o.deliveryRepName){const mr=reps.find(r=>_repNorm(r.name)===_repNorm(o.deliveryRepName));if(mr&&mr.phone)ph=mr.phone;}
       if(!ph&&!o.deliveryRepName)return;
       const t=(o.netPrice!=null?o.netPrice:(o.totalPrice||0));
-      push(_repKey(ph,o.deliveryRepName),_crOrderDate(o),'o',Math.max(0,t-(o.deliveryFee||0)));});
+      push(_repKey(ph,o.deliveryRepName),_repOrderDate(o),'o',Math.max(0,t-(o.deliveryFee||0)));});
   }catch(e){}
 }
 function _rrPrev(k,kk){
@@ -24860,7 +24873,7 @@ async function showRepStatement(phone,name){
     const allOrders=orderSnaps.flatMap(s=>s.docs)
       .filter(d=>{if(seenIds.has(d.id))return false;seenIds.add(d.id);return true;})
       .map(d=>({id:d.id,...d.data()}))
-      .filter(o=>_rrIn(_rk,_crOrderDate(o)));   // قبل بداية الحساب الجديد — مطويّ
+      .filter(o=>_rrIn(_rk,_repOrderDate(o)));   // قبل بداية الحساب الجديد — مطويّ
     const activeOrders=allOrders.filter(o=>['delivering','queued','waiting_rep','onhold','postponed'].includes(o.status))
       .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
     const orders=allOrders.filter(o=>o.status==='delivered')
@@ -25414,7 +25427,7 @@ async function _batchDistAssign(repName,repPhone){
       if(!data||['delivered','cancelled','returned','refused'].includes(data.status))continue;
       const editEntry={by:_currentAdminUser||'admin',at:jordanDisplayDate(),note:`${_empSt(data.status).label} ← قيد التوصيل (${repName})`};
       const _dd=data.deliveredDate||jordanDateStr();
-      await docRef.update({status:'delivering',deliveryRepName:repName,deliveryRepPhone:repPhone||'',assignedAt:firebase.firestore.Timestamp.now(),deliveredDate:_dd,editHistory:[...(data.editHistory||[]),editEntry],updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      await docRef.update({status:'delivering',deliveryRepName:repName,deliveryRepPhone:repPhone||'',..._repSwap(data,repName,repPhone),assignedAt:firebase.firestore.Timestamp.now(),deliveredDate:_dd,editHistory:[...(data.editHistory||[]),editEntry],updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
       _enterDeliveringSync(id,{...data,deliveredDate:_dd});
       done++;
     }catch(e){}
@@ -27686,7 +27699,8 @@ async function clearRepFromWaitingOrders(){
         batch.update(doc.ref,{
           deliveryRepName:firebase.firestore.FieldValue.delete(),
           deliveryRepPhone:firebase.firestore.FieldValue.delete(),
-          assignedAt:firebase.firestore.FieldValue.delete()
+          assignedAt:firebase.firestore.FieldValue.delete(),
+          repDate:firebase.firestore.FieldValue.delete()
         });
         count++;
         if(count%BATCH_SIZE===0){await batch.commit();batch=db.batch();}
@@ -28244,7 +28258,7 @@ async function qrAssignToRep(repName,repPhone){
     const _dd=data?.deliveredDate||jordanDateStr();
     // من أخرج الطلب — يُكتب قبل مزامنة الحساب لأنّ صفّ المبيعة يعتمد عليه
     const _fb=(_qrFulfilledBy==='tree'&&_orderAllTree(data))?'tree':'me';
-    await docRef.update({status:assignStatus,deliveryRepName:repName,deliveryRepPhone:repPhone||'',fulfilledBy:_fb,assignedAt:firebase.firestore.Timestamp.now(),deliveredDate:_dd,editHistory:[...(data?.editHistory||[]),editEntry],updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    await docRef.update({status:assignStatus,deliveryRepName:repName,deliveryRepPhone:repPhone||'',..._repSwap(data,repName,repPhone),fulfilledBy:_fb,assignedAt:firebase.firestore.Timestamp.now(),deliveredDate:_dd,editHistory:[...(data?.editHistory||[]),editEntry],updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
     // تغيّر «من طلّع الطلب» بعد التسجيل ⇒ نعيد بناء صفوف المبيعة بالأرقام الجديدة
     const _fbChanged=((data&&data.fulfilledBy)||'me')!==_fb;
     _enterDeliveringSync(_qrAssignOrderId,{...data,fulfilledBy:_fb,deliveredDate:_dd},_fbChanged);

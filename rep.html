@@ -397,6 +397,9 @@ const toIntl=s=>{const d=digits(s);if(!d)return'';if(d.startsWith('962'))return 
 const repNorm=n=>String(n||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').trim();
 // نفس مفتاح حساب المناديب عند المدير (app.js _repKey)
 const repKey=(phone,name)=>{const p=String(phone||'').trim();return p?('p:'+p):('n:'+repNorm(name));};
+// 🔄 المندوب تغيّر ⇐ repDate = اليوم (حساب المندوب الجديد بيعدّ الطلب من يوم ما استلمه) — نفس _repSwap بالإدارة
+const repSwap=(o,name,phone)=>{const op=String((o&&o.deliveryRepPhone)||'').trim(),np=String(phone||'').trim(),on=repNorm(o&&o.deliveryRepName),nn=repNorm(name);
+  if(!nn&&!np)return {};return ((op&&np&&op===np)||(on&&nn&&on===nn))?{}:{repDate:today()};};
 // نفس أسماء الحالات عند المدير بالحرف — بتنكتب بسجلّ التعديلات
 const LBL={pending:'جديد',preparing:'قيد التجهيز',prepared:'تم التجهيز',delivering:'قيد التوصيل',waiting_rep:'انتظار مندوب',delivered:'تم التوصيل',queued:'قائمة توصيل',onhold:'عالق',postponed:'مؤجل',cancelled:'ملغي',returned:'مرتجع',refused:'رفض الاستلام'};
 const CLR={delivering:['#55514A','#F1EDE6'],queued:['#3F5F7A','#E3EBF2'],waiting_rep:['#7A5A1E','#F4E7D2'],postponed:['#7A5A1E','#F4E7D2'],onhold:['#9C4A3C','#F6E1DC'],delivered:['#2F6B45','#E3EFE6'],prepared:['#4D5C48','#E4E8DF']};
@@ -576,8 +579,10 @@ function balance(){
   Object.values(S.owed).forEach(o=>{
     // نفس قاعدة المدير: المفتاح من الهاتف وإلا الاسم
     if(repKey(String(o.deliveryRepPhone||'').trim()||me.phone,o.deliveryRepName)!==k&&!mine(o))return;
-    if(!inR(o.deliveredDate||o.date))return;
-    const c=collectOf(o);owed+=c;rows.push({t:'o',o,c,d:o.deliveredDate||o.date||''});
+    // تاريخ الطلب بالحساب: اليوم اللي استلمته فيه (repDate لما يتحوّل من مندوب تاني)، وإلا تاريخ الكشف
+    const od=o.repDate||o.deliveredDate||o.date||'';
+    if(!inR(od))return;
+    const c=collectOf(o);owed+=c;rows.push({t:'o',o,c,d:od});
   });
   let paid=0;
   Object.values(S.pays).forEach(p=>{const d=p.date||p.deliveredDate||'';if(!inR(d))return;paid+=Number(p.amount)||0;rows.push({t:'p',p,c:Number(p.amount)||0,d});});
@@ -770,7 +775,7 @@ async function setStatus(id,next){
       // تاريخ الكشف: بينكتب مرّة وحدة وما بيتغيّر — فالكاش ما بيتنقّل بين الأيام
       if((next==='delivered'||next==='delivering')&&!o.deliveredDate)u.deliveredDate=today();
       if(!['delivered','delivering','onhold'].includes(next)&&(prev==='delivered'||prev==='delivering'))u.deliveredDate=FV.delete();
-      if(next==='delivered'&&!o.deliveryRepName){u.deliveryRepName=me.name;u.deliveryRepPhone=me.phone||'';}
+      if(next==='delivered'&&!o.deliveryRepName){u.deliveryRepName=me.name;u.deliveryRepPhone=me.phone||'';Object.assign(u,repSwap(o,me.name,me.phone));}
       tx.update(ref,u);
     });
   }catch(e){
@@ -793,7 +798,7 @@ async function claim(id){
       const d=await tx.get(ref);const o=d.data()||{};
       if(o.deliveryRepName&&!mine({id,...o}))throw new Error('taken:'+o.deliveryRepName);
       if(!['prepared','waiting_rep','queued'].includes(o.status))throw new Error('state:'+o.status);
-      tx.update(ref,{status:'delivering',deliveryRepName:me.name,deliveryRepPhone:me.phone||'',assignedAt:TS.now(),
+      tx.update(ref,{status:'delivering',deliveryRepName:me.name,deliveryRepPhone:me.phone||'',...repSwap(o,me.name,me.phone),assignedAt:TS.now(),
         deliveredDate:o.deliveredDate||today(),editHistory:[...(o.editHistory||[]),histEntry(o.status,'delivering')],updatedAt:FV.serverTimestamp()});
     });
   }catch(e){const m=String(e&&e.message||'');
@@ -1033,7 +1038,7 @@ async function supAssign(id,repName,fromReq){
     await db.runTransaction(async tx=>{
       const d=await tx.get(ref);const o=d.data()||{};
       if(['delivered','cancelled','returned','refused'].includes(o.status))throw new Error('state:'+o.status);
-      tx.update(ref,{status:'delivering',deliveryRepName:r.name,deliveryRepPhone:String(r.phone||'').trim(),assignedAt:TS.now(),
+      tx.update(ref,{status:'delivering',deliveryRepName:r.name,deliveryRepPhone:String(r.phone||'').trim(),...repSwap(o,r.name,r.phone),assignedAt:TS.now(),
         deliveredDate:o.deliveredDate||today(),repTransferReq:FV.delete(),
         editHistory:[...(o.editHistory||[]),{by:'🧭 '+me.name,at:dispDate(),note:(o.deliveryRepName?`↔ ${o.deliveryRepName} ← ${r.name} · `:`🚚 ${r.name} · `)+(LBL[o.status]||o.status)+' ← '+LBL.delivering}],
         updatedAt:FV.serverTimestamp()});
