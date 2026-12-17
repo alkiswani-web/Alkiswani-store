@@ -12764,7 +12764,7 @@ function openEmpOrderImage(src){
   document.body.appendChild(ov);
 }
 
-// 🧾 إيصال لطابعة حرارية 8 سم (رول إيصالات — مش طابعة الليبل): تفاصيل الطلب كاملة.
+// 🧾 إيصال لطابعة حرارية 8 سم (رول إيصالات — مش طابعة الليبل): تفاصيل الطلب كاملة (بلا اسم الموظف — الإيصال للزبون).
 // العرض 72 ملم (المساحة اللي بتطبعها ورقة 8 سم)، والطول على قد المحتوى بالزبط — بلا ورق فاضي.
 // كل شي أسود صريح على أبيض (الطابعة الحرارية ما بتطبع رمادي)، وخط عريض واضح.
 async function printOrderReceipt(ids){
@@ -12803,7 +12803,6 @@ async function printOrderReceipt(ids){
   <div class="c sm">alkiswanirosemary.com</div>
   <div class="hr"></div>
   <div class="row big"><span>طلب ${E(num)}</span><span class="ltr">${E(when(o))}</span></div>
-  ${o.workerName?`<div class="row sm"><span>الموظف</span><span>${E(o.workerName)}</span></div>`:''}
   <div class="hr"></div>
   ${o.customerName?`<div class="who">${E(o.customerName)}</div>`:''}
   ${o.customerPhone?`<div class="ph ltr">${E(String(o.customerPhone).replace(/\s+/g,''))}</div>`:''}
