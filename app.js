@@ -8795,6 +8795,16 @@ function updateCartItemWriting(idx,value){
   _empOrderCart[idx].writing=value;
 }
 
+// ✎ سعر الحبّة بينكتب بإيدك على كل صنف (بدل ما تعدّل المجموع) — المجموع بيمشي معه لحاله.
+// خيار السعر (حبّة/دزينة…) بيضل زي ما هو، فعدد الحبّات ما بيتغيّر.
+function _unitPriceHtml(price,fn,i){
+  return `<label class="em-up" title="عدّل سعر الحبّة"><input type="text" inputmode="decimal" autocomplete="off" value="${(Number(price)||0).toFixed(2)}" aria-label="سعر الحبّة"
+    onfocus="this.select()" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="${fn}(${i},this.value)"><span>د.أ للحبّة</span><i aria-hidden="true">✎</i></label>`;
+}
+const _upVal=v=>{const t=String(v==null?'':v).trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫','.');const n=Number(t);return t!==''&&isFinite(n)&&n>=0?Math.round(n*100)/100:null;};
+function empCartUnitPrice(i,v){const n=_upVal(v);if(n==null||!_empOrderCart[i]){renderEmpOrderCart();return;}if(Math.abs(n-(Number(_empOrderCart[i].price)||0))<0.001)return;updateCartItemPrice(i,n);}
+function empEditUnitPrice(i,v){const n=_upVal(v);if(n==null||!_empEditCart[i]){renderEmpEditCart();return;}if(Math.abs(n-(Number(_empEditCart[i].price)||0))<0.001)return;updateEmpEditPrice(i,n);}
+window.empCartUnitPrice=empCartUnitPrice;window.empEditUnitPrice=empEditUnitPrice;
 function updateCartItemPrice(idx,price,label){
   if(!_empOrderCart[idx])return;
   {const it=_empOrderCart[idx],nx={...it,units:undefined,price:parseFloat(price)||0,...(label!==undefined?{priceLabel:label}:{})};
@@ -9049,7 +9059,7 @@ function renderEmpOrderCart(){
         ${img?`<img loading="lazy" decoding="async" src="${img}" alt="">`:''}
         <div class="m">
           <b>${item.name}</b>
-          <small>${item.price.toFixed(2)} د.أ للحبّة</small>
+          <small>${_unitPriceHtml(item.price,'empCartUnitPrice',i)}</small>
         </div>
         ${hasCN?`<span class="em-cnq">× ${item.qty}</span>`:`<div class="em-qty">
           <button type="button" onclick="changeEmpQty(${i},-1)" aria-label="نقّص">−</button>
@@ -10885,7 +10895,7 @@ function renderEmpEditCart(){
       return `
       <div class="eo-it">
         <div class="em-li">
-          <div class="m"><b>${item.name}</b><small>${parseFloat(item.price||0).toFixed(2)} د.أ للحبّة</small></div>
+          <div class="m"><b>${item.name}</b><small>${_unitPriceHtml(item.price,'empEditUnitPrice',i)}</small></div>
           ${qtyCtl}
           <button type="button" class="em-rm" onclick="removeEmpEditItem(${i})" aria-label="شيل الصنف"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
