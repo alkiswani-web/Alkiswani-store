@@ -3648,18 +3648,21 @@ function _oiCss(){if(document.getElementById('oiCss'))return;const s=document.cr
 #oiModal .oi-cf button{height:56px;border-radius:999px;border:0;background:#2F6B45;color:#fff;font:800 16px 'IBM Plex Sans Arabic',sans-serif;cursor:pointer}
 #oiModal .oi-cf small{text-align:center;color:#66625B;font-weight:600;font-size:13px}
 #oiModal .oi-cf a{color:#2F6B45;font-weight:700;text-decoration:none}
+#oiModal .oi-gate{margin:0 16px 8px;padding:9px 12px;border-radius:14px;background:#F4E7D2;color:#7A5A1E;font-weight:700;font-size:14px;text-align:center}
+#oiModal .oi-cf button.oi-next{background:#22211F}
 #oiModal button:disabled{opacity:.5}
 #oiOffer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:10040;height:50px;border-radius:999px;border:0;background:#22211F;color:#fff;font:700 15px 'IBM Plex Sans Arabic',sans-serif;padding:0 22px;box-shadow:0 14px 30px -12px rgba(34,33,31,.6);cursor:pointer}`;
   document.head.appendChild(s);}
-async function openOrderImage(id){
-  _oiCss();document.getElementById('oiOffer')?.remove();
-  let o=(_opOrdersAllData||[]).find(x=>x.id===id)||(_empOrdersAllData||[]).find(x=>x.id===id);
+async function openOrderImage(id,opts){
+  _oiCss();document.getElementById('oiOffer')?.remove();opts=opts||{};
+  let o=opts.order||(_opOrdersAllData||[]).find(x=>x.id===id)||(_empOrdersAllData||[]).find(x=>x.id===id);
   if(!o){try{const d=await db.collection('employee_orders').doc(id).get();if(d.exists)o={id:d.id,...d.data()};}catch(e){}}
   if(!o){toast('⚠️ ما لقينا الطلب');return;}
   const ref=o.orderNum||String(o.id).slice(-5).toUpperCase();
   let m=document.getElementById('oiModal');if(m)m.remove();
   m=document.createElement('div');m.id='oiModal';
   m.innerHTML=`<div class="oi-sh" role="dialog" aria-modal="true" aria-label="صورة الطلب"><div class="oi-hd"><b>صورة <em>الطلب</em> <small style="font:600 14px 'IBM Plex Sans Arabic',sans-serif;color:#66625B">#${_esc0(ref)}</small></b><button class="oi-x" onclick="closeOrderImage()" aria-label="سكّر">✕</button></div>
+    ${opts.gate?'<div class="oi-gate">🔒 قبل ما ينسجّل الطلب: ابعت التأكيد للزبون على واتساب</div>':''}
     <div class="oi-pv" id="oiPv"><div class="oi-ld">⏳ عم نجهّز الصورة…</div></div>
     <div class="oi-cf"><button type="button" id="oiConfirm" onclick="oiConfirm()" disabled>✅ تأكيد الطلب — ابعث الصورة للزبون</button><small id="oiCfNote">${_oiCfNote(o)}</small></div>
     <div class="oi-acts"><button class="oi-sec" id="oiSave" onclick="oiSave()" disabled>⬇️ احفظ</button><button class="oi-sec" id="oiShare" onclick="oiShare()" disabled>📤 شارك</button></div></div>`;
@@ -3668,7 +3671,8 @@ async function openOrderImage(id){
   try{
     const blob=await _oiBlob(await _oiData(o));
     if(!document.getElementById('oiModal'))return;
-    _oiCur={blob,name:'talab-'+ref+'.jpg',o,ref};
+    _oiCur={blob,name:'talab-'+ref+'.jpg',o,ref,after:opts.after||null};
+    if(opts.after&&o.confirmSentAt)_oiShowAfter();
     document.getElementById('oiPv').innerHTML=`<img alt="صورة الطلب" src="${URL.createObjectURL(blob)}">`;
     document.getElementById('oiSave').disabled=false;document.getElementById('oiShare').disabled=false;document.getElementById('oiConfirm').disabled=false;
   }catch(e){const pv=document.getElementById('oiPv');if(pv)pv.innerHTML=`<div class="oi-ld">❌ ما زبطت الصورة — جرّب كمان مرّة<br><small>${_esc0(e&&e.message||'')}</small></div>`;}
@@ -3708,12 +3712,18 @@ function _oiCfNote(o){
 }
 async function _oiMarkConfirmed(o){
   const by=(typeof _mvWho==='function'&&_mvWho())||'';
-  try{await db.collection('employee_orders').doc(o.id).update({confirmSentAt:firebase.firestore.FieldValue.serverTimestamp(),confirmSentBy:by});
+  try{await db.collection(o._catReq?'catalog_requests':'employee_orders').doc(o.id).update({confirmSentAt:firebase.firestore.FieldValue.serverTimestamp(),confirmSentBy:by});
     o.confirmSentAt=new Date();o.confirmSentBy=by;
+    if(o._catReq)_catLocalConfirm(o.id,o.confirmSentAt,by);
     const n=document.getElementById('oiCfNote');if(n)n.innerHTML=_oiCfNote(o);
     toast('✅ انعلّم الطلب: انبعت التأكيد');
+    if(_oiCur&&_oiCur.after)_oiShowAfter();
   }catch(e){toast('⚠️ انبعتت بس ما انعلّم الطلب: '+(e&&e.message||''));}
 }
+// بعد التأكيد (لطلب لسّا ما انسجّل): زرّ «كمّل سجّل الطلب»
+function _oiShowAfter(){const b=document.getElementById('oiConfirm');if(!b||!_oiCur||!_oiCur.after)return;
+  b.textContent='📝 انبعت التأكيد — كمّل سجّل الطلب';b.className='oi-next';b.disabled=false;
+  b.onclick=()=>{const f=_oiCur&&_oiCur.after;closeOrderImage();if(f)f();};}
 async function oiConfirm(){
   if(!_oiCur||!_oiCur.o)return;const {o,ref}=_oiCur,msg=_oiConfirmMsg(o,ref);
   const f=new File([_oiCur.blob],_oiCur.name,{type:'image/jpeg'});
@@ -3726,6 +3736,27 @@ async function oiConfirm(){
   oiSave();window.open(wa,'_blank');
   toast('⬇️ انحفظت الصورة — ارفقها بمحادثة الزبون');
   await _oiMarkConfirmed(o);
+}
+// ═══ 🔒 التأكيد خطوة إجبارية قبل ما طلب الموقع/الكتالوج ينسجّل ═══
+// طلب جديد من الزبون (مش إضافة ولا تعديل على طلب انسجّل) ما بينسجّل بوليصة إلا بعد ما ينبعت
+// التأكيد على واتساب. الصورة بتنعمل من الطلب نفسه (توصيل 2 د.أ زي البوليصة)، والتعليم
+// بينكتب على catalog_requests وبينتقل للبوليصة لما تنسجّل. طلب بلا رقم هاتف بيمرق (ما في لمين نبعت).
+function _catAsOrder(r){const c=r.customer||{};
+  return {id:r.id,_catReq:true,products:_catProductsOf(r),customerName:c.name||'',customerPhone:c.phone||'',area:c.area||'',address:c.address||'',
+    orderNum:r.ref||'',date:jordanDateStr(),deliveryFee:2,...(_catConfirmed(r)?{confirmSentAt:r.confirmSentAt,confirmSentBy:r.confirmSentBy||''}:{})};}
+// الزبون عدّل أو زاد على طلبه بعد التأكيد ⇒ التأكيد القديم ما بيمشي، لازم ينبعت من جديد
+function _oiTs(t){return !t?0:t.seconds!=null?t.seconds:t.toDate?t.toDate().getTime()/1000:t instanceof Date?t.getTime()/1000:0;}
+function _catConfirmed(r){return !!r&&!!r.confirmSentAt&&_oiTs(r.confirmSentAt)>=Math.max(_oiTs(r.editedAt),_oiTs(r.addedAt));}
+function _catNeedsConfirm(r){return !!r&&r.status==='new'&&!r.addTo&&!r.editOf&&!_catConfirmed(r)&&!!_oiIntl((r.customer||{}).phone);}
+function _catLocalConfirm(rid,at,by){
+  [...(_empCatReqs||[]),...((typeof _catAdm!=='undefined'&&_catAdm.reqs)||[])].forEach(r=>{if(r&&r.id===rid){r.confirmSentAt=at;r.confirmSentBy=by;}});
+  try{_empCatPaint();}catch(e){}try{_catAdmPaint();}catch(e){}
+}
+function _catConfirmFields(r){return _catConfirmed(r)?{confirmSentAt:r.confirmSentAt,confirmSentBy:r.confirmSentBy||''}:{};}
+function _catGate(r,next){
+  if(!_catNeedsConfirm(r))return false;
+  openOrderImage(r.id,{order:_catAsOrder(r),gate:true,after:next});
+  return true;
 }
 // بعد ما ينحفظ طلب: زرّ «صورة الطلب» لثواني
 function _oiOffer(id){
@@ -9407,7 +9438,7 @@ async function submitEmpOrder(){
       address,notes,
       ...(areaInput?{area:areaInput}:{}),
       ...(_ordNum?{orderNum:_ordNum}:{}),
-      ...(_empCatReqId?{catalogReq:_empCatReqId}:{}),
+      ...(_empCatReqId?{catalogReq:_empCatReqId,..._catConfirmFields((_empCatReqs||[]).find(x=>x.id===_empCatReqId))}:{}),
       ...(_empCurrentImages.length?{imageDataUrls:_empCurrentImages,imageDataUrl:_empCurrentImages[0]}:{}),
       ...(_empCurrentImages.length&&_empOrderCart.some(i=>(i.name||'').includes('برواز'))?{isFrameOrder:true}:{}),
       status:_empReadyToDeliver?'prepared':'pending',
@@ -9624,7 +9655,7 @@ function _empCatPaint(){
                       :`<button type="button" class="em-go" onclick="empCatFill('${r.id}')">سجّله بطلب جديد${ARR}</button>`)
           :r.editOf?`<button type="button" class="em-go amber" onclick="catApplyEdit('${r.id}')">طبّق على الطلب${ARR}</button>`
           :r.addTo?`<button type="button" class="em-go" onclick="catAddToOrder('${r.id}')">ضيفه على الطلب${ARR}</button>`
-          :`<button type="button" class="em-go${on?' amber':''}" onclick="empCatFill('${r.id}')">${on?'✓ بالطلب — كمّل واختم':'حطّه بالطلب'}${ARR}</button>`}
+          :`<button type="button" class="em-go${on?' amber':''}" onclick="empCatFill('${r.id}')">${on?'✓ بالطلب — كمّل واختم':_catNeedsConfirm(r)?'أكّد للزبون وحطّه بالطلب':'حطّه بالطلب'}${ARR}</button>`}
           ${r.channel==='messenger'
             ?`<button type="button" class="em-btn" onclick="catCopyMsg('${r.id}')" title="انسخي رسالة للزبون والصقيها بمحادثة الماسنجر">رسالة</button>`
             :(_catWaUrl(r)?`<a class="em-btn" href="${_catWaUrl(r)}" target="_blank" rel="noopener" title="راسلي الزبون من واتساب المتجر">راسليه</a>`:'')}
@@ -9644,6 +9675,7 @@ async function _catGuessPage(r,pages){
 }
 async function empCatFill(id){
   const r=_empCatReqs.find(x=>x.id===id);if(!r)return;
+  if(_catGate(r,()=>empCatFill(id)))return;
   if(_empOrderCart.length&&_empCatReqId!==id&&!confirm('البوليصة فيها منتجات — نفضّيها ونحط طلب الكتالوج؟'))return;
   const c=r.customer||{};
   if(!_empSharedProducts)await onEmpPageChange();
@@ -14815,6 +14847,7 @@ function _catAdmPaint(){
         <span title="${_catChName(r)}">${_catChIc(r)}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_clrEsc(c.name||'زبون')} · <bdi>${_clrEsc(c.phone||'')}</bdi></span>
         <span style="font-size:.7rem;color:${late?'#8F6420':'#9C968D'};font-weight:800;white-space:nowrap;">${_hqAgo(r.createdAt)}</span></div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:4px;font-size:.72rem;font-weight:800;">
+        ${_catConfirmed(r)?'<span style="color:#2F6B45;">✅ انبعت التأكيد</span>':r.confirmSentAt?'<span style="color:#8F6420;">↻ الزبون عدّل بعد التأكيد</span>':''}
         ${r.editOf?`<span style="color:#8F6420;">✏️ تعديل على #${_clrEsc(r.editOf.ref||'')}</span>`:r.addTo?`<span style="color:#6B5B95;">➕ إضافة على #${_clrEsc(r.addTo.ref||'')}</span>`:(r.adds||r.edits)?'<span style="color:#6B5B95;">'+(r.adds?'➕ زاد':'')+(r.adds&&r.edits?' · ':'')+(r.edits?'✏️ عدّل':'')+'</span>':''}<span style="color:#6B5B95;">👤 ${_clrEsc(_catAdmWName(r.workerId))}</span>${r.pageName?`<span style="color:#3F6E6A;">📄 ${_clrEsc(r.pageName)}</span>`:''}${st}${r.ref?`<span style="color:#9C968D;">#${_clrEsc(r.ref)}</span>`:''}</div>
       <div style="font-size:.78rem;color:#3A3833;font-weight:700;margin-top:6px;line-height:1.75;">
         ${lines.map(x=>`📦 <bdi>${_clrEsc(x.name||'')}</bdi> ${chips(x.colorNumbers)}${_catOptHtml(x)} <bdi dir="ltr">×${x.qty}</bdi>`).join('<br>')}
@@ -14823,7 +14856,7 @@ function _catAdmPaint(){
       ${r.status==='new'?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;">
         ${r.editOf?`<button onclick="catApplyEdit('${r.id}')" style="${F}flex:1 1 140px;padding:9px;background:#8F6420;color:#fff;border:none;border-radius:10px;font-size:.82rem;font-weight:900;cursor:pointer;">✏️ طبّق على البوليصة</button>`
         :r.addTo?`<button onclick="catAddToOrder('${r.id}')" style="${F}flex:1 1 140px;padding:9px;background:#6B5B95;color:#fff;border:none;border-radius:10px;font-size:.82rem;font-weight:900;cursor:pointer;">➕ ضيفه على البوليصة</button>`
-        :`<button onclick="catAdmReg('${r.id}')" style="${F}flex:1 1 140px;padding:9px;background:#2F6B45;color:#fff;border:none;border-radius:10px;font-size:.82rem;font-weight:900;cursor:pointer;">📝 سجّله بوليصة</button>`}
+        :`<button onclick="catAdmReg('${r.id}')" style="${F}flex:1 1 140px;padding:9px;background:#2F6B45;color:#fff;border:none;border-radius:10px;font-size:.82rem;font-weight:900;cursor:pointer;">${_catNeedsConfirm(r)?'✅ أكّد للزبون وسجّل':'📝 سجّله بوليصة'}</button>`}
         <button onclick="_catAdm.open=_catAdm.open==='${r.id}'?'':'${r.id}';_catAdmPaint()" style="${F}padding:9px 11px;background:#F4F2F8;color:#5E4F86;border:1.5px solid #DDD8EC;border-radius:10px;font-size:.78rem;font-weight:800;cursor:pointer;">👤 حوّل</button>
         ${wa?`<a href="${_catWaUrl(r)}" target="_blank" rel="noopener" style="${F}padding:9px 11px;background:#EEF5EF;color:#2F6B45;border:1.5px solid #CFE3D4;border-radius:10px;font-size:.78rem;font-weight:800;text-decoration:none;">💬</a>
         <a href="tel:${_clrEsc(c.phone||'')}" style="${F}padding:9px 11px;background:#EEF3F7;color:#3F5F7A;border:1.5px solid #D3DEE8;border-radius:10px;font-size:.78rem;font-weight:800;text-decoration:none;">📞</a>`:''}
@@ -14849,6 +14882,7 @@ async function catAdmDismiss(rid){
 // سجّله بوليصة من الأدمن: نفس اللي بيعمله الموظف بـ «حطّه بالبوليصة» + «اختم»
 async function catAdmReg(rid){
   const r=_catAdm.reqs.find(x=>x.id===rid);if(!r)return;
+  if(_catGate(r,()=>catAdmReg(rid)))return;
   const W=_catAdm.workers||{},P=_catAdm.pages||[];
   const wid=r.workerId&&W[r.workerId]?r.workerId:'';
   const dp=wid?W[wid].defaultPage:'';
@@ -14879,6 +14913,7 @@ async function catAdmReg(rid){
 }
 async function catAdmRegGo(rid){
   const r=_catAdm.reqs.find(x=>x.id===rid);if(!r)return;
+  if(_catNeedsConfirm(r)){document.getElementById('catAdmReg')?.remove();_catGate(r,()=>catAdmReg(rid));return;}
   const wid=document.getElementById('car_w').value,pageSel=document.getElementById('car_p'),pageId=pageSel.value;
   if(!pageId){toast('⚠️ اختار الصفحة');return;}
   const fee=Math.max(0,parseFloat(document.getElementById('car_f').value)||0);
@@ -14901,7 +14936,7 @@ async function catAdmRegGo(rid){
       workerId:wid||'admin',workerName:wid?(W[wid]&&W[wid].name)||'':'الأدمن',
       pageId,pageName:pageSel.selectedOptions[0]?.text||'',
       products,customerPhone:phone,...(c.name?{customerName:c.name}:{}),
-      address:c.address||'',notes:note,...(c.area?{area:c.area}:{}),catalogReq:rid,...(orderNum?{orderNum}:{}),
+      address:c.address||'',notes:note,...(c.area?{area:c.area}:{}),catalogReq:rid,...(orderNum?{orderNum}:{}),..._catConfirmFields(r),
       status:'pending',totalPrice:sub+fee,deliveryFee:fee,netPrice:sub+fee,
       date:jordanDateStr(),createdAt:firebase.firestore.FieldValue.serverTimestamp(),editHistory:[],
       createdByAdmin:_currentAdminUser||'admin',
