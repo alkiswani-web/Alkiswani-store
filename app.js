@@ -3644,6 +3644,10 @@ function _oiCss(){if(document.getElementById('oiCss'))return;const s=document.cr
 #oiModal .oi-acts button{flex:1;height:52px;border-radius:999px;border:0;font:700 15px 'IBM Plex Sans Arabic',sans-serif;cursor:pointer}
 #oiModal .oi-sec{background:#fff;color:#22211F;box-shadow:inset 0 0 0 1px #E2DACF}
 #oiModal .oi-pri{background:#22211F;color:#fff;flex:1.6!important}
+#oiModal .oi-cf{padding:10px 16px 0;display:flex;flex-direction:column;gap:6px}
+#oiModal .oi-cf button{height:56px;border-radius:999px;border:0;background:#2F6B45;color:#fff;font:800 16px 'IBM Plex Sans Arabic',sans-serif;cursor:pointer}
+#oiModal .oi-cf small{text-align:center;color:#66625B;font-weight:600;font-size:13px}
+#oiModal .oi-cf a{color:#2F6B45;font-weight:700;text-decoration:none}
 #oiModal button:disabled{opacity:.5}
 #oiOffer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:10040;height:50px;border-radius:999px;border:0;background:#22211F;color:#fff;font:700 15px 'IBM Plex Sans Arabic',sans-serif;padding:0 22px;box-shadow:0 14px 30px -12px rgba(34,33,31,.6);cursor:pointer}`;
   document.head.appendChild(s);}
@@ -3657,15 +3661,16 @@ async function openOrderImage(id){
   m=document.createElement('div');m.id='oiModal';
   m.innerHTML=`<div class="oi-sh" role="dialog" aria-modal="true" aria-label="صورة الطلب"><div class="oi-hd"><b>صورة <em>الطلب</em> <small style="font:600 14px 'IBM Plex Sans Arabic',sans-serif;color:#66625B">#${_esc0(ref)}</small></b><button class="oi-x" onclick="closeOrderImage()" aria-label="سكّر">✕</button></div>
     <div class="oi-pv" id="oiPv"><div class="oi-ld">⏳ عم نجهّز الصورة…</div></div>
-    <div class="oi-acts"><button class="oi-sec" id="oiSave" onclick="oiSave()" disabled>⬇️ احفظ</button><button class="oi-pri" id="oiShare" onclick="oiShare()" disabled>📤 شارك (واتساب…)</button></div></div>`;
+    <div class="oi-cf"><button type="button" id="oiConfirm" onclick="oiConfirm()" disabled>✅ تأكيد الطلب — ابعث الصورة للزبون</button><small id="oiCfNote">${_oiCfNote(o)}</small></div>
+    <div class="oi-acts"><button class="oi-sec" id="oiSave" onclick="oiSave()" disabled>⬇️ احفظ</button><button class="oi-sec" id="oiShare" onclick="oiShare()" disabled>📤 شارك</button></div></div>`;
   m.onclick=e=>{if(e.target===m)closeOrderImage();};
   document.body.appendChild(m);
   try{
     const blob=await _oiBlob(await _oiData(o));
     if(!document.getElementById('oiModal'))return;
-    _oiCur={blob,name:'talab-'+ref+'.jpg'};
+    _oiCur={blob,name:'talab-'+ref+'.jpg',o,ref};
     document.getElementById('oiPv').innerHTML=`<img alt="صورة الطلب" src="${URL.createObjectURL(blob)}">`;
-    document.getElementById('oiSave').disabled=false;document.getElementById('oiShare').disabled=false;
+    document.getElementById('oiSave').disabled=false;document.getElementById('oiShare').disabled=false;document.getElementById('oiConfirm').disabled=false;
   }catch(e){const pv=document.getElementById('oiPv');if(pv)pv.innerHTML=`<div class="oi-ld">❌ ما زبطت الصورة — جرّب كمان مرّة<br><small>${_esc0(e&&e.message||'')}</small></div>`;}
 }
 function closeOrderImage(){document.getElementById('oiModal')?.remove();_oiCur=null;}
@@ -3678,6 +3683,50 @@ function oiSave(){
   if(!_oiCur)return;const a=document.createElement('a');a.href=URL.createObjectURL(_oiCur.blob);a.download=_oiCur.name;
   document.body.appendChild(a);a.click();a.remove();toast('⬇️ انحفظت صورة الطلب');
 }
+// ═══ ✅ «تأكيد الطلب» ═══
+// التأكيد بيصير على واتساب مش عالموقع (في زبائن ما بيعرفوا يكمّلوا اشي عالموقع):
+// بالموبايل بتفتح قائمة المشاركة بالصورة ومعها رسالة التأكيد ⇐ بتختار واتساب ومحادثة الزبون.
+// عالكمبيوتر (ما في مشاركة ملفات): بتنحفظ الصورة وبتنفتح محادثة الزبون برقمه والرسالة جاهزة، وبترفق الصورة.
+// واتساب ما بيسمح لموقع يبعت صورة لرقم مباشرة، فهاي أقصر طريق.
+// بعدها بينعلّم الطلب «انبعت التأكيد» (confirmSentAt/By) وبتبيّن شارة على كرت الطلب.
+function _oiIntl(ph){ph=String(ph||'').replace(/\D/g,'');if(!ph)return '';
+  if(ph.startsWith('00'))ph=ph.slice(2);return ph.startsWith('0')?'962'+ph.slice(1):ph;}
+function _oiConfirmMsg(o,ref){
+  const total=o.netPrice!=null?Number(o.netPrice):o.totalPrice!=null?Number(o.totalPrice):null;
+  return [`مرحبا ${o.customerName||''} 👋`.replace(/\s+👋/,' 👋'),
+    `هاي صورة طلبك رقم ${ref} من روزميري 🌿`,
+    total!=null&&isFinite(total)?`المجموع ${total.toFixed(2)} د.أ شامل التوصيل.`:'',
+    'إذا كل اشي مزبوط ابعتلنا «تمام» ✅ عشان نبلّش التجهيز، وإذا في اشي بدّه تعديل احكيلنا 🙏'].filter(Boolean).join('\n');
+}
+function _oiWaUrl(o,ref){const ph=_oiIntl(o.customerPhone);return ph?`https://wa.me/${ph}?text=${encodeURIComponent(_oiConfirmMsg(o,ref))}`:'';}
+function _oiWhen(t){try{const d=t&&t.toDate?t.toDate():t instanceof Date?t:null;if(!d)return '';
+  return d.toLocaleString('ar-JO',{timeZone:'Asia/Amman',day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){return '';}}
+function _oiCfNote(o){
+  const ref=o.orderNum||String(o.id).slice(-5).toUpperCase(),wa=_oiWaUrl(o,ref);
+  const chat=wa?` · <a href="${_esc0(wa)}" target="_blank" rel="noopener">💬 افتح محادثته</a>`:' · ⚠️ ما في رقم هاتف عالطلب';
+  return (o.confirmSentAt?`✓ انبعت التأكيد ${_esc0(_oiWhen(o.confirmSentAt))}${o.confirmSentBy?' · '+_esc0(o.confirmSentBy):''}`:'بيفتح واتساب والصورة والرسالة جاهزين')+chat;
+}
+async function _oiMarkConfirmed(o){
+  const by=(typeof _mvWho==='function'&&_mvWho())||'';
+  try{await db.collection('employee_orders').doc(o.id).update({confirmSentAt:firebase.firestore.FieldValue.serverTimestamp(),confirmSentBy:by});
+    o.confirmSentAt=new Date();o.confirmSentBy=by;
+    const n=document.getElementById('oiCfNote');if(n)n.innerHTML=_oiCfNote(o);
+    toast('✅ انعلّم الطلب: انبعت التأكيد');
+  }catch(e){toast('⚠️ انبعتت بس ما انعلّم الطلب: '+(e&&e.message||''));}
+}
+async function oiConfirm(){
+  if(!_oiCur||!_oiCur.o)return;const {o,ref}=_oiCur,msg=_oiConfirmMsg(o,ref);
+  const f=new File([_oiCur.blob],_oiCur.name,{type:'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){
+    try{await navigator.share({files:[f],text:msg});}catch(e){if(e&&e.name==='AbortError')return;toast('⚠️ ما زبطت المشاركة — جرّب «افتح محادثته»');return;}
+    await _oiMarkConfirmed(o);return;
+  }
+  const wa=_oiWaUrl(o,ref);
+  if(!wa){toast('⚠️ ما في رقم هاتف عالطلب');return;}
+  oiSave();window.open(wa,'_blank');
+  toast('⬇️ انحفظت الصورة — ارفقها بمحادثة الزبون');
+  await _oiMarkConfirmed(o);
+}
 // بعد ما ينحفظ طلب: زرّ «صورة الطلب» لثواني
 function _oiOffer(id){
   _oiCss();document.getElementById('oiOffer')?.remove();
@@ -3685,7 +3734,7 @@ function _oiOffer(id){
   b.onclick=()=>{b.remove();openOrderImage(id);};document.body.appendChild(b);
   setTimeout(()=>b.remove(),9000);
 }
-window.openOrderImage=openOrderImage;window.closeOrderImage=closeOrderImage;window.oiShare=oiShare;window.oiSave=oiSave;
+window.openOrderImage=openOrderImage;window.closeOrderImage=closeOrderImage;window.oiShare=oiShare;window.oiSave=oiSave;window.oiConfirm=oiConfirm;
 
 function clrPickImage(id){
   const inp=document.createElement('input');
@@ -9977,7 +10026,7 @@ function _renderEmpMyOrders(){
             <div class="em-acts">
               ${canEdit&&_empCan('canEditOrders')?`<button type="button" class="em-btn pri f1" onclick="openEmpOrderEdit('${o.id}')">تعديل</button>`:''}
               ${_empCan('canPrint')?`<button type="button" class="em-btn" onclick="printEmpOrder('${o.id}',false)">طباعة</button><button type="button" class="em-btn" onclick="printOrderReceipt('${o.id}')">🧾 إيصال</button>`:''}
-              <button type="button" class="em-btn" onclick="openOrderImage('${o.id}')">صورة الطلب</button>
+              <button type="button" class="em-btn" onclick="openOrderImage('${o.id}')">${o.confirmSentAt?'✓ انبعت التأكيد':'✅ تأكيد الطلب'}</button>
               ${canCancel?`<button type="button" class="em-btn dng" onclick="cancelEmpOrder('${o.id}')">ملغي</button>`:''}
             </div>
             ${_empCan('isOperator')?`<select class="em-sel" aria-label="غيّر الحالة" onchange="if(this.value){updateEmpOrderStatus('${o.id}',this.value);this.selectedIndex=0;}">
@@ -11356,6 +11405,7 @@ function _renderAdminOrderCard(o,isOperator,customerHist){
   const openAct=(_opSelectMode&&isOperator)?`opToggleSelect('${o.id}')`:`openOpOrderDetail('${o.id}')`;
   const sub=[o.pageName||o.storeName||'',o.area||'',pieces+' قطعة'].filter(Boolean).join(' · ');
   const flags=[
+    o.confirmSentAt?'<span class="oc-fl">✅ انبعت التأكيد</span>':'',
     _isTreeFulfilled(o)?'<span class="oc-fl">🌲 طلّعه مشغل الشجر</span>':'',
     _isStoreFulfilled(o)?`<span class="oc-fl">🏪 طلّعه ${_roEsc(o.pageName||'المتجر')}</span>`:'',
     o.needsReview?(o.repIssue?'<span class="oc-fl acc">🔔 بلاغ من المندوب</span>':'<span class="oc-fl acc">معدّل · يحتاج مراجعة</span>'):'',
@@ -11408,6 +11458,7 @@ function openOpCardMenu(id,isOperator){
     `<button class="lux-menu-item" onclick="closeOpCardMenu();printEmpOrder('${o.id}',false)">🖨 طباعة</button>`,
     `<button class="lux-menu-item" onclick="closeOpCardMenu();printOrderReceipt('${o.id}')">🧾 إيصال (طابعة 8 سم)</button>`,
     imgs.length?`<button class="lux-menu-item" onclick="closeOpCardMenu();printEmpOrder('${o.id}',true)">🖨📷 طباعة مع الصور</button>`:'',
+    `<button class="lux-menu-item" onclick="closeOpCardMenu();openOrderImage('${o.id}')">✅ تأكيد الطلب (واتساب)${o.confirmSentAt?' · انبعت':''}</button>`,
     `<button class="lux-menu-item" onclick="closeOpCardMenu();openOrderImage('${o.id}')">🖼️ صورة الطلب</button>`,
     `<button class="lux-menu-item" onclick="closeOpCardMenu();printOrderQR('${o.id}')">🏷️ ليبل QR</button>`,
     o.status==='prepared'?`<button class="lux-menu-item" onclick="closeOpCardMenu();openDeliveryModal('${o.id}')">📱 إرسال واتساب</button>`:'',
