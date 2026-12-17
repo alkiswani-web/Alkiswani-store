@@ -27,7 +27,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-<script defer src="app.js?v483"></script>
+<script defer src="app.js?v484"></script>
 
 <!-- الخطوط لا تحجب الرسم: تُحمَّل كـprint ثم تُفعَّل عند الجهوز.
      كان وسم stylesheet عادياً يمنع أول رسم حتى تعود رحلة شبكة خارجية. -->
@@ -3729,6 +3729,7 @@ input,select,textarea{min-width:0;}
             </div>
             <button onclick="printSelectedOrders()" id="opBulkPrintBtn" style="padding:9px 18px;background:#4C9A68;color:#fff;border:none;border-radius:10px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.88rem;font-weight:700;cursor:pointer;">🖨️ طباعة (<span id="opBulkCount">0</span>)</button>
             <button onclick="printSelectedLabels()" style="padding:9px 18px;background:#6B5B95;color:#fff;border:none;border-radius:10px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.88rem;font-weight:700;cursor:pointer;">🏷️ ليبلات</button>
+            <button onclick="printSelectedReceipts()" style="padding:9px 18px;background:#22211F;color:#fff;border:none;border-radius:10px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.85rem;font-weight:700;cursor:pointer;">🧾 إيصالات 8 سم</button>
           </div>
           <!-- Cancellation report -->
           <div id="opCancelReport" style="display:none;margin-top:18px;"></div>

@@ -9966,7 +9966,7 @@ function _renderEmpMyOrders(){
             ${o.editHistory?.length?`<div class="em-eh">تم التعديل ${o.editHistory.length} مرة</div>`:''}
             <div class="em-acts">
               ${canEdit&&_empCan('canEditOrders')?`<button type="button" class="em-btn pri f1" onclick="openEmpOrderEdit('${o.id}')">تعديل</button>`:''}
-              ${_empCan('canPrint')?`<button type="button" class="em-btn" onclick="printEmpOrder('${o.id}',false)">طباعة</button>`:''}
+              ${_empCan('canPrint')?`<button type="button" class="em-btn" onclick="printEmpOrder('${o.id}',false)">طباعة</button><button type="button" class="em-btn" onclick="printOrderReceipt('${o.id}')">🧾 إيصال</button>`:''}
               <button type="button" class="em-btn" onclick="openOrderImage('${o.id}')">صورة الطلب</button>
               ${canCancel?`<button type="button" class="em-btn dng" onclick="cancelEmpOrder('${o.id}')">ملغي</button>`:''}
             </div>
@@ -10668,6 +10668,7 @@ function _showOpOrderDetail(o){
         ${(o.status==='delivering'||o.status==='queued')&&!isClosed?_dBtn('🔄 تغيير المندوب',`closeOpOrderDetail();_openRepPickerFromDetail('${o.id}')`,'green'):''}
         ${_canEditOrders()?_dIconBtn('✏️',`closeOpOrderDetail();openEmpOrderEdit('${o.id}')`):''}
         ${_dIconBtn('🖨',`printEmpOrder('${o.id}',false)`)}
+        ${_dIconBtn('🧾',`printOrderReceipt('${o.id}')`)}
         ${_dIconBtn('🏷️',`printOrderQR('${o.id}')`)}
         ${isOperator?_dIconBtn('📱',`closeOpOrderDetail();openDeliveryModal&&openDeliveryModal('${o.id}')`):''}
       </div>
@@ -11395,6 +11396,7 @@ function openOpCardMenu(id,isOperator){
   const items=[
     _canEditOrders()?`<button class="lux-menu-item" onclick="closeOpCardMenu();openEmpOrderEdit('${o.id}')">✏️ تعديل الطلب</button>`:'',
     `<button class="lux-menu-item" onclick="closeOpCardMenu();printEmpOrder('${o.id}',false)">🖨 طباعة</button>`,
+    `<button class="lux-menu-item" onclick="closeOpCardMenu();printOrderReceipt('${o.id}')">🧾 إيصال (طابعة 8 سم)</button>`,
     imgs.length?`<button class="lux-menu-item" onclick="closeOpCardMenu();printEmpOrder('${o.id}',true)">🖨📷 طباعة مع الصور</button>`:'',
     `<button class="lux-menu-item" onclick="closeOpCardMenu();openOrderImage('${o.id}')">🖼️ صورة الطلب</button>`,
     `<button class="lux-menu-item" onclick="closeOpCardMenu();printOrderQR('${o.id}')">🏷️ ليبل QR</button>`,
@@ -12762,6 +12764,124 @@ function openEmpOrderImage(src){
   document.body.appendChild(ov);
 }
 
+// 🧾 إيصال لطابعة حرارية 8 سم (رول إيصالات — مش طابعة الليبل): تفاصيل الطلب كاملة.
+// العرض 72 ملم (المساحة اللي بتطبعها ورقة 8 سم)، والطول على قد المحتوى بالزبط — بلا ورق فاضي.
+// كل شي أسود صريح على أبيض (الطابعة الحرارية ما بتطبع رمادي)، وخط عريض واضح.
+async function printOrderReceipt(ids){
+  ids=(Array.isArray(ids)?ids:[ids]).filter(Boolean);if(!ids.length)return;
+  const pw=window.open('','_blank','width=440,height=820');
+  if(!pw){toast('⚠️ المتصفّح منع نافذة الطباعة — اسمح بالنوافذ المنبثقة');return;}
+  _pwWait(pw,'جاري تجهيز الإيصال…');
+  const orders=[];
+  for(const id of ids){try{const sn=await db.collection('employee_orders').doc(id).get();if(sn.exists)orders.push({id:sn.id,...sn.data()});}catch(e){}}
+  if(!orders.length){toast('❌ الطلب غير موجود');try{pw.close();}catch(e){}return;}
+  // زي باقي الطباعة: طلب «جديد» بيصير «قيد التجهيز»
+  orders.forEach(o=>{if(o.status==='pending'){updateEmpOrderStatus(o.id,'preparing');o.status='preparing';}});
+  const hasQR=await _ensureQRLib();
+  const E=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const F=v=>(Math.round((Number(v)||0)*100)/100).toFixed(2);
+  const when=o=>{const ms=o.createdAt&&o.createdAt.seconds?o.createdAt.seconds*1000:(o.date?Date.parse(o.date+'T12:00:00+03:00'):Date.now());
+    const d=new Date(ms),o2={timeZone:'Asia/Amman'};
+    return d.toLocaleDateString('en-GB',{...o2,day:'2-digit',month:'2-digit',year:'numeric'})+' · '+d.toLocaleTimeString('en-GB',{...o2,hour:'2-digit',minute:'2-digit'});};
+  const one=o=>{
+    const prods=(o.products&&o.products.length)?o.products:[{name:o.productName||'منتج',price:o.price||0,qty:1}];
+    const rows=prods.map(p=>{
+      const q=Math.max(1,Number(p.qty||p.quantity)||1),u=Number(p.price)||0;
+      const cn=(p.colorNumbers&&p.colorNumbers.length&&typeof _fmtCN==='function')?String(_fmtCN(p.colorNumbers,p.id)||'').replace(/^(🎨|📏)\s*/,''):'';
+      const ex=[u>0&&q>1?F(u)+' للقطعة':'',p.color?'اللون: '+p.color:'',p.writing?'كتابة: '+p.writing:'',cn].filter(Boolean);
+      return {q,line:u*q,html:`<tr><td><b>${E(p.name||'منتج')}</b>${ex.length?`<div class="x">${ex.map(E).join('<br>')}</div>`:''}</td><td class="q">×${q}</td><td class="m">${u>0?F(u*q):'—'}</td></tr>`};});
+    const sum=rows.reduce((t,r)=>t+r.line,0),pcs=rows.reduce((t,r)=>t+r.q,0);
+    const fee=Number(o.deliveryFee)||0;
+    const pay=o.netPrice!=null?Number(o.netPrice)||0:(o.totalPrice!=null?Number(o.totalPrice)||0:sum+fee);
+    const diff=Math.round((sum+fee-pay)*100)/100;   // >0 خصم، <0 زيادة (مكتوب بإيد الموظف)
+    const num=o.orderNum?'#'+String(o.orderNum).replace(/^#/,''):'#'+String(o.id).slice(-5).toUpperCase();
+    const url=window.location.origin+window.location.pathname+'?order='+o.id;
+    const qr=hasQR?_qrSvg(url):'';
+    const place=[o.area,o.address].map(x=>String(x||'').trim()).filter(Boolean).join(' — ');
+    return `<section class="rc">
+  <div class="c brand">${E((o.pageName||'').trim()||'روزميري')}</div>
+  <div class="c sm">alkiswanirosemary.com</div>
+  <div class="hr"></div>
+  <div class="row big"><span>طلب ${E(num)}</span><span class="ltr">${E(when(o))}</span></div>
+  ${o.workerName?`<div class="row sm"><span>الموظف</span><span>${E(o.workerName)}</span></div>`:''}
+  <div class="hr"></div>
+  ${o.customerName?`<div class="who">${E(o.customerName)}</div>`:''}
+  ${o.customerPhone?`<div class="ph ltr">${E(String(o.customerPhone).replace(/\s+/g,''))}</div>`:''}
+  ${place?`<div class="adr">${E(place)}</div>`:''}
+  ${o.notes?`<div class="note">ملاحظة: ${E(o.notes)}</div>`:''}
+  <div class="hr"></div>
+  <table class="it"><thead><tr><th>المنتج</th><th class="q">الكمية</th><th class="m">المبلغ</th></tr></thead><tbody>${rows.map(r=>r.html).join('')}</tbody></table>
+  <div class="hr"></div>
+  <div class="row"><span>المنتجات (${pcs} قطعة)</span><span class="ltr">${F(sum)}</span></div>
+  <div class="row"><span>التوصيل</span><span class="ltr">${F(fee)}</span></div>
+  ${Math.abs(diff)>=0.01?`<div class="row"><span>${diff>0?'خصم':'إضافة'}</span><span class="ltr">${diff>0?'-':'+'}${F(Math.abs(diff))}</span></div>`:''}
+  <div class="tot"><span>المطلوب من الزبون</span><b class="ltr">${F(pay)} <small>د.أ</small></b></div>
+  <div class="c sm">الدفع عند الاستلام</div>
+  ${o.deliveryRepName?`<div class="row sm"><span>المندوب</span><span>${E(o.deliveryRepName)}</span></div>`:''}
+  ${qr?`<div class="qr">${qr}</div><div class="c sm">امسح الكود لحالة الطلب</div>`:''}
+  <div class="hr"></div>
+  <div class="c thx">شكراً لثقتكم</div>
+</section>`;};
+  const body=orders.map(one).join('<div class="cut">- - - - - - - - - - - - - - - - - - - -</div>');
+  pw.document.open();
+  pw.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>إيصال ${orders.length>1?orders.length+' طلبات':E(orders[0].orderNum||'')}</title>
+<style>
+@page{size:80mm 200mm;margin:0}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:#fff;color:#000}
+body{font-family:Tahoma,Arial,sans-serif;font-size:10.5pt;font-weight:700;line-height:1.4}
+#all{width:80mm;padding:3mm 4mm 4mm;margin:0 auto}
+.rc{width:72mm}
+.c{text-align:center}
+.ltr{direction:ltr;unicode-bidi:embed}
+.brand{font-size:17pt;font-weight:900;line-height:1.2}
+.sm{font-size:8.5pt;font-weight:700}
+.hr{border-top:1.2pt dashed #000;margin:2mm 0}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:2mm}
+.row.big{font-size:11.5pt;font-weight:900}
+.row.sm{font-size:9pt}
+.who{font-size:12pt;font-weight:900}
+.ph{font-size:16pt;font-weight:900;letter-spacing:.3pt;text-align:right}
+.adr{font-size:10.5pt;font-weight:700;word-break:break-word}
+.note{margin-top:1.2mm;padding:1.2mm 1.6mm;border:1.2pt solid #000;font-size:10pt;word-break:break-word}
+table.it{width:100%;border-collapse:collapse}
+.it th{font-size:8.5pt;font-weight:900;text-align:right;border-bottom:1.2pt solid #000;padding-bottom:.8mm}
+.it td{vertical-align:top;padding:1.2mm 0;border-bottom:.6pt dotted #000;font-size:10.5pt}
+.it tr:last-child td{border-bottom:0}
+.it .q{width:11mm;text-align:center;white-space:nowrap}
+.it .m{width:15mm;text-align:left;white-space:nowrap;direction:ltr}
+.it .x{font-size:8.5pt;font-weight:700;margin-top:.5mm;word-break:break-word}
+.tot{display:flex;justify-content:space-between;align-items:center;gap:2mm;margin:2mm 0 1mm;padding:1.6mm 2mm;border:2pt solid #000;font-size:11pt;font-weight:900}
+.tot b{font-size:17pt;font-weight:900;white-space:nowrap}
+.tot small{font-size:9pt}
+.qr{width:26mm;margin:2.5mm auto 1mm}
+.qr svg,.qr img,.qr canvas{width:100%!important;height:auto!important;display:block;shape-rendering:crispEdges}
+.thx{font-size:11pt;font-weight:900}
+.cut{text-align:center;font-size:9pt;margin:4mm 0;letter-spacing:.5pt;overflow:hidden;white-space:nowrap}
+.np{text-align:center;padding:10px;background:#F7F3EE;border-bottom:1px solid #E2DACF;font-family:Tahoma,Arial,sans-serif}
+.np button{padding:10px 26px;background:#22211F;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+.np small{display:block;margin-top:6px;font-size:11px;color:#66625B;font-weight:400}
+@media screen{body{background:#eee}#all{background:#fff;margin:12px auto;box-shadow:0 2px 10px rgba(0,0,0,.15)}}
+@media print{.np{display:none!important}}
+</style></head><body>
+<div class="np"><button onclick="window.print()">🧾 اطبع ${orders.length>1?orders.length+' إيصالات':'الإيصال'} (8 سم)</button><small>بنافذة الطباعة: اختار الطابعة الحرارية · الهوامش «بلا» · بلا رأس وتذييل</small></div>
+<div id="all">${body}</div>
+<script>
+(function(){
+  // طول الورقة = طول الإيصال بالزبط (بالملّيمتر) — الطابعة بتقصّ بعده بلا ورق فاضي
+  function fit(){var h=document.getElementById('all').getBoundingClientRect().height;var mm=Math.ceil(h*25.4/96)+3;
+    var st=document.getElementById('pgsz')||document.createElement('style');st.id='pgsz';st.textContent='@page{size:80mm '+mm+'mm;margin:0}';document.head.appendChild(st);window.__rcMM=mm;}
+  window.addEventListener('load',function(){fit();setTimeout(function(){window.print();},400);});
+})();
+<\/script>
+</body></html>`);
+  pw.document.close();
+}
+function printSelectedReceipts(){
+  if(!_opSelectedIds.size){toast('⚠️ لم تحدد أي طلب');return;}
+  printOrderReceipt([..._opSelectedIds]);
+}
+window.printOrderReceipt=printOrderReceipt;window.printSelectedReceipts=printSelectedReceipts;
 // ليبل طلب مفرد — يستخدم نفس بناء الطباعة المجمّعة تماماً
 function printOrderQR(orderId){
   db.collection('employee_orders').doc(orderId).get().then(snap=>{
