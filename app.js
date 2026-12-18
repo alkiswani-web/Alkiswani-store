@@ -30926,13 +30926,17 @@ async function openCatalogSplitSettings(){
     const f=re=>(S.find(s=>re.test(s.name||''))||{}).id||'';
     _gsRows=[{id:f(/روز/),pct:'33.33'},{id:f(/خشب/),pct:'33.33'}];
   }
-  let miss=0,galSum=0,galN=0;
+  let miss=0,galSum=0,galN=0,posN=0;
   try{if(c.from||c.thirdsFrom){const q=await db.collection('catalog_splits').where('date','>=',c.thirdsFrom||c.from).get();
     q.docs.forEach(d=>{const x=d.data();if((x.missing||[]).length)miss++;if(x.v===2){galSum+=Number(x.galleryShare)||0;galN++;}});}}catch(e){}
+  // 🏬 والبيع المباشر بالمعرض (بيعة مش مرتجعة): حصّة المعرض محفوظة بالبيعة نفسها
+  try{if(c.thirdsFrom){const q=await db.collection('operator_sales').where('date','>=',c.thirdsFrom).get();
+    q.docs.forEach(d=>{const s=d.data();if(!_isPosSale(s)||s.returned===true||s.delivered===false||!s.showroom||s.showroom.v!==2)return;
+      galSum+=Number(s.showroom.galleryShare)||0;posN++;});}}catch(e){}
   galSum=Math.round(galSum*100)/100;
   _szOpen('szCatS',`<div class="szTop"><h2>🏬 إعدادات المعرض</h2><button class="szX" onclick="_szClose('szCatS')" aria-label="إغلاق">✕</button></div>
     <div class="szCard"><div class="szL" style="line-height:1.9">لطلبات «${_clrEsc(CAT_PAGE_NAME.replace(/^🛒\s*/,''))}» وللبيع المباشر بالمعرض: الربح = اللي دفعه الزبون (بلا التوصيل) − التكلفة (مواد خام + شجر + أجرة ماكينة).<br>الربح بينقسم حسب النسب تحت، وحصّة كل متجر بتنزل بكشفه.</div></div>
-    ${galN?`<div class="szCard"><b>🏬 حصّة المعرض من الطلبات لحد هلّق</b><div class="szL" style="font-size:1rem;color:#8FD9B6"><b class="szN">${_szF(galSum)}</b> من ${galN} طلب</div></div>`:''}
+    ${(galN||posN)?`<div class="szCard"><b>🏬 حصّة المعرض لحد هلّق</b><div class="szL" style="font-size:1rem;color:#8FD9B6"><b class="szN">${_szF(galSum)}</b> من ${[galN?galN+' طلب':'',posN?posN+' بيعة مباشرة':''].filter(Boolean).join(' و')}</div></div>`:''}
     ${miss?`<div class="szCard"><div class="szL" style="color:#E3A797">⚠️ ${miss} طلب فيه منتج بلا تكلفة (أو بلا سعر بالحساب القديم) — ما انقسم ربحه. حطّ التكلفة بشاشة المنتج.</div></div>`:''}
     <div class="szCard"><b>تقسيم الربح</b>
       <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><div style="flex:1;font-weight:700">🏬 المعرض</div>
