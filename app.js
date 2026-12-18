@@ -14605,7 +14605,7 @@ async function sendDailyReport(){
 // فوراً — فالشي اليومي لسا بضغطة وحدة — ومعها صفُّ وجهاتها.
 const OP_FAM=[
   {k:'work', label:'📋 الشغل',    tabs:[['oporders','📋 الطلبات'],['@catreq','🛍️ الكتالوج','openCatAdmin()'],['sales','🛒 مبيعات'],['reps','🚚 مناديب']]},
-  {k:'money',label:'💰 المال',    tabs:[['balance','🌿 الرصيد'],['expenses','🧾 مصاريف'],['daysheet','📅 يومي'],['@stores','🏪 حسابات المتاجر','openStoresHub()'],['@debts','📒 ديون المتاجر','openDebtBook()'],['@dsales','📊 كشف المبيعات','openDailySales()']]},
+  {k:'money',label:'💰 المال',    tabs:[['balance','🌿 الرصيد'],['expenses','🧾 مصاريف'],['@stores','🏪 حسابات المتاجر','openStoresHub()'],['@debts','📒 ديون المتاجر','openDebtBook()'],['@dsales','📊 كشف المبيعات','openDailySales()']]},
   // «@» = وجهةٌ بتفتح نافذة لا لوحة. الألوان والمخزون كانوا مدفونين جوّا
   // «منتجات» — لازم تنزل وتدوّر على زرّ عشان توصلهم. صاروا وجهةً لحالهم.
   {k:'cat',  label:'📦 كتالوج', tabs:[['products','📦 منتجات'],
@@ -14705,21 +14705,25 @@ function admMenu(e){
   }
 }
 let _oph={sales:null,staff:null,neg:null,busy:false,at:0};
-// مبيعات اليوم بنفس حساب «كشف المبيعات» (صفوف اليوم المسلّمة غير المرتجعة) — قراءة بس
+// مبيعات اليوم بنفس حساب «كشف المبيعات» (اللي طلع قيد التوصيل اليوم + البيع المباشر) — قراءة بس
 async function _ophLoad(force){
   if(_oph.busy)return;
   if(!force&&_oph.sales&&Date.now()-_oph.at<60000){_ophPaint();return;}
   _oph.busy=true;
   const T=jordanDateStr();
   try{
-    const [ss,as]=await Promise.all([
+    const [ss,as,os]=await Promise.all([
       db.collection('operator_sales').where('date','==',T).get().catch(()=>null),
-      db.collection('attendance').where('date','==',T).get().catch(()=>null)]);
-    if(ss){
-      const rows=ss.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.delivered!==false&&x.returned!==true&&(Number(x.qty)||0)>0);
+      db.collection('attendance').where('date','==',T).get().catch(()=>null),
+      db.collection('employee_orders').where('deliveredDate','==',T).get().catch(()=>null)]);
+    if(ss&&os){
+      if(!(_opProductsList||[]).length)try{await loadOpProducts();}catch(e){}
+      const SS=ss.docs.map(d=>({id:d.id,...d.data()}));
+      if(!_opStoresList.length)try{await loadOpStores();}catch(e){}
+      const rows=[..._ds2FromOrders(os.docs.map(d=>({id:d.id,...d.data()})),SS),..._ds2FromSales(SS)];
       const tot={qty:0,sell:0,cost:0,profit:0},G={};
-      rows.forEach(x=>{const n=_ds2Nums(x);['qty','sell','cost','profit'].forEach(k=>tot[k]+=n[k]);
-        const k=x.productId||x.productName||'?';const g=G[k]||(G[k]={id:x.productId||'',name:x.productName||((_prodById(x.productId)||{}).name)||'—',qty:0});g.qty+=n.qty;});
+      rows.forEach(x=>{tot.qty+=x.qty;tot.sell+=x.sell;tot.cost+=x.cost;tot.profit+=x.sell-x.cost;
+        const g=G[x.k]||(G[x.k]={id:_prodById(x.k)?x.k:'',name:x.name,qty:0});g.qty+=x.qty;});
       _oph.sales={tot,best:Object.values(G).sort((p,q)=>q.qty-p.qty)[0]||null};
     }
     if(as){
@@ -30167,7 +30171,7 @@ async function openStoreLedger(id){
       L.push({k:'w',d:w.date||'',v:-(Number(w.amount)||0),note:w.notes||''});});
     mine(rSnap).filter(r=>_srIn(id,r)).forEach(r=>{L.push({k:'r',d:r.date||'',v:-(Number(r.totalCost)||0),num:r.orderNum||''});});
     (cSnap.docs||[]).map(d=>({id:d.id,...d.data()})).filter(c=>c.shares&&(Number(c.shares[id])||0)>0.004&&_srIn(id,c)).forEach(c=>{
-      L.push({k:'cs',d:c.date||'',v:Number(c.shares[id])||0,num:c.orderNum||'',ord:c.orderId||c.id,cash:Number(c.cash)||0,price:Number(c.price)||0,v2:c.v===2,cost:Number(c.cost)||0,gal:Number(c.galleryShare)||0});});
+      L.push({k:'cs',d:c.date||'',v:Number(c.shares[id])||0,num:c.orderNum||'',ord:c.orderId||c.id,cash:Number(c.cash)||0,price:Number(c.price)||0,v2:c.v===2,cost:Number(c.cost)||0,gal:Number(c.galleryShare)||0,st:c.kind==='store'});});
   }catch(e){_szOpen('szLed',`<div class="szTop"><h2>${_clrEsc(st.name)}</h2><button class="szX" onclick="_szClose('szLed')">✕</button></div><div class="szCard">❌ ما قدرنا نحمّل الكشف — ${_clrEsc(e.message||'')}</div>`);return;}
   // 📦 «تكلفة طلب» لحالها = سعر القطعة انسجّل بس طلبها مش بين طلبات الكشف. منجيب الطلب نفسه
   // (رقمه وحالته هلّق) عشان يبيّن ليش: عالق/مؤجّل/رجع لورا، صار لمتجر تاني، برّا الفترة، أو انحذف
@@ -30194,7 +30198,7 @@ async function openStoreLedger(id){
     const amt=`<div class="szA szN"><b class="${l.v>0.009?'szUp':l.v<-0.009?'szDn':''}">${l.v>0?'+':l.v<0?'−':''}${_szF(Math.abs(l.v))}</b><small>${lbl(l.run)}</small></div>`;
     if(l.k==='o'&&l.sf)return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">🏪</span><div class="t"><b>طلب #${_clrEsc(l.num)} · طلّعه المتجر</b><small>${_szD(l.d)} · استلمه جاهز منّا، فعليه سعر المتجر${l.noCost?' · ⚠️ بلا تكلفة مسجّلة':''}</small><div class="szTrio szN"><span>سعر المتجر <b>${_szF(l.cost)}</b></span></div></div>${amt}</div>`;
     if(l.k==='o')return `<div class="szLn"><span class="szIc" style="background:rgba(226,196,131,.13)">🛒</span><div class="t"><b>طلب #${_clrEsc(l.num)} · ${stLbl[l.st]||''}</b><small>${_szD(l.d)} · ربح المتجر بيزيد اللي عليك${l.noCost?' · ⚠️ بلا تكلفة مسجّلة':''}</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>سعر المتجر <b>${_szF(l.cost)}</b></span><span>ربحه <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
-    if(l.k==='cs'&&l.v2)return `<div class="szLn" role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(l.ord)}')" style="cursor:pointer"><span class="szIc" style="background:rgba(143,217,182,.13)">🏬</span><div class="t"><b>ربح المعرض · طلب <span class="szN">#${_clrEsc(l.num)}</span></b><small>${_szD(l.d)} · المعرض أخد ${_szF(l.gal)} · حصّته من الربح</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>التكلفة <b>${_szF(l.cost)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
+    if(l.k==='cs'&&l.v2)return `<div class="szLn" role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(l.ord)}')" style="cursor:pointer"><span class="szIc" style="background:rgba(143,217,182,.13)">🏬</span><div class="t"><b>ربح المعرض · طلب <span class="szN">#${_clrEsc(l.num)}</span></b><small>${_szD(l.d)} · المعرض أخد ${_szF(l.gal)} · حصّته من الربح</small><div class="szTrio szN"><span>${l.st?'سعر المتجر':'الزبون'} <b>${_szF(l.cash)}</b></span><span>التكلفة <b>${_szF(l.cost)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='cs')return `<div class="szLn" role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(l.ord)}')" style="cursor:pointer"><span class="szIc" style="background:rgba(226,196,131,.13)">🛒</span><div class="t"><b>ربح الكتالوج · طلب <span class="szN">#${_clrEsc(l.num)}</span></b><small>${_szD(l.d)} · نصّ ربح الطلب إله</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>سعر الكتالوج <b>${_szF(l.price)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='sr'&&l.v2)return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">🏬</span><div class="t"><b>ربح المعرض · ${_clrEsc(l.name)}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · بيع مباشر · حصّته من الربح</small><div class="szTrio szN"><span>البيع <b>${_szF(l.sale)}</b></span><span>التكلفة <b>${_szF(l.cost)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='sr')return `<div class="szLn"><span class="szIc" style="background:rgba(226,196,131,.13)">🏬</span><div class="t"><b>ربح المعرض · ${_clrEsc(l.name)}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · نصّ ربح البيعة إله</small><div class="szTrio szN"><span>البيع <b>${_szF(l.sale)}</b></span><span>سعر المعرض <b>${_szF(l.price)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
@@ -30791,6 +30795,7 @@ function _galShares(profit,conf){
 const _galPcts=conf=>{const o={};(conf.stores||[]).forEach(x=>{o[x.id]=x.pct;});return o;};
 // أي حساب للطلب: السجلّ القديم بيضل على نظامه، والجديد حسب تاريخ الطلب
 function _catSplitCalc(o,prev){
+  if(o&&o._storeId&&!_isCatOrder(o))return _catSplitCalc2(o,prev);
   if(prev)return (prev.v===2)?_catSplitCalc2(o,prev):_catSplitCalc1(o,prev);
   return _catThirdsOn(o.deliveredDate||o.date||jordanDateStr())?_catSplitCalc2(o,null):_catSplitCalc1(o,null);
 }
@@ -30802,9 +30807,11 @@ function _catSplitCalc2(o,prev){
   else if(prev)conf={gal:Number(prev.galleryPct),stores:(prev.stores||[]).map(id=>({id,pct:(100-Number(prev.galleryPct))/(prev.stores||[]).length}))};
   else conf=_galConf(c);
   const stores=conf.stores.map(x=>x.id),pct=conf.gal;
-  // التكلفة بتنحفظ أوّل مرّة: تغييرها بعدين ما بيغيّر طلب انحسب
-  const costs=Object.assign({},(prev&&prev.costs)||{});
-  const noCost=[],items=[];let cost=0;
+  // التكلفة (وسعر المتجر لطلب متجر) بتنحفظ أوّل مرّة: تغييرها بعدين ما بيغيّر طلب انحسب
+  const costs=Object.assign({},(prev&&prev.costs)||{}),units=Object.assign({},(prev&&prev.units)||{});
+  // 🏪 طلب متجر تاني من المعرض: البيع = سعر المتجر (اللي عليه للمعرض)، مش اللي باعه لزبونه
+  const storeId=(prev&&prev.storeId)||o._storeId||'';
+  const noCost=[],noPrice=[],items=[];let cost=0,sale=0;
   (o.products||[]).forEach((p,pi)=>{
     const prod=_prodById(p.id)||(_opProductsList||[]).find(x=>x.name===p.name);
     const q=typeof _remQty==='function'?_remQty(o,pi):(Number(p.qty)||1);
@@ -30814,15 +30821,20 @@ function _catSplitCalc2(o,prev){
     let k=Number(costs[key]);
     if(!(k>0)){k=_galleryCost(prod);if(k>0)costs[key]=k;}
     if(!(k>0)){noCost.push(p.name||'منتج');return;}
+    if(storeId){let u=Number(units[key]);
+      if(!(u>0)){u=prod&&prod.storePrices?Number(prod.storePrices[storeId])||0:0;if(u>0)units[key]=u;}
+      if(!(u>0)){noPrice.push(p.name||'منتج');return;}
+      sale+=u*n;}
     cost+=k*n;items.push({name:p.name||'',qty:n,cost:k});
   });
-  const cash=Math.round(Math.max(0,(o.netPrice!=null?o.netPrice:(o.totalPrice||0))-(o.deliveryFee||0))*100)/100;
+  const cash=storeId?Math.round(sale*100)/100:Math.round(Math.max(0,(o.netPrice!=null?o.netPrice:(o.totalPrice||0))-(o.deliveryFee||0))*100)/100;
   cost=Math.round(cost*100)/100;
-  const bad=noCost.length>0;
+  const bad=noCost.length>0||noPrice.length>0;
   const profit=bad?0:Math.max(0,Math.round((cash-cost)*100)/100);
   const sp=_galShares(profit,conf);
   return {orderId:o.id,orderNum:String(o.orderNum||o.id.slice(-5).toUpperCase()),date:o.deliveredDate||o.date||jordanDateStr(),status:o.status,
-    cash,price:cash,cost,profit,stores,pcts:_galPcts(conf),costs,items,missing:noCost,noCost,
+    cash,price:cash,cost,profit,stores,pcts:_galPcts(conf),costs,items,missing:[...noCost,...noPrice],noCost,
+    ...(storeId?{storeId,units,kind:'store'}:{}),
     galleryPct:pct,galleryShare:bad?0:sp.gal,
     shares:bad?{}:sp.shares,v:2};
 }
@@ -30860,6 +30872,7 @@ async function _catSplitSync(force){
   _catSplitBusy=true;_catSplitAt=Date.now();let n=0;
   try{
     if(!(_opProductsList||[]).length)await loadOpProducts();
+    if(!(_opStoresList||[]).length)try{await loadOpStores();}catch(e){}
     const d0=new Date();d0.setDate(d0.getDate()-60);
     const since=[c.from,d0.toLocaleDateString('en-CA',{timeZone:'Asia/Amman'})].sort().pop();
     // الحقول اللي بنحتاجها بس (بلا صور الطلبات)
@@ -30867,14 +30880,17 @@ async function _catSplitSync(force){
     const [oL,sS]=await Promise.all([
       _fsLite('employee_orders',[['deliveredDate','>=',since]],_F),
       db.collection('catalog_splits').where('date','>=',since).get()]);
-    const live={};oL.forEach(o=>{if(_isCatOrder(o))live[o.id]=o;});
+    // 🏪 من تاريخ الحساب الجديد: طلبات المتاجر كمان (صفحتها مربوطة بمتجر) — ربح سعر المتجر بينقسم بنفس النسب
+    const _stOf=o=>{if(!c.thirdsFrom||_isCatOrder(o))return null;const st=(_opStoresList||[]).find(x=>x.pageId===o.pageId);return st?st.id:null;};
+    const _mine=o=>{if(_isCatOrder(o))return true;const sid=_stOf(o);if(sid){o._storeId=sid;return true;}return false;};
+    const live={};oL.forEach(o=>{if(_mine(o))live[o.id]=o;});
     const prev={};sS.docs.forEach(d=>{prev[d.id]=d.data();});
     // سجلّ طلبه مش بين اللي انقروا (انشال تاريخ توصيله) ⇒ منجيب الطلب نفسه نتأكّد
     for(const id of Object.keys(prev)){if(live[id])continue;
-      try{const s=await db.collection('employee_orders').doc(id).get();if(s.exists){const o={id,...s.data()};if(_isCatOrder(o))live[id]=o;}}catch(e){}}
+      try{const s=await db.collection('employee_orders').doc(id).get();if(s.exists){const o={id,...s.data()};if(_mine(o)||prev[id].storeId){if(!o._storeId&&prev[id].storeId&&!_isCatOrder(o))o._storeId=prev[id].storeId;live[id]=o;}}}catch(e){}}
     const batch=db.batch();
     Object.values(live).forEach(o=>{
-      const ok=(o.status==='delivering'||o.status==='delivered')&&(o.deliveredDate||o.date||'')>=c.from;
+      const ok=(o.status==='delivering'||o.status==='delivered')&&(o.deliveredDate||o.date||'')>=(o._storeId?c.thirdsFrom:c.from)&&!!(o._storeId?c.thirdsFrom:c.from);
       if(!ok){if(prev[o.id]){batch.delete(db.collection('catalog_splits').doc(o.id));n++;}return;}
       const r=_catSplitCalc(o,prev[o.id]);const p=prev[o.id];
       const same=p&&p.profit===r.profit&&p.cash===r.cash&&p.status===r.status&&p.date===r.date&&JSON.stringify(p.shares||{})===JSON.stringify(r.shares)&&(p.missing||[]).length===r.missing.length&&(p.galleryShare||0)===(r.galleryShare||0)&&(p.v||1)===(r.v||1);
@@ -30926,13 +30942,17 @@ async function openCatalogSplitSettings(){
     const f=re=>(S.find(s=>re.test(s.name||''))||{}).id||'';
     _gsRows=[{id:f(/روز/),pct:'33.33'},{id:f(/خشب/),pct:'33.33'}];
   }
-  let miss=0,galSum=0,galN=0;
+  let miss=0,galSum=0,galN=0,posN=0;
   try{if(c.from||c.thirdsFrom){const q=await db.collection('catalog_splits').where('date','>=',c.thirdsFrom||c.from).get();
     q.docs.forEach(d=>{const x=d.data();if((x.missing||[]).length)miss++;if(x.v===2){galSum+=Number(x.galleryShare)||0;galN++;}});}}catch(e){}
+  // 🏬 والبيع المباشر بالمعرض (بيعة مش مرتجعة): حصّة المعرض محفوظة بالبيعة نفسها
+  try{if(c.thirdsFrom){const q=await db.collection('operator_sales').where('date','>=',c.thirdsFrom).get();
+    q.docs.forEach(d=>{const s=d.data();if(!_isPosSale(s)||s.returned===true||s.delivered===false||!s.showroom||s.showroom.v!==2)return;
+      galSum+=Number(s.showroom.galleryShare)||0;posN++;});}}catch(e){}
   galSum=Math.round(galSum*100)/100;
   _szOpen('szCatS',`<div class="szTop"><h2>🏬 إعدادات المعرض</h2><button class="szX" onclick="_szClose('szCatS')" aria-label="إغلاق">✕</button></div>
-    <div class="szCard"><div class="szL" style="line-height:1.9">لطلبات «${_clrEsc(CAT_PAGE_NAME.replace(/^🛒\s*/,''))}» وللبيع المباشر بالمعرض: الربح = اللي دفعه الزبون (بلا التوصيل) − التكلفة (مواد خام + شجر + أجرة ماكينة).<br>الربح بينقسم حسب النسب تحت، وحصّة كل متجر بتنزل بكشفه.</div></div>
-    ${galN?`<div class="szCard"><b>🏬 حصّة المعرض من الطلبات لحد هلّق</b><div class="szL" style="font-size:1rem;color:#8FD9B6"><b class="szN">${_szF(galSum)}</b> من ${galN} طلب</div></div>`:''}
+    <div class="szCard"><div class="szL" style="line-height:1.9">لطلبات «${_clrEsc(CAT_PAGE_NAME.replace(/^🛒\s*/,''))}» وللبيع المباشر بالمعرض: الربح = اللي دفعه الزبون (بلا التوصيل) − التكلفة (مواد خام + شجر + أجرة ماكينة).<br>ولطلبات المتاجر: الربح = سعر المتجر (اللي عليه) − التكلفة.<br>الربح بينقسم حسب النسب تحت، وحصّة كل متجر بتنزل بكشفه.</div></div>
+    ${(galN||posN)?`<div class="szCard"><b>🏬 حصّة المعرض لحد هلّق</b><div class="szL" style="font-size:1rem;color:#8FD9B6"><b class="szN">${_szF(galSum)}</b> من ${[galN?galN+' طلب':'',posN?posN+' بيعة مباشرة':''].filter(Boolean).join(' و')}</div></div>`:''}
     ${miss?`<div class="szCard"><div class="szL" style="color:#E3A797">⚠️ ${miss} طلب فيه منتج بلا تكلفة (أو بلا سعر بالحساب القديم) — ما انقسم ربحه. حطّ التكلفة بشاشة المنتج.</div></div>`:''}
     <div class="szCard"><b>تقسيم الربح</b>
       <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><div style="flex:1;font-weight:700">🏬 المعرض</div>
@@ -31058,29 +31078,70 @@ window.clrOwnRecreate=clrOwnRecreate;
 
 
 // ═════════ 📊 كشف المبيعات اليومي ═════════
-// كل اللي انباع بيوم: المعرض والمتاجر (بيع الكاش وطلبات المتاجر المسلّمة) — بغضّ
-// النظر مين المتجر. منتج بسطر، بتكبس عليه بيفتح: كم من المعرض وكم من المتاجر.
-// المعرض: سعر البيع = سعر المعرض (سعر المتجر المختار)، والربح اللي إلك بس —
-// فرق سعر الزبون حصّة المتجرين وما بيدخل هون.
+// شو طلع بيوم: كل طلب صار «قيد التوصيل» بهاليوم (تاريخ طلوعه deliveredDate) — طلبات المتاجر
+// والمعرض والصفحات — والبيع المباشر (المعرض للزبون، أو لمتجر). منتج بسطر، وبتكبس عليه
+// بيفتح من وين انباع. البيع = اللي دفعه الزبون (بلا التوصيل)، والتكلفة = مواد خام + شجر + ماكينة.
+// (هالشاشة صارت مكان «اليومي» كمان.)
 let _ds2={date:'',rows:[],open:{},busy:false};
-function _ds2Nums(s){
-  const q=Number(s.qty)||0;
-  const unit=(Number(s.rawMaterialCost)||0)+(Number(s.treeCost)||0)
-            +(Number(s.machineWorkerWage)||0)+(Number(s.assemblyWorkerWage)||0);
-  const pos=_isPosSale(s);
-  const show=pos&&s.showroom&&Number(s.showroom.price)>0;
-  const sell=(show?Number(s.showroom.price):(Number(s.sellPrice)||0))*q;
-  return {qty:q,sell,cost:unit*q,profit:sell-unit*q,src:pos?'show':'store'};
+function _ds2Cost(prod){return prod?(Number(prod.rawMaterialCost)||0)+(Number(prod.treeCost)||0)+(Number(prod.machineWorkerWage)||0):0;}
+// صفوف الكشف من الطلبات. طلب لمتجر (صفحته مربوطة بمتجر) ⇐ البيع = سعر المتجر (اللي عليه للمعرض)، من صفوف
+// حسابه المسجّلة (sales)، وإذا ما إله صفوف من سعر المتجر بالمنتج. غيره (المعرض، صفحة بلا متجر) ⇐ اللي دفعه
+// الزبون فعلاً (خصم/زيادة على الطلب بيتوزّع على سطوره).
+function _ds2FromOrders(orders,sales){
+  const R=[],by={};
+  (sales||[]).forEach(r=>{if(r.fromOrderId&&r.delivered!==false&&r.returned!==true)(by[r.fromOrderId]=by[r.fromOrderId]||[]).push(r);});
+  orders.forEach(o=>{
+    if(!_SALE_ON.includes(o.status))return;
+    const st0=!_isCatOrder(o)&&(_opStoresList||[]).find(x=>x.pageId===o.pageId);
+    if(st0){
+      const src={k:'st_'+st0.id,n:'🏪 '+st0.name};
+      const rows=by[o.id]||[];
+      if(rows.length){rows.forEach(r=>{const q=Number(r.qty)||0;if(!(q>0))return;
+        const unit=(Number(r.rawMaterialCost)||0)+(Number(r.treeCost)||0)+(Number(r.machineWorkerWage)||0)+(Number(r.assemblyWorkerWage)||0);
+        R.push({k:r.productId||r.productName||'?',name:r.productName||(_prodById(r.productId)||{}).name||'—',src:src.k,srcName:src.n,qty:q,sell:(Number(r.sellPrice)||0)*q,cost:unit*q});});
+        return;}
+      (o.products||[]).forEach((p,i)=>{const q=_remQty(o,i);if(!(q>0))return;
+        const prod=_prodById(p.id)||(_opProductsList||[]).find(x=>x.name===p.name);
+        const n=q*(prod?_poUnits(prod,p):1),c=_ds2Cost(prod),sp=prod&&prod.storePrices?Number(prod.storePrices[st0.id])||0:0;
+        R.push({k:p.id||p.name||'?',name:(prod&&prod.name)||p.name||'—',src:src.k,srcName:src.n,qty:n,sell:(sp||c)*n,cost:c*n});});
+      return;
+    }
+    const L=[];(o.products||[]).forEach((p,i)=>{const q=_remQty(o,i);if(q>0)L.push({p,q});});
+    if(!L.length)return;
+    const lineSum=L.reduce((t,x)=>t+(Number(x.p.price)||0)*x.q,0);
+    const cash=Math.max(0,(o.netPrice!=null?Number(o.netPrice):Number(o.totalPrice)||0)-(Number(o.deliveryFee)||0));
+    const f=lineSum>0?cash/lineSum:1;
+    const src=_isCatOrder(o)?{k:'gal',n:'🏬 طلبات المعرض'}:{k:'pg_'+(o.pageId||'-'),n:'📄 '+(_pgN(o)||'صفحة')};
+    L.forEach(({p,q})=>{
+      const prod=_prodById(p.id)||(_opProductsList||[]).find(x=>x.name===p.name);
+      const n=q*(prod?_poUnits(prod,p):1);
+      R.push({k:p.id||p.name||'?',name:(prod&&prod.name)||p.name||'—',src:src.k,srcName:src.n,qty:n,
+        sell:(Number(p.price)||0)*q*f,cost:_ds2Cost(prod)*n});
+    });
+  });
+  return R;
+}
+// صفوف البيع المباشر (مش من طلب): التكلفة اللي انحفظت مع البيعة
+function _ds2FromSales(sales){
+  return sales.filter(s=>!s.fromOrderId&&s.delivered!==false&&s.returned!==true&&(Number(s.qty)||0)>0).map(s=>{
+    const q=Number(s.qty)||0,unit=(Number(s.rawMaterialCost)||0)+(Number(s.treeCost)||0)+(Number(s.machineWorkerWage)||0)+(Number(s.assemblyWorkerWage)||0);
+    const st=(s.storeId&&s.storeId!==POS_STORE)?(_opStoresList||[]).find(x=>x.id===s.storeId):null;
+    return {k:s.productId||s.productName||'?',name:s.productName||(_prodById(s.productId)||{}).name||'—',
+      src:st?'dst_'+st.id:'pos',srcName:st?'🏬 بيع مباشر لـ'+st.name:'🏬 بيع مباشر للزبون',qty:q,sell:(Number(s.sellPrice)||0)*q,cost:unit*q};
+  });
 }
 function _ds2Group(){
   const G={};
-  _ds2.rows.forEach(s=>{
-    const k=s.productId||s.productName||'?',n=_ds2Nums(s);
-    const g=G[k]||(G[k]={k,name:s.productName||(_prodById(s.productId)||{}).name||'—',qty:0,sell:0,cost:0,profit:0,
-      show:{qty:0,sell:0,cost:0,profit:0},store:{qty:0,sell:0,cost:0,profit:0}});
-    ['qty','sell','cost','profit'].forEach(f=>{g[f]+=n[f];g[n.src][f]+=n[f];});
+  _ds2.rows.forEach(r=>{
+    const g=G[r.k]||(G[r.k]={k:r.k,name:r.name,qty:0,sell:0,cost:0,profit:0,by:{}});
+    const b=g.by[r.src]||(g.by[r.src]={n:r.srcName,qty:0,sell:0,cost:0,profit:0});
+    [g,b].forEach(x=>{x.qty+=r.qty;x.sell+=r.sell;x.cost+=r.cost;x.profit+=r.sell-r.cost;});
   });
   return Object.values(G).sort((a,b)=>b.sell-a.sell);
+}
+function _ds2BySrc(){
+  const S={};_ds2.rows.forEach(r=>{const x=S[r.src]||(S[r.src]={n:r.srcName,qty:0,sell:0,cost:0,profit:0});x.qty+=r.qty;x.sell+=r.sell;x.cost+=r.cost;x.profit+=r.sell-r.cost;});
+  return Object.values(S).sort((a,b)=>b.sell-a.sell);
 }
 function _ds2Tot(L){return L.reduce((t,g)=>{['qty','sell','cost','profit'].forEach(f=>t[f]+=g[f]);return t;},{qty:0,sell:0,cost:0,profit:0});}
 const _ds2F=v=>(Math.round(v*100)/100).toFixed(2);
@@ -31090,6 +31151,7 @@ async function openDailySales(date){
   if(!_currentAdminUser){toast('للإدارة بس');return;}
   _ds2.date=date||_ds2.date||jordanDateStr();_ds2.open={};
   if(!(_opProductsList||[]).length&&typeof loadOpProducts==='function'){try{await loadOpProducts();}catch(e){}}
+  try{if(!_opStoresList.length)await loadOpStores();}catch(e){}
   await _ds2Load();
 }
 async function _ds2Load(){
@@ -31098,23 +31160,24 @@ async function _ds2Load(){
     return sn.docs.map(d=>({id:d.id,...d.data()}));};
   try{
     let all=await get();
-    // طلب انعدّل وما مشي التعديل على الحسابات ⇒ منقارن كل طلب بصفوفه ومنصحّحه قبل العرض
-    const n=await _ds2Verify(all);
+    const dl=await db.collection('employee_orders').where('deliveredDate','==',_ds2.date).get();
+    const orders=dl.docs.map(d=>({id:d.id,...d.data()}));
+    // طلب انعدّل وما مشي التعديل على حسابات المتاجر ⇒ منقارن كل طلب بصفوفه ومنصحّحه (زي قبل)
+    const n=await _ds2Verify(all,orders);
     if(n){_ds2.fixed=n;all=await get();}
-    _ds2.rows=all.filter(s=>s.delivered!==false&&s.returned!==true&&(Number(s.qty)||0)>0);
+    _ds2.rows=[..._ds2FromOrders(orders,all),..._ds2FromSales(all)];
   }catch(e){_ds2.rows=[];toast('❌ '+(e.message||e));}
   _ds2.busy=false;_ds2Paint();
 }
 // صفوف طلبات المتاجر لازم تطابق الطلب نفسه (المنتجات والكميات والمتجر). أي اختلاف
 // = تعديل ما انعكس ⇒ منعيد بناء صفوف الطلب من نسخته الحالية. وطلب انسلّم بهاليوم
 // ومتجره مربوط بس ما إله صفوف ⇒ منسجّله.
-async function _ds2Verify(all){
+async function _ds2Verify(all,orders){
   let n=0;
   try{
     if(!_opStoresList.length)await loadOpStores();
     const by={};all.forEach(r=>{if(r.fromOrderId)(by[r.fromOrderId]=by[r.fromOrderId]||[]).push(r);});
-    const dl=await db.collection('employee_orders').where('deliveredDate','==',_ds2.date).get().catch(()=>({docs:[]}));
-    const O=new Map(dl.docs.map(d=>[d.id,{id:d.id,...d.data()}]));
+    const O=new Map((orders||[]).map(o=>[o.id,o]));
     await Promise.all(Object.keys(by).filter(id=>!O.has(id)).map(id=>
       db.collection('employee_orders').doc(id).get().then(d=>{if(d.exists)O.set(id,{id,...d.data()});}).catch(()=>{})));
     for(const [id,o] of O){
@@ -31145,7 +31208,7 @@ function _ds2Paint(){
       <div style="display:flex;align-items:center;gap:8px"><b style="flex:1;min-width:0;font-size:.95rem">${_clrEsc(g.name)}</b>
         <span class="szChip">${g.qty} حبّة</span><span style="color:#9fb0a6;font-size:.8rem">${on?'▲':'▼'}</span></div>
       <div class="szTrio"><span>بيع <b class="szN">${F(g.sell)}</b></span><span>تكلفة <b class="szN" style="color:#f2a49b">${F(g.cost)}</b></span><span>ربح <b class="szN" style="color:${g.profit<0?'#f2a49b':'#8fd9b6'}">${F(g.profit)}</b></span></div>
-      ${on?`<div style="margin-top:8px">${part('🏬 المعرض',g.show)}${part('🏪 المتاجر',g.store)}</div>`:''}
+      ${on?`<div style="margin-top:8px">${Object.values(g.by).sort((a,b)=>b.sell-a.sell).map(x=>part(_clrEsc(x.n),x)).join('')}</div>`:''}
     </div>`;}).join('');
   const html=`<div class="szTop"><h2>📊 كشف المبيعات</h2><button class="szX" onclick="_szClose('szDs')" aria-label="إغلاق">✕</button></div>
     <div style="display:flex;gap:8px;align-items:center">
@@ -31161,12 +31224,13 @@ function _ds2Paint(){
         <div><span class="szL">الربح</span><div class="szN" style="font-size:1.2rem;font-weight:900;color:#8fd9b6">${F(T.profit)}</div></div>
       </div>
     </div>
+    ${(!_ds2.busy&&L.length)?`<div class="szCard" style="gap:0;padding-top:4px;padding-bottom:4px"><b style="padding:8px 0 2px">من وين</b>${_ds2BySrc().map(x=>part(_clrEsc(x.n),x)).join('')}</div>`:''}
     <div class="szCard" style="gap:0;padding-top:4px;padding-bottom:4px">
       ${_ds2.busy?'<div style="padding:22px;text-align:center;color:#9fb0a6">…بحمّل</div>'
         :rows||'<div style="padding:22px;text-align:center;color:#9fb0a6">ما في مبيعات بهاليوم</div>'}
     </div>
     ${_ds2.fixed?`<div style="font-size:.8rem;color:#8fd9b6;background:rgba(143,217,182,.08);border:1px solid rgba(143,217,182,.22);border-radius:12px;padding:9px 12px">🔄 صحّحت ${_ds2.fixed} طلب انعدّل وما كان التعديل نازل على الحسابات</div>`:''}
-    <div style="font-size:.74rem;color:#9fb0a6;line-height:1.7">🏬 المعرض: سعر البيع = سعر المعرض، والربح اللي إلك (حصّة المتجرين من فرق سعر الزبون مش محسوبة). اكبس على المنتج بيفتح تفصيله.</div>
+    <div style="font-size:.74rem;color:#9fb0a6;line-height:1.7">كل طلب طلع «قيد التوصيل» بهاليوم، والبيع المباشر. طلبات المتاجر بسعر المتجر (اللي عليه)، والباقي باللي دفعه الزبون بلا التوصيل. التكلفة = مواد خام + شجر + ماكينة. اكبس على المنتج بيفتح من وين انباع.</div>
     ${L.length?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button class="szBtn szGhost" onclick="ds2Print()">🖨️ اطبع</button>
       <button class="szBtn szMint" onclick="ds2Wa()">📤 واتساب</button></div>`:''}`;
@@ -31184,18 +31248,17 @@ function ds2Print(){
   const L=_ds2Group(),T=_ds2Tot(L),F=_ds2F,e=_clrEsc;
   const tr=(a,b,c,d,f,st)=>`<tr${st?` class="${st}"`:''}><td>${a}</td><td>${b}</td><td>${c}</td><td>${d}</td><td>${f}</td></tr>`;
   const body=L.map(g=>tr(`<b>${e(g.name)}</b>`,g.qty,F(g.sell),F(g.cost),F(g.profit))
-    +(g.show.qty&&g.store.qty?tr('&nbsp;&nbsp;🏬 المعرض',g.show.qty,F(g.show.sell),F(g.show.cost),F(g.show.profit),'sub')
-      +tr('&nbsp;&nbsp;🏪 المتاجر',g.store.qty,F(g.store.sell),F(g.store.cost),F(g.store.profit),'sub'):'')).join('');
+    +(Object.keys(g.by).length>1?Object.values(g.by).map(x=>tr('&nbsp;&nbsp;'+e(x.n),x.qty,F(x.sell),F(x.cost),F(x.profit),'sub')).join(''):'')).join('');
   pw.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>كشف المبيعات ${_ds2.date}</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;900&display=swap">
   <style>@page{size:A4;margin:12mm}body{font-family:IBM Plex Sans Arabic,'Tajawal',Arial,sans-serif;color:#22211F;padding:16px;max-width:760px;margin:0 auto}
   h1{font-size:20px;margin:0 0 4px}small{color:#66625B}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
   th,td{padding:7px 8px;border-bottom:1px solid #E2DACF;text-align:center}th{background:#22211F;color:#fff}td:first-child,th:first-child{text-align:right}
   tr.sub td{color:#66625B;font-size:12.5px}tfoot td{font-weight:900;background:#EEF5EF;border-top:2px solid #22211F}</style></head><body>
-  <h1>📊 كشف المبيعات</h1><small>روزميري — ${_ds2.date} · المعرض والمتاجر</small>
+  <h1>📊 كشف المبيعات</h1><small>روزميري — ${_ds2.date} · كل اللي طلع بهاليوم والبيع المباشر</small>
   <table><thead><tr><th>المنتج</th><th>العدد</th><th>سعر البيع</th><th>التكلفة</th><th>الربح</th></tr></thead><tbody>${body}</tbody>
   <tfoot>${tr('المجموع',T.qty,F(T.sell),F(T.cost),F(T.profit))}</tfoot></table>
-  <p style="font-size:11.5px;color:#66625B;margin-top:10px">المعرض: سعر البيع = سعر المعرض، والربح بدون حصّة المتاجر.</p>
+  <p style="font-size:11.5px;color:#66625B;margin-top:10px">طلبات المتاجر بسعر المتجر، والباقي باللي دفعه الزبون بلا التوصيل. التكلفة = مواد خام + شجر + ماكينة.</p>
   <script>setTimeout(()=>print(),400)<\/script></body></html>`);
   pw.document.close();
 }
