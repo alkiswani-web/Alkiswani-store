@@ -15981,37 +15981,16 @@ function renderStorePricesForm(){
   if(!sec) return;
   if(!_opStoresList.length){sec.innerHTML='';return;}
   sec.innerHTML=`
-    <div style="margin-bottom:10px;background:#EEF5EF;border:1px solid #B8D4BF;border-radius:8px;padding:8px 10px;">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <div style="flex:1;font-size:0.82rem;font-weight:700;color:#2F6B45;">🏬 سعر المعرض</div>
-        <input type="number" id="opp_gallery" min="0" step="0.05" inputmode="decimal" placeholder="تلقائي" oninput="_oppGalHint()"
-          style="width:90px;padding:4px 6px;border:1.5px solid #B8D4BF;border-radius:6px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;background:#fff;color:var(--text-dark);text-align:center;">
-      </div>
-      <div id="opp_gallery_hint" style="font-size:0.7rem;color:var(--text-mid);margin-top:4px;line-height:1.7;">فاضي = بياخد سعر متجر الأساس لحاله. اكتبه بس إذا بدك للمعرض سعر غير.</div>
-    </div>
     <div style="margin-bottom:6px;font-size:0.82rem;font-weight:700;color:var(--text-mid);">🏪 سعر البيع لكل متجر (اختياري)</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
       ${_opStoresList.map(s=>`
         <div style="display:flex;align-items:center;gap:6px;background:#F7F3EE;border:1px solid var(--border);border-radius:8px;padding:6px 8px;">
           <div style="flex:1;font-size:0.8rem;font-weight:600;color:var(--text-dark);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${s.name.replace(/"/g,'&quot;')}">${s.name}</div>
-          <input type="number" id="opp_sp_${s.id}" min="0" step="0.5" placeholder="—" oninput="_oppGalHint()"
+          <input type="number" id="opp_sp_${s.id}" min="0" step="0.5" placeholder="—"
             style="width:68px;padding:4px 6px;border:1.5px solid var(--border);border-radius:6px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;background:var(--card-bg);color:var(--text-dark);text-align:center;">
         </div>`).join('')}
     </div>`;
-  _loadCatSplit().then(()=>_oppGalHint()).catch(()=>{});
 }
-// 🏬 تلميح سعر المعرض: فاضي ⇐ سعر متجر الأساس (المختار بإعدادات المعرض) — منبيّن الرقم اللي رح ينحسب
-function _oppGalHint(){
-  const h=document.getElementById('opp_gallery_hint'),inp=document.getElementById('opp_gallery');if(!h||!inp)return;
-  const sid=(_catSplit||{}).priceStoreId,st=(_opStoresList||[]).find(s=>s.id===sid);
-  const own=Number(inp.value);
-  if(own>0){h.textContent='سعر خاص للمعرض: '+own.toFixed(2)+' د.أ — فضّيه يرجع تلقائي.';return;}
-  if(!st){h.textContent='فاضي = سعر متجر الأساس (بتختاره من إعدادات المعرض). اكتبه بس إذا بدك سعر غير.';return;}
-  const v=Number((document.getElementById('opp_sp_'+sid)||{}).value);
-  inp.placeholder=v>0?v.toFixed(2):'تلقائي';
-  h.textContent='فاضي = سعر «'+st.name+'»'+(v>0?' ('+v.toFixed(2)+' د.أ)':' (لسا ما إله سعر)')+'. اكتبه بس إذا بدك للمعرض سعر غير.';
-}
-window._oppGalHint=_oppGalHint;
 
 // 📦 خانة الكمية بتختفي لما المنتج إله ألوان أو قياسات (كميته لكل لون)
 let _oppStock0='',_oppOwnQty0={};
@@ -16040,7 +16019,6 @@ async function editOpProduct(id){
   document.getElementById('opp_raw').value=p.rawMaterialCost||'';
   document.getElementById('opp_tree').value=p.treeCost||'';
   document.getElementById('opp_machine').value=p.machineWorkerWage||'';
-  {const g=document.getElementById('opp_gallery');if(g)g.value=Number(p.galleryPrice)>0?p.galleryPrice:'';}
   _oppCurrentImageUrl=p.imageDataUrl||'';
   _renderOppImgPreview();
   // Fill per-store prices
@@ -16084,7 +16062,6 @@ async function editOpProduct(id){
   _oppStock0=typeof p.stockQty==='number'&&isFinite(p.stockQty)?String(p.stockQty):'';
   const stEl=document.getElementById('opp_stock');if(stEl)stEl.value=_oppStock0;
   _oppStockVis();
-  _oppGalHint();
   document.getElementById('opp_form_title').textContent='✏️ تعديل المنتج';
   document.getElementById('opp_save_btn').textContent='💾 حفظ التعديلات';
   document.getElementById('opp_cancel_btn').style.display='block';
@@ -16095,15 +16072,14 @@ async function editOpProduct(id){
 function cancelEditProduct(){
   _editingProductId=null;_oppOwnQty0={};
   _oppOwnQty={};_oppCnKind='color';_oppSizeLbl={};
-  ['opp_name','opp_raw','opp_tree','opp_machine','opp_gallery','opp_sell','opp_old'].forEach(id=>{
+  ['opp_name','opp_raw','opp_tree','opp_machine','opp_sell','opp_old'].forEach(id=>{
     const el=document.getElementById(id);if(el) el.value='';
   });
   _oppOldHint();
   _opStoresList.forEach(s=>{
     const inp=document.getElementById(`opp_sp_${s.id}`);
     if(inp) inp.value='';
-    _oppGalHint();
-  });
+    });
   _oppCurrentImageUrl='';
   _renderOppImgPreview();
   _oppColors=[];
@@ -16174,13 +16150,6 @@ async function saveOpProduct(){
     const v=inp?parseFloat(inp.value):NaN;
     if(!isNaN(v)&&v>0) storePrices[s.id]=v;
   });
-  // 🏬 سعر المعرض: فاضي = تلقائي (سعر متجر الأساس)، وبينمسح لو كان مكتوب
-  const _galRaw=String(document.getElementById('opp_gallery')?.value||'').trim();
-  let galleryPart={};
-  if(_galRaw===''){if(_editingProductId)galleryPart={galleryPrice:firebase.firestore.FieldValue.delete()};}
-  else{const gv=Number(_galRaw);
-    if(!isFinite(gv)||gv<=0){toast('⚠️ سعر المعرض لازم رقم أكبر من صفر — أو فضّيه');return;}
-    galleryPart={galleryPrice:Math.round(gv*100)/100};}
   try{
     const requiresWriting=document.getElementById('opp_requires_writing')?.checked||false;
     const isRawMaterial=document.getElementById('opp_is_raw_material')?.checked||false;
@@ -16230,7 +16199,7 @@ async function saveOpProduct(){
       await _commitMv(_b=>{
       _b.update(db.collection('operator_products').doc(_pid),{
         name,rawMaterialCost:raw,treeCost:tree,machineWorkerWage:machine,
-        sellPrice:sell,storePrices,...galleryPart,
+        sellPrice:sell,storePrices,
         colors:_oppColors,requiresWriting,isRawMaterial,isTree,hasColorNumbers,colorNumbersCount:(_ownCount?_ownCount:colorNumbersCount),ownColorNumbers,...ownPart,colorCodes:(hasColorNumbers&&!ownColorNumbers)?_oppColorCodes:[],category,imageDataUrl:_oppCurrentImageUrl||'',priceOptions:_oppPriceOptions,
         cnKind,sizeLabels,hideInStore,...stockPart,...oldPart
       });
@@ -16248,7 +16217,7 @@ async function saveOpProduct(){
       await _commitMv(_nb=>{
       _nb.set(_nref,{
         name,rawMaterialCost:raw,treeCost:tree,machineWorkerWage:machine,
-        sellPrice:sell,...galleryPart,
+        sellPrice:sell,
         storePrices,colors:_oppColors,requiresWriting,isRawMaterial,isTree,hasColorNumbers,colorNumbersCount:(_ownCount?_ownCount:colorNumbersCount),ownColorNumbers,ownColorQty,...(Object.keys(_cAt).length?{ownCountAt:_cAt}:{}),colorCodes:(hasColorNumbers&&!ownColorNumbers)?_oppColorCodes:[],category,imageDataUrl:_oppCurrentImageUrl||'',priceOptions:_oppPriceOptions,
         cnKind,sizeLabels,hideInStore,...stockPart,...oldPart,
         createdAt:firebase.firestore.FieldValue.serverTimestamp()
@@ -30224,7 +30193,7 @@ async function openStoreLedger(id){
     const amt=`<div class="szA szN"><b class="${l.v>0.009?'szUp':l.v<-0.009?'szDn':''}">${l.v>0?'+':l.v<0?'−':''}${_szF(Math.abs(l.v))}</b><small>${lbl(l.run)}</small></div>`;
     if(l.k==='o'&&l.sf)return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">🏪</span><div class="t"><b>طلب #${_clrEsc(l.num)} · طلّعه المتجر</b><small>${_szD(l.d)} · استلمه جاهز منّا، فعليه سعر المتجر${l.noCost?' · ⚠️ بلا تكلفة مسجّلة':''}</small><div class="szTrio szN"><span>سعر المتجر <b>${_szF(l.cost)}</b></span></div></div>${amt}</div>`;
     if(l.k==='o')return `<div class="szLn"><span class="szIc" style="background:rgba(226,196,131,.13)">🛒</span><div class="t"><b>طلب #${_clrEsc(l.num)} · ${stLbl[l.st]||''}</b><small>${_szD(l.d)} · ربح المتجر بيزيد اللي عليك${l.noCost?' · ⚠️ بلا تكلفة مسجّلة':''}</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>سعر المتجر <b>${_szF(l.cost)}</b></span><span>ربحه <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
-    if(l.k==='cs'&&l.v2)return `<div class="szLn" role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(l.ord)}')" style="cursor:pointer"><span class="szIc" style="background:rgba(143,217,182,.13)">🏬</span><div class="t"><b>ربح المعرض · طلب <span class="szN">#${_clrEsc(l.num)}</span></b><small>${_szD(l.d)} · المعرض أخد ${_szF(l.gal)}، والباقي بالنص</small><div class="szTrio szN"><span>سعر المعرض <b>${_szF(l.price)}</b></span><span>التكلفة <b>${_szF(l.cost)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
+    if(l.k==='cs'&&l.v2)return `<div class="szLn" role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(l.ord)}')" style="cursor:pointer"><span class="szIc" style="background:rgba(143,217,182,.13)">🏬</span><div class="t"><b>ربح المعرض · طلب <span class="szN">#${_clrEsc(l.num)}</span></b><small>${_szD(l.d)} · المعرض أخد ${_szF(l.gal)}، والباقي بالنص</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>التكلفة <b>${_szF(l.cost)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='cs')return `<div class="szLn" role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(l.ord)}')" style="cursor:pointer"><span class="szIc" style="background:rgba(226,196,131,.13)">🛒</span><div class="t"><b>ربح الكتالوج · طلب <span class="szN">#${_clrEsc(l.num)}</span></b><small>${_szD(l.d)} · نصّ ربح الطلب إله</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>سعر الكتالوج <b>${_szF(l.price)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='sr')return `<div class="szLn"><span class="szIc" style="background:rgba(226,196,131,.13)">🏬</span><div class="t"><b>ربح المعرض · ${_clrEsc(l.name)}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · نصّ ربح البيعة إله</small><div class="szTrio szN"><span>البيع <b>${_szF(l.sale)}</b></span><span>سعر المعرض <b>${_szF(l.price)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='s')return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">🧾</span><div class="t"><b>بيع مباشر${l.name?' · '+_clrEsc(l.name):''}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · ${l.qty>1?l.qty+' × '+_szF(l.unit)+' · ':''}المتجر اشترى منك، فصار عليه</small>
@@ -30784,18 +30753,12 @@ function _catSplitOn(date){
 }
 const _isCatOrder=o=>!!o&&o.pageId===CAT_PAGE;
 // ═══ 🏬 ربح المعرض أثلاث (v2) ═══
-// ربح طلب المعرض = (سعر المعرض − التكلفة) × الكمية. التكلفة = مواد خام + شجر + أجرة ماكينة (التركيب انلغى).
-// سعر المعرض = سعر المنتج الخاص للمعرض (galleryPrice) إذا انكتب، وإلا سعر متجر الأساس (priceStoreId).
-// الربح: حصّة للمعرض (galleryPct، أوّل مرّة ثلث) والباقي بالنص على المتجرين.
+// ربح طلب المعرض = اللي دفعه الزبون (بلا التوصيل) − التكلفة. التكلفة = (مواد خام + شجر + أجرة ماكينة) × الكمية
+// (أجرة التركيب انلغت). الربح: حصّة للمعرض (galleryPct، أوّل مرّة ثلث) والباقي بالنص على المتجرين.
 // من تاريخ thirdsFrom وطالع بس — السجلّات القديمة (v1، نص بنص) بتضل زي ما هي.
 const _GAL_PCT0=100/3;
 function _galPct(c){const r=(c||{}).galleryPct;if(r==null||r==='')return _GAL_PCT0;const v=Number(r);return isFinite(v)&&v>=0&&v<=100?v:_GAL_PCT0;}
 function _galPctTxt(p){return Math.abs(p-_GAL_PCT0)<0.01?'ثلث':(Math.round(p*100)/100)+'٪';}
-function _galleryPrice(prod,priceStoreId){
-  const g=Number(prod&&prod.galleryPrice);if(g>0)return g;
-  const sid=priceStoreId||(_catSplit||{}).priceStoreId;
-  return prod&&prod.storePrices&&sid?Number(prod.storePrices[sid])||0:0;
-}
 function _galleryCost(prod){
   return prod?Math.round(((Number(prod.rawMaterialCost)||0)+(Number(prod.treeCost)||0)+(Number(prod.machineWorkerWage)||0))*1000)/1000:0;
 }
@@ -30807,33 +30770,30 @@ function _catSplitCalc(o,prev){
 }
 function _catSplitCalc2(o,prev){
   const c=_catSplit||{};
-  const priceStoreId=(prev&&prev.priceStoreId)||c.priceStoreId,stores=(prev&&Array.isArray(prev.stores)&&prev.stores.length===2)?prev.stores:c.shareStores;
+  const stores=(prev&&Array.isArray(prev.stores)&&prev.stores.length===2)?prev.stores:c.shareStores;
   const pct=(prev&&prev.galleryPct!=null)?Number(prev.galleryPct):_galPct(c);
-  // السعر والتكلفة بينحفظوا أوّل مرّة: تغييرهم بعدين ما بيغيّر طلب انحسب
-  const units=Object.assign({},(prev&&prev.units)||{}),costs=Object.assign({},(prev&&prev.costs)||{});
-  const missing=[],noCost=[],items=[];let price=0,cost=0;
+  // التكلفة بتنحفظ أوّل مرّة: تغييرها بعدين ما بيغيّر طلب انحسب
+  const costs=Object.assign({},(prev&&prev.costs)||{});
+  const noCost=[],items=[];let cost=0;
   (o.products||[]).forEach((p,pi)=>{
     const prod=_prodById(p.id)||(_opProductsList||[]).find(x=>x.name===p.name);
     const q=typeof _remQty==='function'?_remQty(o,pi):(Number(p.qty)||1);
     if(!(q>0))return;
     const n=q*(prod?_poUnits(prod,p):1);
     const key=p.id||p.name||String(pi);
-    let u=Number(units[key]);
-    if(!(u>0)){u=_galleryPrice(prod,priceStoreId);if(u>0)units[key]=u;}
     let k=Number(costs[key]);
     if(!(k>0)){k=_galleryCost(prod);if(k>0)costs[key]=k;}
-    if(!(u>0)){missing.push(p.name||'منتج');return;}
     if(!(k>0)){noCost.push(p.name||'منتج');return;}
-    price+=u*n;cost+=k*n;items.push({name:p.name||'',qty:n,unit:u,cost:k});
+    cost+=k*n;items.push({name:p.name||'',qty:n,cost:k});
   });
-  const cash=Math.max(0,(o.netPrice!=null?o.netPrice:(o.totalPrice||0))-(o.deliveryFee||0));
-  price=Math.round(price*100)/100;cost=Math.round(cost*100)/100;
-  const bad=missing.length||noCost.length;
-  const profit=bad?0:Math.max(0,Math.round((price-cost)*100)/100);
+  const cash=Math.round(Math.max(0,(o.netPrice!=null?o.netPrice:(o.totalPrice||0))-(o.deliveryFee||0))*100)/100;
+  cost=Math.round(cost*100)/100;
+  const bad=noCost.length>0;
+  const profit=bad?0:Math.max(0,Math.round((cash-cost)*100)/100);
   const gal=Math.round(profit*pct)/100;
   const rest=Math.round((profit-gal)*100)/100,half=Math.round(rest/2*100)/100;
   return {orderId:o.id,orderNum:String(o.orderNum||o.id.slice(-5).toUpperCase()),date:o.deliveredDate||o.date||jordanDateStr(),status:o.status,
-    cash:Math.round(cash*100)/100,price,cost,profit,priceStoreId,stores,units,costs,items,missing:[...missing,...noCost],noCost,
+    cash,price:cash,cost,profit,stores,costs,items,missing:noCost,noCost,
     galleryPct:pct,galleryShare:bad?0:gal,
     shares:bad?{}:{[stores[0]]:half,[stores[1]]:Math.round((rest-half)*100)/100},v:2};
 }
@@ -30913,15 +30873,15 @@ async function openCatalogSplitSettings(){
     q.docs.forEach(d=>{const x=d.data();if((x.missing||[]).length)miss++;if(x.v===2){galSum+=Number(x.galleryShare)||0;galN++;}});}}catch(e){}
   galSum=Math.round(galSum*100)/100;
   _szOpen('szCatS',`<div class="szTop"><h2>${CAT_PAGE_NAME}</h2><button class="szX" onclick="_szClose('szCatS')" aria-label="إغلاق">✕</button></div>
-    <div class="szCard"><div class="szL" style="line-height:1.9">ربح كل طلب معرض = (سعر المعرض − التكلفة) × الكمية. التكلفة = مواد خام + شجر + أجرة ماكينة.<br>من الربح: حصّة للمعرض، والباقي بالنص على المتجرين، وبتنزل حصّة كل متجر بكشفه.<br>مثال: تكلفة ١٫٢٥ وسعر المعرض ٢ ⇐ ربح ٠٫٧٥ ⇐ ٠٫٢٥ للمعرض و٠٫٢٥ لكل متجر.</div></div>
+    <div class="szCard"><div class="szL" style="line-height:1.9">ربح كل طلب معرض = اللي دفعه الزبون (بلا التوصيل) − التكلفة. التكلفة = مواد خام + شجر + أجرة ماكينة.<br>من الربح: حصّة للمعرض، والباقي بالنص على المتجرين، وبتنزل حصّة كل متجر بكشفه.<br>مثال: تكلفة ١٫٢٥ والزبون دفع ٢٫٥٠ ⇐ ربح ١٫٢٥ ⇐ ثلثه للمعرض وثلث لكل متجر.</div></div>
     ${galN?`<div class="szCard"><b>🏬 حصّة المعرض لحد هلّق</b><div class="szL" style="font-size:1rem;color:#8FD9B6"><b class="szN">${_szF(galSum)}</b> من ${galN} طلب</div></div>`:''}
-    <div class="szCard"><b>سعر المعرض التلقائي = سعر متجر</b>${sel('csPrice',c.priceStoreId||'')}
-      <div class="szL">المنتج اللي إله «سعر المعرض» خاص بشاشة المنتج بياخده، والباقي بياخدوا سعر هالمتجر لحالهم.</div>
-      ${miss?`<div class="szL" style="color:#E3A797">⚠️ ${miss} طلب فيه منتج بلا سعر أو بلا تكلفة — ما انقسم ربحه. حطّ السعر أو التكلفة بشاشة المنتج.</div>`:''}</div>
+    ${miss?`<div class="szCard"><div class="szL" style="color:#E3A797">⚠️ ${miss} طلب فيه منتج بلا تكلفة (أو بلا سعر بالحساب القديم) — ما انقسم ربحه. حطّ التكلفة بشاشة المنتج.</div></div>`:''}
     <div class="szCard"><b>حصّة المعرض من الربح (٪)</b><input id="csGal" type="number" min="0" max="100" step="0.01" inputmode="decimal" style="${inp}" value="${pctShow}">
       <div class="szL">33.33 = ثلث. الباقي بينقسم بالنص على المتجرين.</div></div>
     <div class="szCard"><b>الباقي بيتقسم بالنص على</b>${sel('csA',sh[0]||'')}${sel('csB',sh[1]||'')}</div>
     <div class="szCard"><b>الحساب الجديد (حصّة للمعرض) من تاريخ</b><input id="csThirds" type="date" style="${inp}" value="${_clrEsc(c.thirdsFrom||jordanDateStr())}"><div class="szL">الطلبات قبل هالتاريخ بتضل على الحساب القديم (نص بنص).</div></div>
+    <div class="szCard"><b>الحساب القديم (نص بنص): سعر الأساس = سعر متجر</b>${sel('csPrice',c.priceStoreId||'')}
+      <div class="szL">بس للطلبات قبل تاريخ الحساب الجديد.</div></div>
     <div class="szCard"><b>تقسيم الربح شغّال من تاريخ</b><input id="csFrom" type="date" style="${inp}" value="${_clrEsc(c.from||jordanDateStr())}"><div class="szL">الطلبات قبل هالتاريخ ما إلها تقسيم أصلاً.</div></div>
     <button class="szBtn szMint" onclick="_catSplitSave()">💾 احفظ</button>
     ${c.priceStoreId?`<button class="szBtn szGhost" onclick="_catSplitOff()">إيقاف تقسيم ربح المعرض</button>`:''}`);
