@@ -7421,7 +7421,7 @@ function bcPrint(){
   });
   if(!items.length){toast('⚠️ ما في ولا باركود لهذا المنتج');return;}
   const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  const html=`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>ملصقات — ${esc(p.name)}</title>
+  const html=`<!DOCTYPE html><html dir="ltr"><head><meta charset="UTF-8"><title>ملصقات — ${esc(p.name)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
 <style>*{margin:0;padding:0;box-sizing:border-box;}
 body{font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;padding:14px;direction:rtl;}
@@ -7432,7 +7432,7 @@ h1{font-size:1rem;margin-bottom:10px;color:#22211F;}
 .n{font-size:0.72rem;font-weight:900;margin-top:4px;line-height:1.3;}
 .s{font-size:0.66rem;color:#3A3833;}
 .c{font-size:0.58rem;color:#66625B;font-family:monospace;direction:ltr;word-break:break-all;margin-top:2px;}
-@media print{body{padding:6px;}h1{display:none;}}</style></head><body>
+@media print{body{padding:6px;}h1{display:none;}}</style></head><body dir="rtl">
 <h1>🏷️ ملصقات — ${esc(p.name)} (${items.length})</h1>
 <div class="g">${items.map(it=>`<div class="l">
   <img src="https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(it.c)}&size=200x200&margin=4" alt="">
@@ -11991,11 +11991,11 @@ async function printSelectedOrders(){
       </table>
     </div>`;
   }).join('');
-  pw.document.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>طباعة ${orders.length} طلب</title>
+  pw.document.write(`<!DOCTYPE html><html dir="ltr"><head><meta charset="UTF-8"><title>طباعة ${orders.length} طلب</title>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <style>body{font-family:IBM Plex Sans Arabic,'Tajawal',Arial,sans-serif;padding:16px;max-width:680px;margin:0 auto;direction:rtl;}
   .no-print{text-align:center;margin-bottom:16px;}@media print{.no-print{display:none;}}</style></head>
-  <body>
+  <body dir="rtl">
   <div class="no-print"><button onclick="window.print()" style="padding:10px 28px;background:#22211F;color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer;">🖨️ طباعة ${orders.length} طلب</button></div>
   ${rows}</body></html>`);
   pw.document.close();
@@ -12041,6 +12041,8 @@ function _pwWait(pw,msg){
   }catch(e){}
 }
 
+// 🖨️ مستندات الطباعة: <html dir="ltr"> و<body dir="rtl"> — لما الطباعة تتصغّر بكروم («تغيير الحجم: مخصص 90%»)
+// والجذر RTL، كروم بيقصّ طرف الصفحة الشمال (رقم الطلب وأوّل رقم الهاتف كانوا يروحوا). جذر LTR بيصغّر الصفحة كاملة.
 // بناء وطباعة ليبلات مجموعة طلبات — تستدعيها الطباعة المجمّعة
 // وطباعة الطلب المفرد معاً، فيبقى الشكل واحداً في الحالتين.
 async function _printOrderLabels(orders){
@@ -12131,7 +12133,7 @@ async function _printOrderLabels(orders){
       </div>
     </div>`).join('');
   pw.document.open(); // استبدال صفحة الانتظار
-  pw.document.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8">
+  pw.document.write(`<!DOCTYPE html><html dir="ltr"><head><meta charset="UTF-8">
 <title>ليبلات ${labels.length} — ${orders.length} طلب</title>
 <style>
 @page{size:auto;margin:0;}
@@ -12167,7 +12169,7 @@ body{background:#fff;font-family:Arial,sans-serif;}
 .no-print{text-align:center;padding:12px;background:#F7F3EE;border-bottom:1px solid #E2DACF;}
 @media screen{.label-wrap{height:auto;min-height:44vw;margin-bottom:6mm;}}
 @media print{.no-print{display:none!important;}}
-</style></head><body>
+</style></head><body dir="rtl">
 <div class="no-print"><button onclick="window.print()" style="padding:10px 28px;background:#6B5B95;color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer;">🏷️ طباعة ${labels.length} ليبل (${orders.length} طلب)</button></div>
 ${labelsHtml}
 </body></html>`);
@@ -12912,7 +12914,7 @@ async function printOrderReceipt(ids){
 </section>`;};
   const body=orders.map(one).join('<div class="cut">- - - - - - - - - - - - - - - - - - - -</div>');
   pw.document.open();
-  pw.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>إيصال ${orders.length>1?orders.length+' طلبات':E(orders[0].orderNum||'')}</title>
+  pw.document.write(`<!DOCTYPE html><html dir="ltr" lang="ar"><head><meta charset="UTF-8"><title>إيصال ${orders.length>1?orders.length+' طلبات':E(orders[0].orderNum||'')}</title>
 <style>
 @page{size:80mm 200mm;margin:0}
 *{margin:0;padding:0;box-sizing:border-box}
@@ -12951,7 +12953,7 @@ table.it{width:100%;border-collapse:collapse}
 .np small{display:block;margin-top:6px;font-size:11px;color:#66625B;font-weight:400}
 @media screen{body{background:#eee}#all{background:#fff;margin:12px auto;box-shadow:0 2px 10px rgba(0,0,0,.15)}}
 @media print{.np{display:none!important}}
-</style></head><body>
+</style></head><body dir="rtl">
 <div class="np"><button onclick="window.print()">🧾 اطبع ${orders.length>1?orders.length+' إيصالات':'الإيصال'} (8 سم)</button><small>بنافذة الطباعة: اختار الطابعة الحرارية · الهوامش «بلا» · بلا رأس وتذييل</small></div>
 <div id="all">${body}</div>
 <script>
@@ -12999,7 +13001,7 @@ function printEmpOrder(orderId,withPhoto){
     // الخط يُحمَّل بلا حجب: رابط stylesheet عادي يمنع اكتمال تحميل المستند إن
     // تعذّر الوصول للخطوط، ومعاينة الطباعة تنتظر الاكتمال فتعلق. مع preload
     // يكتمل المستند فوراً ويُطبع بخط Arial إن لم يصل Tajawal.
-    pw.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>فاتورة #${o.id.slice(-6).toUpperCase()}</title>
+    pw.document.write(`<!DOCTYPE html><html dir="ltr" lang="ar"><head><meta charset="UTF-8"><title>فاتورة #${o.id.slice(-6).toUpperCase()}</title>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <style>
 body{font-family:IBM Plex Sans Arabic,'Tajawal',Arial,sans-serif;padding:24px;max-width:520px;margin:0 auto;color:#22211F;direction:rtl;}
@@ -13015,7 +13017,7 @@ body{font-family:IBM Plex Sans Arabic,'Tajawal',Arial,sans-serif;padding:24px;ma
 .badge{display:inline-block;padding:3px 12px;border-radius:20px;font-size:0.8rem;font-weight:700;}
 .foot{text-align:center;margin-top:20px;font-size:0.72rem;color:#9C968D;border-top:1px solid #E2DACF;padding-top:12px;}
 @media print{.no-print{display:none;}}
-</style></head><body>
+</style></head><body dir="rtl">
 <div class="hd"><div class="hd-title">روزميري</div><div class="hd-sub">فاتورة طلب &nbsp;·&nbsp; ${jordanDisplayDate()}</div></div>
 <div class="row"><span class="lbl">رقم الطلب</span><span class="val">${o.orderNum||('#'+o.id.slice(-6).toUpperCase())}</span></div>
 <div class="row"><span class="lbl">الصفحة</span><span class="val">${o.pageName}</span></div>
