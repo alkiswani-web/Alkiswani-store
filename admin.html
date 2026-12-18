@@ -27,7 +27,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-<script defer src="app.js?v492"></script>
+<script defer src="app.js?v493"></script>
 
 <!-- الخطوط لا تحجب الرسم: تُحمَّل كـprint ثم تُفعَّل عند الجهوز.
      كان وسم stylesheet عادياً يمنع أول رسم حتى تعود رحلة شبكة خارجية. -->
@@ -2903,10 +2903,6 @@ input,select,textarea{min-width:0;}
               <label>⚙️ أجرة عامل الماكينة</label>
               <input type="number" id="opp_machine" min="0" step="0.5" placeholder="0.00">
             </div>
-            <div class="fg">
-              <label>🔧 أجرة عامل التركيب</label>
-              <input type="number" id="opp_assembly" min="0" step="0.5" placeholder="0.00">
-            </div>
           </div>
           <!-- Per-store prices -->
           <div id="opp_store_prices_section" style="margin-bottom:10px;"></div>
@@ -3161,7 +3157,6 @@ input,select,textarea{min-width:0;}
               <span>🧱 مواد: <strong id="opsale_info_raw" style="color:#7A5A1E;">0</strong></span>
               <span>🌳 شجر: <strong id="opsale_info_tree" style="color:#2F6B45;">0</strong></span>
               <span>⚙️ ماكينة: <strong id="opsale_info_machine" style="color:#3F5F7A;">0</strong></span>
-              <span>🔧 تركيب: <strong id="opsale_info_assembly" style="color:#6B5B95;">0</strong></span>
               <span>💵 ربح متوقع: <strong id="opsale_info_profit" style="color:#2F6B45;">—</strong></span>
             </div>
           </div>

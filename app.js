@@ -5768,7 +5768,7 @@ function _posStores(){return (_opStoresList||[]).filter(x=>x&&x.name&&!x.archive
 
 function _posProdCost(p){
   return (Number(p&&p.rawMaterialCost)||0)+(Number(p&&p.treeCost)||0)
-        +(Number(p&&p.machineWorkerWage)||0)+(Number(p&&p.assemblyWorkerWage)||0);
+        +(Number(p&&p.machineWorkerWage)||0);   // أجرة التركيب انلغت (المخزّن القديم ما انمسح)
 }
 function _posTotals(){
   let sell=0,cost=0,disc=0;
@@ -6061,7 +6061,7 @@ function _posEnsure(id){
   const price=_posPriceFor(p);
   it={id,name:p.name||'',qty:0,price,list:price,
     raw:Number(p.rawMaterialCost)||0,tree:Number(p.treeCost)||0,
-    machine:Number(p.machineWorkerWage)||0,assembly:Number(p.assemblyWorkerWage)||0,
+    machine:Number(p.machineWorkerWage)||0,assembly:0,
     cost:_posProdCost(p),colorNumbers:[]};
   _posCart.push(it);
   return it;
@@ -7525,7 +7525,7 @@ function _recalcPriceFor(sale,prod){
   if(sp) return sp;
   if(!prod) return null;                       // ما لقينا المنتج — ما منخمّن
   return (Number(prod.rawMaterialCost)||0)+(Number(prod.treeCost)||0)
-        +(Number(prod.machineWorkerWage)||0)+(Number(prod.assemblyWorkerWage)||0);
+        +(Number(prod.machineWorkerWage)||0);
 }
 async function recalcStoreCosts(){
   try{
@@ -7609,7 +7609,7 @@ window.srToday=srToday; window.srAllToday=srAllToday;
 let _spStoreId='',_spSrcId='',_spOver=false,_spQ='';
 function _spCost(p){
   return (Number(p.rawMaterialCost)||0)+(Number(p.treeCost)||0)
-       + (Number(p.machineWorkerWage)||0)+(Number(p.assemblyWorkerWage)||0);
+       + (Number(p.machineWorkerWage)||0);
 }
 async function openStorePrices(storeId){
   if(!_opProductsList.length) await loadOpProducts(true);
@@ -9689,7 +9689,7 @@ async function empCatFill(id){
   if(_cat&&sel&&![...sel.options].some(o=>o.value===CAT_PAGE))sel.insertAdjacentHTML('beforeend',`<option value="${CAT_PAGE}">${CAT_PAGE_NAME}</option>`);
   const gp=_cat?{id:CAT_PAGE,why:'cat'}:await _catGuessPage(r,_empPagesCache);
   if(sel&&gp){_empPickPage(gp.id);
-    if(gp.why==='cat')setTimeout(()=>toast('🛒 طلب كتالوج — ربحه بينقسم بالنص على متجرين'),1200);
+    if(gp.why==='cat')setTimeout(()=>toast(_catThirdsOn()?'🏬 طلب معرض — '+_galPctTxt(_galPct(_catSplit))+' الربح للمعرض والباقي بالنص':'🛒 طلب كتالوج — ربحه بينقسم بالنص على متجرين'),1200);
     if(gp.why==='last')setTimeout(()=>toast('📄 المتجر: '+(((_empPagesCache||[]).find(p=>p.id===gp.id)||{}).name||'')+' — من آخر طلب للزبون، غيّريه إذا لازم'),1200);}
   else if(sel&&!sel.value&&_empCurrentUser.defaultPage){
     const m=(_empPagesCache||[]).find(p=>p.id===_empCurrentUser.defaultPage||p.name===_empCurrentUser.defaultPage);
@@ -10155,7 +10155,7 @@ function _fillEmpDlvProdOptions(storeId){
   prodSel.innerHTML='<option value="">— المنتج —</option>'+
     _empDlvProductsList.map(p=>{
       const price=storeId&&p.storePrices?.[storeId]?p.storePrices[storeId]:(p.defaultSellPrice||0);
-      return `<option value="${p.id}" data-name="${p.name}" data-price="${price}" data-raw="${p.rawMaterialCost||0}" data-tree="${p.treeCost||0}" data-machine="${p.machineWorkerWage||0}" data-assembly="${p.assemblyWorkerWage||0}">${p.name} — ${parseFloat(price).toFixed(2)} د.أ</option>`;
+      return `<option value="${p.id}" data-name="${p.name}" data-price="${price}" data-raw="${p.rawMaterialCost||0}" data-tree="${p.treeCost||0}" data-machine="${p.machineWorkerWage||0}" data-assembly="0">${p.name} — ${parseFloat(price).toFixed(2)} د.أ</option>`;
     }).join('');
   const info=document.getElementById('empDlv_price_info');
   if(info)info.textContent='';
@@ -11314,8 +11314,9 @@ function _catMemo(o){
   if(!_isCatOrder(o)||!_qtySee())return '';
   const st=Array.isArray((_catSplit||{}).shareStores)?_catSplit.shareStores:[];
   const nm=id=>(((_opAllStoresList&&_opAllStoresList.length?_opAllStoresList:_opStoresList)||[]).find(s=>s.id===id)||{}).name||'';
-  const names=st.map(nm).filter(Boolean);
-  return `<div class="oc-memo cat">🛒 طلب كتالوج — ربحه بينقسم بالنص${names.length===2?': '+_roEsc(names[0])+' و'+_roEsc(names[1]):' على متجرين'}</div>`;
+  const names=st.map(nm).filter(Boolean),two=names.length===2?_roEsc(names[0])+' و'+_roEsc(names[1]):'المتجرين';
+  if(_catThirdsOn(o.deliveredDate||o.date))return `<div class="oc-memo cat">🏬 طلب معرض — ${_galPctTxt(_galPct(_catSplit))} الربح للمعرض، والباقي بالنص: ${two}</div>`;
+  return `<div class="oc-memo cat">🛒 طلب كتالوج — ربحه بينقسم بالنص${names.length===2?': '+two:' على متجرين'}</div>`;
 }
 // المخزون اتغيّر (وارد، جرد، بيع): منحدّث الشريط والكروت مكانها بلا ما نعيد رسم القائمة
 function _shortLive(){
@@ -12367,7 +12368,7 @@ async function syncOrderToAccounting(orderId,orderData,dateOverride,silent,sessi
       // بحث بالـ ID أولاً، فإذا ما لاقى يبحث بالاسم (للطلبات القديمة)
       const opProd=_opProductsList.find(p=>p.id===product.id)||_opProductsList.find(p=>p.name===product.name);
       const storePrice=opProd?.storePrices?.[store.id]||0;
-      const totalCost=opProd?((opProd.rawMaterialCost||0)+(opProd.treeCost||0)+(opProd.machineWorkerWage||0)+(opProd.assemblyWorkerWage||0)):0;
+      const totalCost=opProd?((opProd.rawMaterialCost||0)+(opProd.treeCost||0)+(opProd.machineWorkerWage||0)):0;
       // المستحق = السعر الرسمي (سعر المتجر أو التكلفة). soldPrice = السعر الفعلي يلي انباع فيه للزبون
       // الطلب الذي يُخرجه مشغل الشجر طلبٌ عادي في كل شيء — سعرُ متجره وتكلفة
       // شجره كما هي. الفرق الوحيد أنّ الكاش قبضه هو لا مندوبي، فيُسجَّل ما
@@ -12405,7 +12406,7 @@ async function syncOrderToAccounting(orderId,orderData,dateOverride,silent,sessi
         rawMaterialCost:opProd?(opProd.rawMaterialCost||0):0,
         treeCost:opProd?(opProd.treeCost||0):0,
         machineWorkerWage:opProd?(opProd.machineWorkerWage||0):0,
-        assemblyWorkerWage:opProd?(opProd.assemblyWorkerWage||0):0,
+        assemblyWorkerWage:0,
         fulfilledBy:_treeMade?'tree':(_isStoreFulfilled(orderData)?'store':'me'),
         treeCollected:_treeCollected,
         notes:orderData.notes||'',
@@ -12802,7 +12803,7 @@ async function addPageRefundEntry(orderId, orderData, reason, itemsOverride){
     let totalCost=0;
     const items=products.map(p=>{
       const op=_opProductsList.find(x=>x.id===p.id)||_opProductsList.find(x=>x.name===p.name);
-      const unitCost=op?((op.rawMaterialCost||0)+(op.treeCost||0)+(op.machineWorkerWage||0)+(op.assemblyWorkerWage||0)):0;
+      const unitCost=op?((op.rawMaterialCost||0)+(op.treeCost||0)+(op.machineWorkerWage||0)):0;
       const qty=p.qty||1;
       totalCost+=unitCost*qty;
       // نحفظ الشجر والمواد الخام منفصلين ليُخصما من المستهلك لاحقاً
@@ -13244,7 +13245,7 @@ async function loadDaySheet(){
     function _storeForPage(pageId){return _opStoresList.find(s=>s.pageId===pageId)||null;}
     function _prodCost(name){
       const op=_opProductsList.find(p=>p.name===name);
-      return op?((op.rawMaterialCost||0)+(op.treeCost||0)+(op.machineWorkerWage||0)+(op.assemblyWorkerWage||0)):0;
+      return op?((op.rawMaterialCost||0)+(op.treeCost||0)+(op.machineWorkerWage||0)):0;
     }
     const noStoreKey='__no_store__';
     const storeMap={};
@@ -13344,7 +13345,7 @@ function _renderDaySheet(orders,refunds,date,dayExpenses){
 
   function _prodCost(name){
     const op=_opProductsList.find(p=>p.name===name);
-    return op?((op.rawMaterialCost||0)+(op.treeCost||0)+(op.machineWorkerWage||0)+(op.assemblyWorkerWage||0)):0;
+    return op?((op.rawMaterialCost||0)+(op.treeCost||0)+(op.machineWorkerWage||0)):0;
   }
   function _storeForPage(pageId){
     return _opStoresList.find(s=>s.pageId===pageId)||null;
@@ -15222,7 +15223,7 @@ function _fillDlvProdOptions(storeId){
     _opProductsList.map(p=>{
       const storePrices=p.storePrices||{};
       const price=storeId&&storePrices[storeId]?storePrices[storeId]:(p.defaultSellPrice||0);
-      return `<option value="${p.id}" data-name="${p.name}" data-price="${price}" data-raw="${p.rawMaterialCost||0}" data-tree="${p.treeCost||0}" data-machine="${p.machineWorkerWage||0}" data-assembly="${p.assemblyWorkerWage||0}">${p.name} — ${price.toFixed(2)} د.أ</option>`;
+      return `<option value="${p.id}" data-name="${p.name}" data-price="${price}" data-raw="${p.rawMaterialCost||0}" data-tree="${p.treeCost||0}" data-machine="${p.machineWorkerWage||0}" data-assembly="0">${p.name} — ${price.toFixed(2)} د.أ</option>`;
     }).join('');
   const info=document.getElementById('dlv_price_info');
   if(info) info.textContent='';
@@ -15950,10 +15951,6 @@ function renderOpProductsList(){
           <div style="color:#3F5F7A;margin-bottom:2px;">⚙️ ماكينة</div>
           <div style="font-weight:800;color:#3F5F7A;">${(p.machineWorkerWage||0).toFixed(2)}</div>
         </div>
-        <div style="background:#F4F2F8;border-radius:7px;padding:7px;text-align:center;">
-          <div style="color:#6B5B95;margin-bottom:2px;">🔧 تركيب</div>
-          <div style="font-weight:800;color:#6B5B95;">${(p.assemblyWorkerWage||0).toFixed(2)}</div>
-        </div>
         <div style="background:#EEF5EF;border-radius:7px;padding:7px;text-align:center;">
           <div style="color:#2F6B45;margin-bottom:2px;">💰 سعر المنتج</div>
           <div style="font-weight:800;color:#2F6B45;">${Number(p.oldPrice)>(Number(p.sellPrice)||0)&&Number(p.sellPrice)>0?`<s style="font-weight:600;color:#9A938A;font-size:0.85em;">${Number(p.oldPrice).toFixed(2)}</s> `:''}${(p.sellPrice||0).toFixed(2)}</div>
@@ -15984,16 +15981,37 @@ function renderStorePricesForm(){
   if(!sec) return;
   if(!_opStoresList.length){sec.innerHTML='';return;}
   sec.innerHTML=`
+    <div style="margin-bottom:10px;background:#EEF5EF;border:1px solid #B8D4BF;border-radius:8px;padding:8px 10px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div style="flex:1;font-size:0.82rem;font-weight:700;color:#2F6B45;">🏬 سعر المعرض</div>
+        <input type="number" id="opp_gallery" min="0" step="0.05" inputmode="decimal" placeholder="تلقائي" oninput="_oppGalHint()"
+          style="width:90px;padding:4px 6px;border:1.5px solid #B8D4BF;border-radius:6px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;background:#fff;color:var(--text-dark);text-align:center;">
+      </div>
+      <div id="opp_gallery_hint" style="font-size:0.7rem;color:var(--text-mid);margin-top:4px;line-height:1.7;">فاضي = بياخد سعر متجر الأساس لحاله. اكتبه بس إذا بدك للمعرض سعر غير.</div>
+    </div>
     <div style="margin-bottom:6px;font-size:0.82rem;font-weight:700;color:var(--text-mid);">🏪 سعر البيع لكل متجر (اختياري)</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
       ${_opStoresList.map(s=>`
         <div style="display:flex;align-items:center;gap:6px;background:#F7F3EE;border:1px solid var(--border);border-radius:8px;padding:6px 8px;">
           <div style="flex:1;font-size:0.8rem;font-weight:600;color:var(--text-dark);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${s.name.replace(/"/g,'&quot;')}">${s.name}</div>
-          <input type="number" id="opp_sp_${s.id}" min="0" step="0.5" placeholder="—"
+          <input type="number" id="opp_sp_${s.id}" min="0" step="0.5" placeholder="—" oninput="_oppGalHint()"
             style="width:68px;padding:4px 6px;border:1.5px solid var(--border);border-radius:6px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.82rem;background:var(--card-bg);color:var(--text-dark);text-align:center;">
         </div>`).join('')}
     </div>`;
+  _loadCatSplit().then(()=>_oppGalHint()).catch(()=>{});
 }
+// 🏬 تلميح سعر المعرض: فاضي ⇐ سعر متجر الأساس (المختار بإعدادات المعرض) — منبيّن الرقم اللي رح ينحسب
+function _oppGalHint(){
+  const h=document.getElementById('opp_gallery_hint'),inp=document.getElementById('opp_gallery');if(!h||!inp)return;
+  const sid=(_catSplit||{}).priceStoreId,st=(_opStoresList||[]).find(s=>s.id===sid);
+  const own=Number(inp.value);
+  if(own>0){h.textContent='سعر خاص للمعرض: '+own.toFixed(2)+' د.أ — فضّيه يرجع تلقائي.';return;}
+  if(!st){h.textContent='فاضي = سعر متجر الأساس (بتختاره من إعدادات المعرض). اكتبه بس إذا بدك سعر غير.';return;}
+  const v=Number((document.getElementById('opp_sp_'+sid)||{}).value);
+  inp.placeholder=v>0?v.toFixed(2):'تلقائي';
+  h.textContent='فاضي = سعر «'+st.name+'»'+(v>0?' ('+v.toFixed(2)+' د.أ)':' (لسا ما إله سعر)')+'. اكتبه بس إذا بدك للمعرض سعر غير.';
+}
+window._oppGalHint=_oppGalHint;
 
 // 📦 خانة الكمية بتختفي لما المنتج إله ألوان أو قياسات (كميته لكل لون)
 let _oppStock0='',_oppOwnQty0={};
@@ -16022,7 +16040,7 @@ async function editOpProduct(id){
   document.getElementById('opp_raw').value=p.rawMaterialCost||'';
   document.getElementById('opp_tree').value=p.treeCost||'';
   document.getElementById('opp_machine').value=p.machineWorkerWage||'';
-  document.getElementById('opp_assembly').value=p.assemblyWorkerWage||'';
+  {const g=document.getElementById('opp_gallery');if(g)g.value=Number(p.galleryPrice)>0?p.galleryPrice:'';}
   _oppCurrentImageUrl=p.imageDataUrl||'';
   _renderOppImgPreview();
   // Fill per-store prices
@@ -16066,6 +16084,7 @@ async function editOpProduct(id){
   _oppStock0=typeof p.stockQty==='number'&&isFinite(p.stockQty)?String(p.stockQty):'';
   const stEl=document.getElementById('opp_stock');if(stEl)stEl.value=_oppStock0;
   _oppStockVis();
+  _oppGalHint();
   document.getElementById('opp_form_title').textContent='✏️ تعديل المنتج';
   document.getElementById('opp_save_btn').textContent='💾 حفظ التعديلات';
   document.getElementById('opp_cancel_btn').style.display='block';
@@ -16076,13 +16095,14 @@ async function editOpProduct(id){
 function cancelEditProduct(){
   _editingProductId=null;_oppOwnQty0={};
   _oppOwnQty={};_oppCnKind='color';_oppSizeLbl={};
-  ['opp_name','opp_raw','opp_tree','opp_machine','opp_assembly','opp_sell','opp_old'].forEach(id=>{
+  ['opp_name','opp_raw','opp_tree','opp_machine','opp_gallery','opp_sell','opp_old'].forEach(id=>{
     const el=document.getElementById(id);if(el) el.value='';
   });
   _oppOldHint();
   _opStoresList.forEach(s=>{
     const inp=document.getElementById(`opp_sp_${s.id}`);
     if(inp) inp.value='';
+    _oppGalHint();
   });
   _oppCurrentImageUrl='';
   _renderOppImgPreview();
@@ -16138,7 +16158,6 @@ async function saveOpProduct(){
   const raw=parseFloat(document.getElementById('opp_raw').value)||0;
   const tree=parseFloat(document.getElementById('opp_tree').value)||0;
   const machine=parseFloat(document.getElementById('opp_machine').value)||0;
-  const assembly=parseFloat(document.getElementById('opp_assembly').value)||0;
   const sell=parseFloat(document.getElementById('opp_sell').value)||0;
   if(!name){toast('⚠️ أدخل اسم المنتج');return;}
   // 🏷️ السعر القديم: فاضي = بلا عرض (وبينمسح لو كان)، وإلا لازم يكون أعلى من سعر البيع
@@ -16155,6 +16174,13 @@ async function saveOpProduct(){
     const v=inp?parseFloat(inp.value):NaN;
     if(!isNaN(v)&&v>0) storePrices[s.id]=v;
   });
+  // 🏬 سعر المعرض: فاضي = تلقائي (سعر متجر الأساس)، وبينمسح لو كان مكتوب
+  const _galRaw=String(document.getElementById('opp_gallery')?.value||'').trim();
+  let galleryPart={};
+  if(_galRaw===''){if(_editingProductId)galleryPart={galleryPrice:firebase.firestore.FieldValue.delete()};}
+  else{const gv=Number(_galRaw);
+    if(!isFinite(gv)||gv<=0){toast('⚠️ سعر المعرض لازم رقم أكبر من صفر — أو فضّيه');return;}
+    galleryPart={galleryPrice:Math.round(gv*100)/100};}
   try{
     const requiresWriting=document.getElementById('opp_requires_writing')?.checked||false;
     const isRawMaterial=document.getElementById('opp_is_raw_material')?.checked||false;
@@ -16204,7 +16230,7 @@ async function saveOpProduct(){
       await _commitMv(_b=>{
       _b.update(db.collection('operator_products').doc(_pid),{
         name,rawMaterialCost:raw,treeCost:tree,machineWorkerWage:machine,
-        assemblyWorkerWage:assembly,sellPrice:sell,storePrices,
+        sellPrice:sell,storePrices,...galleryPart,
         colors:_oppColors,requiresWriting,isRawMaterial,isTree,hasColorNumbers,colorNumbersCount:(_ownCount?_ownCount:colorNumbersCount),ownColorNumbers,...ownPart,colorCodes:(hasColorNumbers&&!ownColorNumbers)?_oppColorCodes:[],category,imageDataUrl:_oppCurrentImageUrl||'',priceOptions:_oppPriceOptions,
         cnKind,sizeLabels,hideInStore,...stockPart,...oldPart
       });
@@ -16222,7 +16248,7 @@ async function saveOpProduct(){
       await _commitMv(_nb=>{
       _nb.set(_nref,{
         name,rawMaterialCost:raw,treeCost:tree,machineWorkerWage:machine,
-        assemblyWorkerWage:assembly,sellPrice:sell,
+        sellPrice:sell,...galleryPart,
         storePrices,colors:_oppColors,requiresWriting,isRawMaterial,isTree,hasColorNumbers,colorNumbersCount:(_ownCount?_ownCount:colorNumbersCount),ownColorNumbers,ownColorQty,...(Object.keys(_cAt).length?{ownCountAt:_cAt}:{}),colorCodes:(hasColorNumbers&&!ownColorNumbers)?_oppColorCodes:[],category,imageDataUrl:_oppCurrentImageUrl||'',priceOptions:_oppPriceOptions,
         cnKind,sizeLabels,hideInStore,...stockPart,...oldPart,
         createdAt:firebase.firestore.FieldValue.serverTimestamp()
@@ -16571,7 +16597,7 @@ async function openStoreAccount(storeId,storeName,date){
   const sel=document.getElementById('opsa_prod_sel');
   if(sel){
     sel.innerHTML='<option value="">اختر منتج...</option>'+
-      _opProductsList.map(p=>`<option value="${p.id}" data-raw="${p.rawMaterialCost||0}" data-tree="${p.treeCost||0}" data-machine="${p.machineWorkerWage||0}" data-assembly="${p.assemblyWorkerWage||0}" data-sell="${p.sellPrice||0}">${p.name}</option>`).join('');
+      _opProductsList.map(p=>`<option value="${p.id}" data-raw="${p.rawMaterialCost||0}" data-tree="${p.treeCost||0}" data-machine="${p.machineWorkerWage||0}" data-assembly="0" data-sell="${p.sellPrice||0}">${p.name}</option>`).join('');
   }
   const dEl=document.getElementById('opsa_delivery');
   const wEl=document.getElementById('opsa_op_wage');
@@ -16761,9 +16787,9 @@ async function refreshStoreOrderCosts(){
   let updated=0;
   _currentStoreOrder.items=_currentStoreOrder.items.map(item=>{
     const prod=_opProductsList.find(p=>p.id===item.productId);
-    if(prod&&(prod.rawMaterialCost||prod.treeCost||prod.machineWorkerWage||prod.assemblyWorkerWage)){
+    if(prod&&(prod.rawMaterialCost||prod.treeCost||prod.machineWorkerWage)){
       updated++;
-      return{...item,rawMaterialCost:prod.rawMaterialCost||0,treeCost:prod.treeCost||0,machineWorkerWage:prod.machineWorkerWage||0,assemblyWorkerWage:prod.assemblyWorkerWage||0,sellPrice:prod.sellPrice||item.sellPrice||0};
+      return{...item,rawMaterialCost:prod.rawMaterialCost||0,treeCost:prod.treeCost||0,machineWorkerWage:prod.machineWorkerWage||0,assemblyWorkerWage:item.assemblyWorkerWage||0,sellPrice:prod.sellPrice||item.sellPrice||0};
     }
     return item;
   });
@@ -16881,10 +16907,10 @@ function initSalesTab(){
   const prSel=document.getElementById('opsale_prod_sel');
   if(prSel){
     prSel.innerHTML='<option value="">اختر المنتج...</option>'+
-      _opProductsList.map(p=>`<option value="${p.id}" data-raw="${p.rawMaterialCost||0}" data-tree="${p.treeCost||0}" data-machine="${p.machineWorkerWage||0}" data-assembly="${p.assemblyWorkerWage||0}" data-sell="${p.sellPrice||0}">${p.name}</option>`).join('');
+      _opProductsList.map(p=>`<option value="${p.id}" data-raw="${p.rawMaterialCost||0}" data-tree="${p.treeCost||0}" data-machine="${p.machineWorkerWage||0}" data-assembly="0" data-sell="${p.sellPrice||0}">${p.name}</option>`).join('');
     if(!_opProductsList.length) loadOpProducts().then(()=>{
       prSel.innerHTML='<option value="">اختر المنتج...</option>'+
-        _opProductsList.map(p=>`<option value="${p.id}" data-raw="${p.rawMaterialCost||0}" data-tree="${p.treeCost||0}" data-machine="${p.machineWorkerWage||0}" data-assembly="${p.assemblyWorkerWage||0}" data-sell="${p.sellPrice||0}">${p.name}</option>`).join('');
+        _opProductsList.map(p=>`<option value="${p.id}" data-raw="${p.rawMaterialCost||0}" data-tree="${p.treeCost||0}" data-machine="${p.machineWorkerWage||0}" data-assembly="0" data-sell="${p.sellPrice||0}">${p.name}</option>`).join('');
     });
   }
   loadTodaySales();
@@ -16953,7 +16979,7 @@ function updateSalePriceFromSelection(){
   const raw=prod.rawMaterialCost||0;
   const tree=prod.treeCost||0;
   const machine=prod.machineWorkerWage||0;
-  const assembly=prod.assemblyWorkerWage||0;
+  const assembly=0;   // أجرة التركيب انلغت
   // Use store-specific price if available, else fall back to product default
   const storeSpecific=stSel.value&&prod.storePrices&&prod.storePrices[stSel.value];
   const effectiveSell=storeSpecific?prod.storePrices[stSel.value]:(prod.sellPrice||0);
@@ -16990,14 +17016,13 @@ function _recalcSaleInfo(){
   const raw=prod.rawMaterialCost||0;
   const tree=prod.treeCost||0;
   const machine=prod.machineWorkerWage||0;
-  const assembly=prod.assemblyWorkerWage||0;
+  const assembly=0;   // أجرة التركيب انلغت
   const sell=parseFloat(sellInp.value)||0;
   infoBox.style.display='block';
   document.getElementById('opsale_info_raw').textContent=raw.toFixed(2)+' د.أ';
   const treeEl=document.getElementById('opsale_info_tree');
   if(treeEl) treeEl.textContent=tree.toFixed(2)+' د.أ';
   document.getElementById('opsale_info_machine').textContent=machine.toFixed(2)+' د.أ';
-  document.getElementById('opsale_info_assembly').textContent=assembly.toFixed(2)+' د.أ';
   const profit=sell-(raw+tree+machine+assembly);
   const pEl=document.getElementById('opsale_info_profit');
   pEl.textContent=profit.toFixed(2)+' د.أ';
@@ -17254,7 +17279,7 @@ function _acctItemCost(it){
   const prod=_opProductsList.find(p=>p.id===it.productId)||_opProductsList.find(p=>p.name===it.productName);
   if(prod){
     const sp=it.storeId&&prod.storePrices?.[it.storeId]||0;
-    const tc=(prod.rawMaterialCost||0)+(prod.treeCost||0)+(prod.machineWorkerWage||0)+(prod.assemblyWorkerWage||0);
+    const tc=(prod.rawMaterialCost||0)+(prod.treeCost||0)+(prod.machineWorkerWage||0);
     if(sp||tc) return sp||tc;
   }
   return(it.rawMaterialCost||0)+(it.treeCost||0)+(it.machineWorkerWage||0)+(it.assemblyWorkerWage||0);
@@ -26955,12 +26980,12 @@ async function migrateRawMaterialCosts(){
         const prod=_opProductsList.find(p=>p.id===s.productId)||_opProductsList.find(p=>p.name===s.productName);
         if(!prod) return;
         const storePrice=s.storeId&&prod.storePrices?.[s.storeId]||0;
-        const totalCost=(prod.rawMaterialCost||0)+(prod.treeCost||0)+(prod.machineWorkerWage||0)+(prod.assemblyWorkerWage||0);
+        const totalCost=(prod.rawMaterialCost||0)+(prod.treeCost||0)+(prod.machineWorkerWage||0)+(Number(s.assemblyWorkerWage)||0);
         const update={
           rawMaterialCost:prod.rawMaterialCost||0,
           treeCost:prod.treeCost||0,
           machineWorkerWage:prod.machineWorkerWage||0,
-          assemblyWorkerWage:prod.assemblyWorkerWage||0
+          assemblyWorkerWage:Number(s.assemblyWorkerWage)||0   // التركيب انلغى من المنتج: القديم بالسجلّ بيضل
         };
         if(s.fromOrderId){
           // سجل صفحة — سعر المتجر الصحيح (لا نستخدم سعر الزبون)
@@ -30172,7 +30197,7 @@ async function openStoreLedger(id){
       L.push({k:'w',d:w.date||'',v:-(Number(w.amount)||0),note:w.notes||''});});
     mine(rSnap).filter(r=>_srIn(id,r)).forEach(r=>{L.push({k:'r',d:r.date||'',v:-(Number(r.totalCost)||0),num:r.orderNum||''});});
     (cSnap.docs||[]).map(d=>({id:d.id,...d.data()})).filter(c=>c.shares&&(Number(c.shares[id])||0)>0.004&&_srIn(id,c)).forEach(c=>{
-      L.push({k:'cs',d:c.date||'',v:Number(c.shares[id])||0,num:c.orderNum||'',ord:c.orderId||c.id,cash:Number(c.cash)||0,price:Number(c.price)||0});});
+      L.push({k:'cs',d:c.date||'',v:Number(c.shares[id])||0,num:c.orderNum||'',ord:c.orderId||c.id,cash:Number(c.cash)||0,price:Number(c.price)||0,v2:c.v===2,cost:Number(c.cost)||0,gal:Number(c.galleryShare)||0});});
   }catch(e){_szOpen('szLed',`<div class="szTop"><h2>${_clrEsc(st.name)}</h2><button class="szX" onclick="_szClose('szLed')">✕</button></div><div class="szCard">❌ ما قدرنا نحمّل الكشف — ${_clrEsc(e.message||'')}</div>`);return;}
   // 📦 «تكلفة طلب» لحالها = سعر القطعة انسجّل بس طلبها مش بين طلبات الكشف. منجيب الطلب نفسه
   // (رقمه وحالته هلّق) عشان يبيّن ليش: عالق/مؤجّل/رجع لورا، صار لمتجر تاني، برّا الفترة، أو انحذف
@@ -30199,6 +30224,7 @@ async function openStoreLedger(id){
     const amt=`<div class="szA szN"><b class="${l.v>0.009?'szUp':l.v<-0.009?'szDn':''}">${l.v>0?'+':l.v<0?'−':''}${_szF(Math.abs(l.v))}</b><small>${lbl(l.run)}</small></div>`;
     if(l.k==='o'&&l.sf)return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">🏪</span><div class="t"><b>طلب #${_clrEsc(l.num)} · طلّعه المتجر</b><small>${_szD(l.d)} · استلمه جاهز منّا، فعليه سعر المتجر${l.noCost?' · ⚠️ بلا تكلفة مسجّلة':''}</small><div class="szTrio szN"><span>سعر المتجر <b>${_szF(l.cost)}</b></span></div></div>${amt}</div>`;
     if(l.k==='o')return `<div class="szLn"><span class="szIc" style="background:rgba(226,196,131,.13)">🛒</span><div class="t"><b>طلب #${_clrEsc(l.num)} · ${stLbl[l.st]||''}</b><small>${_szD(l.d)} · ربح المتجر بيزيد اللي عليك${l.noCost?' · ⚠️ بلا تكلفة مسجّلة':''}</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>سعر المتجر <b>${_szF(l.cost)}</b></span><span>ربحه <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
+    if(l.k==='cs'&&l.v2)return `<div class="szLn" role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(l.ord)}')" style="cursor:pointer"><span class="szIc" style="background:rgba(143,217,182,.13)">🏬</span><div class="t"><b>ربح المعرض · طلب <span class="szN">#${_clrEsc(l.num)}</span></b><small>${_szD(l.d)} · المعرض أخد ${_szF(l.gal)}، والباقي بالنص</small><div class="szTrio szN"><span>سعر المعرض <b>${_szF(l.price)}</b></span><span>التكلفة <b>${_szF(l.cost)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='cs')return `<div class="szLn" role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(l.ord)}')" style="cursor:pointer"><span class="szIc" style="background:rgba(226,196,131,.13)">🛒</span><div class="t"><b>ربح الكتالوج · طلب <span class="szN">#${_clrEsc(l.num)}</span></b><small>${_szD(l.d)} · نصّ ربح الطلب إله</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>سعر الكتالوج <b>${_szF(l.price)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='sr')return `<div class="szLn"><span class="szIc" style="background:rgba(226,196,131,.13)">🏬</span><div class="t"><b>ربح المعرض · ${_clrEsc(l.name)}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · نصّ ربح البيعة إله</small><div class="szTrio szN"><span>البيع <b>${_szF(l.sale)}</b></span><span>سعر المعرض <b>${_szF(l.price)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='s')return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">🧾</span><div class="t"><b>بيع مباشر${l.name?' · '+_clrEsc(l.name):''}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · ${l.qty>1?l.qty+' × '+_szF(l.unit)+' · ':''}المتجر اشترى منك، فصار عليه</small>
@@ -30757,8 +30783,62 @@ function _catSplitOn(date){
   const c=_catSplit||{};return !!(c.priceStoreId&&Array.isArray(c.shareStores)&&c.shareStores.length===2&&c.from&&(date||jordanDateStr())>=c.from);
 }
 const _isCatOrder=o=>!!o&&o.pageId===CAT_PAGE;
-// حساب حصّة طلب: prev = السجلّ القديم (بنفس متجر السعر والمتجرين وأسعار القطع اللي انحفظت أوّل مرّة)
+// ═══ 🏬 ربح المعرض أثلاث (v2) ═══
+// ربح طلب المعرض = (سعر المعرض − التكلفة) × الكمية. التكلفة = مواد خام + شجر + أجرة ماكينة (التركيب انلغى).
+// سعر المعرض = سعر المنتج الخاص للمعرض (galleryPrice) إذا انكتب، وإلا سعر متجر الأساس (priceStoreId).
+// الربح: حصّة للمعرض (galleryPct، أوّل مرّة ثلث) والباقي بالنص على المتجرين.
+// من تاريخ thirdsFrom وطالع بس — السجلّات القديمة (v1، نص بنص) بتضل زي ما هي.
+const _GAL_PCT0=100/3;
+function _galPct(c){const r=(c||{}).galleryPct;if(r==null||r==='')return _GAL_PCT0;const v=Number(r);return isFinite(v)&&v>=0&&v<=100?v:_GAL_PCT0;}
+function _galPctTxt(p){return Math.abs(p-_GAL_PCT0)<0.01?'ثلث':(Math.round(p*100)/100)+'٪';}
+function _galleryPrice(prod,priceStoreId){
+  const g=Number(prod&&prod.galleryPrice);if(g>0)return g;
+  const sid=priceStoreId||(_catSplit||{}).priceStoreId;
+  return prod&&prod.storePrices&&sid?Number(prod.storePrices[sid])||0:0;
+}
+function _galleryCost(prod){
+  return prod?Math.round(((Number(prod.rawMaterialCost)||0)+(Number(prod.treeCost)||0)+(Number(prod.machineWorkerWage)||0))*1000)/1000:0;
+}
+const _catThirdsOn=(date)=>{const c=_catSplit||{};return !!(c.thirdsFrom&&(date||jordanDateStr())>=c.thirdsFrom);};
+// أي حساب للطلب: السجلّ القديم بيضل على نظامه، والجديد حسب تاريخ الطلب
 function _catSplitCalc(o,prev){
+  if(prev)return (prev.v===2)?_catSplitCalc2(o,prev):_catSplitCalc1(o,prev);
+  return _catThirdsOn(o.deliveredDate||o.date||jordanDateStr())?_catSplitCalc2(o,null):_catSplitCalc1(o,null);
+}
+function _catSplitCalc2(o,prev){
+  const c=_catSplit||{};
+  const priceStoreId=(prev&&prev.priceStoreId)||c.priceStoreId,stores=(prev&&Array.isArray(prev.stores)&&prev.stores.length===2)?prev.stores:c.shareStores;
+  const pct=(prev&&prev.galleryPct!=null)?Number(prev.galleryPct):_galPct(c);
+  // السعر والتكلفة بينحفظوا أوّل مرّة: تغييرهم بعدين ما بيغيّر طلب انحسب
+  const units=Object.assign({},(prev&&prev.units)||{}),costs=Object.assign({},(prev&&prev.costs)||{});
+  const missing=[],noCost=[],items=[];let price=0,cost=0;
+  (o.products||[]).forEach((p,pi)=>{
+    const prod=_prodById(p.id)||(_opProductsList||[]).find(x=>x.name===p.name);
+    const q=typeof _remQty==='function'?_remQty(o,pi):(Number(p.qty)||1);
+    if(!(q>0))return;
+    const n=q*(prod?_poUnits(prod,p):1);
+    const key=p.id||p.name||String(pi);
+    let u=Number(units[key]);
+    if(!(u>0)){u=_galleryPrice(prod,priceStoreId);if(u>0)units[key]=u;}
+    let k=Number(costs[key]);
+    if(!(k>0)){k=_galleryCost(prod);if(k>0)costs[key]=k;}
+    if(!(u>0)){missing.push(p.name||'منتج');return;}
+    if(!(k>0)){noCost.push(p.name||'منتج');return;}
+    price+=u*n;cost+=k*n;items.push({name:p.name||'',qty:n,unit:u,cost:k});
+  });
+  const cash=Math.max(0,(o.netPrice!=null?o.netPrice:(o.totalPrice||0))-(o.deliveryFee||0));
+  price=Math.round(price*100)/100;cost=Math.round(cost*100)/100;
+  const bad=missing.length||noCost.length;
+  const profit=bad?0:Math.max(0,Math.round((price-cost)*100)/100);
+  const gal=Math.round(profit*pct)/100;
+  const rest=Math.round((profit-gal)*100)/100,half=Math.round(rest/2*100)/100;
+  return {orderId:o.id,orderNum:String(o.orderNum||o.id.slice(-5).toUpperCase()),date:o.deliveredDate||o.date||jordanDateStr(),status:o.status,
+    cash:Math.round(cash*100)/100,price,cost,profit,priceStoreId,stores,units,costs,items,missing:[...missing,...noCost],noCost,
+    galleryPct:pct,galleryShare:bad?0:gal,
+    shares:bad?{}:{[stores[0]]:half,[stores[1]]:Math.round((rest-half)*100)/100},v:2};
+}
+// حساب حصّة طلب (v1، نص بنص على متجرين): prev = السجلّ القديم (بنفس متجر السعر والمتجرين وأسعار القطع اللي انحفظت أوّل مرّة)
+function _catSplitCalc1(o,prev){
   const c=_catSplit||{};
   const priceStoreId=(prev&&prev.priceStoreId)||c.priceStoreId,stores=(prev&&Array.isArray(prev.stores)&&prev.stores.length===2)?prev.stores:c.shareStores;
   const units=Object.assign({},(prev&&prev.units)||{});
@@ -30808,7 +30888,7 @@ async function _catSplitSync(force){
       const ok=(o.status==='delivering'||o.status==='delivered')&&(o.deliveredDate||o.date||'')>=c.from;
       if(!ok){if(prev[o.id]){batch.delete(db.collection('catalog_splits').doc(o.id));n++;}return;}
       const r=_catSplitCalc(o,prev[o.id]);const p=prev[o.id];
-      const same=p&&p.profit===r.profit&&p.cash===r.cash&&p.status===r.status&&p.date===r.date&&JSON.stringify(p.shares||{})===JSON.stringify(r.shares)&&(p.missing||[]).length===r.missing.length;
+      const same=p&&p.profit===r.profit&&p.cash===r.cash&&p.status===r.status&&p.date===r.date&&JSON.stringify(p.shares||{})===JSON.stringify(r.shares)&&(p.missing||[]).length===r.missing.length&&(p.galleryShare||0)===(r.galleryShare||0)&&(p.v||1)===(r.v||1);
       if(same)return;
       batch.set(db.collection('catalog_splits').doc(o.id),{...r,at:firebase.firestore.FieldValue.serverTimestamp()});n++;
     });
@@ -30827,38 +30907,49 @@ async function openCatalogSplitSettings(){
   const inp='width:100%;padding:11px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.12);background:#0f1814;color:#eef2ee;font-family:IBM Plex Sans Arabic,Tajawal,sans-serif;font-size:.92rem';
   const sel=(id,cur)=>`<select id="${id}" style="${inp}"><option value="">— اختار متجر —</option>${S.map(s=>`<option value="${s.id}"${s.id===cur?' selected':''}>${_clrEsc(s.name)}</option>`).join('')}</select>`;
   const sh=Array.isArray(c.shareStores)?c.shareStores:[];
-  let miss=0;try{if(c.from){const q=await db.collection('catalog_splits').where('date','>=',c.from).get();miss=q.docs.filter(d=>(d.data().missing||[]).length).length;}}catch(e){}
+  const pct=_galPct(c),pctShow=Math.abs(pct-_GAL_PCT0)<0.01?'33.33':String(Math.round(pct*100)/100);
+  let miss=0,galSum=0,galN=0;
+  try{if(c.from){const q=await db.collection('catalog_splits').where('date','>=',c.from).get();
+    q.docs.forEach(d=>{const x=d.data();if((x.missing||[]).length)miss++;if(x.v===2){galSum+=Number(x.galleryShare)||0;galN++;}});}}catch(e){}
+  galSum=Math.round(galSum*100)/100;
   _szOpen('szCatS',`<div class="szTop"><h2>${CAT_PAGE_NAME}</h2><button class="szX" onclick="_szClose('szCatS')" aria-label="إغلاق">✕</button></div>
-    <div class="szCard"><div class="szL" style="line-height:1.9">طلبات الكتالوج ما إلها صفحة: الزبون بيطلب عادي، وربح كل طلب (سعر الزبون − سعر الكتالوج) بيتقسم بالنص على متجرين، وبتنزل حصّة كل واحد بكشفه — زي المعرض.<br>والكتالوج ما عاد يسأل الزبون «مع أي صفحة عم تحكي».</div></div>
-    <div class="szCard"><b>سعر الكتالوج = سعر متجر</b>${sel('csPrice',c.priceStoreId||'')}
-      <div class="szL">المنتج اللي ما إله سعر لهالمتجر ما بينحسبله ربح كتالوج.</div>
-      ${miss?`<div class="szL" style="color:#E3A797">⚠️ ${miss} طلب كتالوج فيه منتج بلا سعر — ما انقسم ربحه. حطّ أسعارهم لهالمتجر.</div>`:''}</div>
-    <div class="szCard"><b>الربح بيتقسم على</b>${sel('csA',sh[0]||'')}${sel('csB',sh[1]||'')}</div>
-    <div class="szCard"><b>من تاريخ</b><input id="csFrom" type="date" style="${inp}" value="${_clrEsc(c.from||jordanDateStr())}"><div class="szL">الطلبات قبل هالتاريخ بتضل زي ما هي.</div></div>
+    <div class="szCard"><div class="szL" style="line-height:1.9">ربح كل طلب معرض = (سعر المعرض − التكلفة) × الكمية. التكلفة = مواد خام + شجر + أجرة ماكينة.<br>من الربح: حصّة للمعرض، والباقي بالنص على المتجرين، وبتنزل حصّة كل متجر بكشفه.<br>مثال: تكلفة ١٫٢٥ وسعر المعرض ٢ ⇐ ربح ٠٫٧٥ ⇐ ٠٫٢٥ للمعرض و٠٫٢٥ لكل متجر.</div></div>
+    ${galN?`<div class="szCard"><b>🏬 حصّة المعرض لحد هلّق</b><div class="szL" style="font-size:1rem;color:#8FD9B6"><b class="szN">${_szF(galSum)}</b> من ${galN} طلب</div></div>`:''}
+    <div class="szCard"><b>سعر المعرض التلقائي = سعر متجر</b>${sel('csPrice',c.priceStoreId||'')}
+      <div class="szL">المنتج اللي إله «سعر المعرض» خاص بشاشة المنتج بياخده، والباقي بياخدوا سعر هالمتجر لحالهم.</div>
+      ${miss?`<div class="szL" style="color:#E3A797">⚠️ ${miss} طلب فيه منتج بلا سعر أو بلا تكلفة — ما انقسم ربحه. حطّ السعر أو التكلفة بشاشة المنتج.</div>`:''}</div>
+    <div class="szCard"><b>حصّة المعرض من الربح (٪)</b><input id="csGal" type="number" min="0" max="100" step="0.01" inputmode="decimal" style="${inp}" value="${pctShow}">
+      <div class="szL">33.33 = ثلث. الباقي بينقسم بالنص على المتجرين.</div></div>
+    <div class="szCard"><b>الباقي بيتقسم بالنص على</b>${sel('csA',sh[0]||'')}${sel('csB',sh[1]||'')}</div>
+    <div class="szCard"><b>الحساب الجديد (حصّة للمعرض) من تاريخ</b><input id="csThirds" type="date" style="${inp}" value="${_clrEsc(c.thirdsFrom||jordanDateStr())}"><div class="szL">الطلبات قبل هالتاريخ بتضل على الحساب القديم (نص بنص).</div></div>
+    <div class="szCard"><b>تقسيم الربح شغّال من تاريخ</b><input id="csFrom" type="date" style="${inp}" value="${_clrEsc(c.from||jordanDateStr())}"><div class="szL">الطلبات قبل هالتاريخ ما إلها تقسيم أصلاً.</div></div>
     <button class="szBtn szMint" onclick="_catSplitSave()">💾 احفظ</button>
-    ${c.priceStoreId?`<button class="szBtn szGhost" onclick="_catSplitOff()">إيقاف تقسيم ربح الكتالوج</button>`:''}`);
+    ${c.priceStoreId?`<button class="szBtn szGhost" onclick="_catSplitOff()">إيقاف تقسيم ربح المعرض</button>`:''}`);
 }
 async function _catSplitSave(){
   const v=id=>document.getElementById(id).value;
-  const priceStoreId=v('csPrice'),a=v('csA'),b=v('csB'),from=v('csFrom');
-  if(!priceStoreId||!a||!b){toast('اختار سعر الكتالوج والمتجرين');return;}
+  const priceStoreId=v('csPrice'),a=v('csA'),b=v('csB'),from=v('csFrom'),thirdsFrom=v('csThirds'),galRaw=String(v('csGal')||'').trim();
+  if(!priceStoreId||!a||!b){toast('اختار سعر المعرض والمتجرين');return;}
   if(a===b){toast('اختار متجرين مختلفين');return;}
-  if(!from){toast('اختار التاريخ');return;}
+  if(!from||!thirdsFrom){toast('اختار التاريخ');return;}
+  const gp=Number(galRaw);
+  if(galRaw===''||!isFinite(gp)||gp<0||gp>100){toast('حصّة المعرض لازم رقم من 0 لـ 100');return;}
+  const galleryPct=Math.abs(gp-33.33)<0.006?_GAL_PCT0:gp;
   try{
     const batch=db.batch();
-    batch.set(db.collection('operator_config').doc('catalog_split'),{priceStoreId,shareStores:[a,b],from,at:firebase.firestore.FieldValue.serverTimestamp(),by:_currentAdminUser});
-    // صفحة «🛒 الكتالوج» (مش مربوطة بمتجر) — وطلبات الكتالوج ما عادت تسأل عن الصفحة
+    batch.set(db.collection('operator_config').doc('catalog_split'),{priceStoreId,shareStores:[a,b],from,thirdsFrom,galleryPct,at:firebase.firestore.FieldValue.serverTimestamp(),by:_currentAdminUser});
+    // صفحة المعرض (مش مربوطة بمتجر) — وطلبات الكتالوج ما عادت تسأل عن الصفحة
     batch.set(db.collection('employee_pages').doc(CAT_PAGE),{name:CAT_PAGE_NAME,catalog:true},{merge:true});
     batch.set(db.collection('operator_config').doc('catalog_cfg'),{split:true},{merge:true});
     await batch.commit();
-    await _loadCatSplit(true);_szClose('szCatS');toast('✅ انحفظ — ربح طلبات الكتالوج من '+_szD(from)+' بيتقسم');
+    await _loadCatSplit(true);_szClose('szCatS');toast('✅ انحفظ — طلبات المعرض من '+_szD(thirdsFrom)+': '+_galPctTxt(galleryPct)+' للمعرض والباقي بالنص');
     _catSplitSync(true).then(n=>{if(n&&typeof _loadOpSessionData==='function')_loadOpSessionData();});
   }catch(e){toast('❌ '+(e.message||e));}
 }
 async function _catSplitOff(){
-  if(!confirm('نوقف تقسيم ربح الكتالوج؟ الكتالوج بيرجع يسأل عن الصفحة، والطلبات الجاية ما بتنقسم (القديمة بتضل).'))return;
+  if(!confirm('نوقف تقسيم ربح المعرض؟ الكتالوج بيرجع يسأل عن الصفحة، والطلبات الجاية ما بتنقسم (القديمة بتضل).'))return;
   try{const batch=db.batch();
-    batch.set(db.collection('operator_config').doc('catalog_split'),{priceStoreId:'',shareStores:[],from:''});
+    batch.set(db.collection('operator_config').doc('catalog_split'),{priceStoreId:'',shareStores:[],from:'',thirdsFrom:''});
     batch.set(db.collection('operator_config').doc('catalog_cfg'),{split:false},{merge:true});
     await batch.commit();await _loadCatSplit(true);_szClose('szCatS');toast('انوقف');}
   catch(e){toast('❌ '+(e.message||e));}
