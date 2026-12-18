@@ -1275,8 +1275,13 @@ function _ewShow(n){['ewScreen1','ewScreen2','ewScreen3'].forEach((id,i)=>{const
 
 // 🛒 الكتالوج بالرواتب: زي متجر — طلبات صفحة «🛒 الكتالوج» بتنحسب لموظفها بأجر طلب للكتالوج لحاله
 // ⚠️ مش «__catalog__»: فايربيس بيرفض اسم حقل بيبلّش وبيخلص بـ«__» (rates.<المعرّف>)
+// 🛒 اسم صفحة الكتالوج: «معرض روزميري وتنسيقة» (روزميري وتنسيقة بيتقاسموا ربحه). الاسم القديم «🛒 الكتالوج»
+// لسّا مخزّن بمستند الصفحة وبالطلبات القديمة — ما منغيّر الداتا، منبدّله وقت العرض بس (بالمعرّف أو بالاسم القديم).
+const CAT_PAGE='catalog-page',CAT_PAGE_NAME='🛒 معرض روزميري وتنسيقة',CAT_PAGE_OLD='🛒 الكتالوج';
+const _pgN=o=>!o?'':(o.pageId===CAT_PAGE||o.pageName===CAT_PAGE_OLD)?CAT_PAGE_NAME:o.pageName;
+const _pgDoc=d=>{const v={id:d.id,...d.data()};if(d.id===CAT_PAGE||v.name===CAT_PAGE_OLD)v.name=CAT_PAGE_NAME;return v;};
 const EW_CAT_ID='catalog';
-function _ewCatStore(){return {id:EW_CAT_ID,name:'🛒 الكتالوج',pageId:'catalog-page',isCatalog:true};}
+function _ewCatStore(){return {id:EW_CAT_ID,name:CAT_PAGE_NAME,pageId:'catalog-page',isCatalog:true};}
 async function loadEmpWages(){
   _ewShow(1);
   const grid=document.getElementById('ewStoreGrid');
@@ -2908,9 +2913,9 @@ async function openEmpPanel(){
 async function _loadEmpPagesIntoPanel(){
   try{
     const snap=await db.collection('employee_pages').orderBy('name').get();
-    _empPagesCache=snap.docs.map(d=>({id:d.id,...d.data()}));
+    _empPagesCache=snap.docs.map(_pgDoc);
   }catch(e){
-    try{const snap=await db.collection('employee_pages').get();_empPagesCache=snap.docs.map(d=>({id:d.id,...d.data()}));}catch(e2){_empPagesCache=[];}
+    try{const snap=await db.collection('employee_pages').get();_empPagesCache=snap.docs.map(_pgDoc);}catch(e2){_empPagesCache=[];}
   }
   const sel=document.getElementById('emp_page');
   if(!sel)return;
@@ -4666,7 +4671,7 @@ async function clrCatalogLink(pid,opts){
   _catLinkPaint();
   if(!_catLink.cfg)db.collection('operator_config').doc('catalog_cfg').get().then(d=>{_catLink.cfg=(d.exists&&d.data())||{};_catLinkPaint();}).catch(()=>{_catLink.cfg={};});
   if(!_catLink.fixedWid&&!_catLink.pages)db.collection('employee_pages').get().then(s=>{
-    _catLink.pages=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));_catLinkPaint();}).catch(()=>{_catLink.pages=[];});
+    _catLink.pages=s.docs.map(_pgDoc).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));_catLinkPaint();}).catch(()=>{_catLink.pages=[];});
   if(!_catLink.fixedWid&&!_catLink.workers)db.collection('employee_workers').get().then(s=>{
     _catLink.workers=s.docs.map(d=>({id:d.id,...d.data()})).filter(w=>!(w.permissions&&(w.permissions.isDelivery||w.permissions.isQRViewer)))
       .sort((a,b)=>String(a.name||a.username).localeCompare(String(b.name||b.username),'ar'));_catLinkPaint();}).catch(()=>{_catLink.workers=[];_catLinkPaint();});
@@ -5711,7 +5716,7 @@ function _srPrev(id){
   const wd=(_opWithdrawals||[]).filter(w=>_wdForStore(w,st.name,id)&&w.withdrawalType!=='payment'&&_srDate(w)>=f)
     .reduce((t,w)=>t+(w.amount||0),0);
   // مبيعاته للزبون بعد التاريخ
-  const sales=(_opDayOrders||[]).filter(o=>(o.pageName||o.storeName)===st.name&&(_crOrderDate(o)||_srDate(o))>=f)
+  const sales=(_opDayOrders||[]).filter(o=>(_pgN(o)||o.storeName)===st.name&&(_crOrderDate(o)||_srDate(o))>=f)
     .reduce((t,o)=>t+Math.max(0,(o.netPrice!=null?o.netPrice:(o.totalPrice||0))-(o.deliveryFee||0)),0);
   const matloub=_srOwedFrom(id,f,op);
   // نفكّ الحركات: التكلفة عليه، وما دفعه، وما رجّعه — كلٌّ لحاله
@@ -9641,7 +9646,7 @@ function _empCatPaint(){
           ${img?`<img loading="lazy" decoding="async" src="${_clrEsc(img)}" alt="">`:''}
           <div class="em-cr-m">
             <b><span title="${_catChName(r)}">${_catChIc(r)}</span>${_clrEsc(c.name||'زبون')}<small>· ${r.pieces||0} قطعة · ${ago(r)}</small></b>
-            <div class="em-cr-it">${(r.items||[]).length?`<bdi>${_clrEsc(r.productName||'')}</bdi> · ${_empCatItems(r)}<br>`:''}${(r.extras||[]).map(x=>`${(r.items||[]).length?'➕ ':''}<bdi>${_clrEsc(x.name)}</bdi>${(x.colorNumbers||[]).length?' '+_empCatItems({items:x.colorNumbers}):''}${_catOptHtml(x)} <bdi dir="ltr">×${x.qty}</bdi><br>`).join('')}${r.extraText?`<b style="color:#7A5A1E;">بدّه كمان:</b> ${_clrEsc(r.extraText)}<br>`:''}<span style="direction:ltr;unicode-bidi:isolate;">${_clrEsc(c.phone||'')}</span> · ${_clrEsc(c.area||'')} — ${_clrEsc(c.address||'')}${c.notes?`<br>📝 ${_clrEsc(c.notes)}`:''}${r.pageName?`<br>${_clrEsc(r.pageName)}`:''}${r.ref?` <span style="color:#A9A39A;">#${_clrEsc(r.ref)}</span>`:''}</div>
+            <div class="em-cr-it">${(r.items||[]).length?`<bdi>${_clrEsc(r.productName||'')}</bdi> · ${_empCatItems(r)}<br>`:''}${(r.extras||[]).map(x=>`${(r.items||[]).length?'➕ ':''}<bdi>${_clrEsc(x.name)}</bdi>${(x.colorNumbers||[]).length?' '+_empCatItems({items:x.colorNumbers}):''}${_catOptHtml(x)} <bdi dir="ltr">×${x.qty}</bdi><br>`).join('')}${r.extraText?`<b style="color:#7A5A1E;">بدّه كمان:</b> ${_clrEsc(r.extraText)}<br>`:''}<span style="direction:ltr;unicode-bidi:isolate;">${_clrEsc(c.phone||'')}</span> · ${_clrEsc(c.area||'')} — ${_clrEsc(c.address||'')}${c.notes?`<br>📝 ${_clrEsc(c.notes)}`:''}${_pgN(r)?`<br>${_clrEsc(_pgN(r))}`:''}${r.ref?` <span style="color:#A9A39A;">#${_clrEsc(r.ref)}</span>`:''}</div>
             ${hold?`<div class="em-tags">${hold}</div>`:''}
           </div>
         </div>
@@ -10037,7 +10042,7 @@ function _renderEmpMyOrders(){
           <div class="em-oc-b">
             <div class="em-oc-top">
               <div>
-                <b>${o.pageName}</b>
+                <b>${_pgN(o)}</b>
                 <small>${o.customerPhone}</small>
               </div>
               <div class="em-amt">
@@ -10413,8 +10418,8 @@ async function deleteEmpWorker(id){
 
 // ===== PAGES & SHARED PRODUCTS =====
 async function _loadEmpPagesForAdmin(){
-  try{const snap=await db.collection('employee_pages').orderBy('name').get();return snap.docs.map(d=>({id:d.id,...d.data()}));}
-  catch(e){try{const snap=await db.collection('employee_pages').get();return snap.docs.map(d=>({id:d.id,...d.data()}));}catch(e2){return [];}}
+  try{const snap=await db.collection('employee_pages').orderBy('name').get();return snap.docs.map(_pgDoc);}
+  catch(e){try{const snap=await db.collection('employee_pages').get();return snap.docs.map(_pgDoc);}catch(e2){return [];}}
 }
 
 async function _refreshWorkerPageDropdown(){
@@ -10687,7 +10692,7 @@ function _showOpOrderDetail(o){
       <button onclick="closeOpOrderDetail()" style="background:rgba(255,255,255,0.1);border:none;color:rgba(255,255,255,0.7);width:34px;height:34px;border-radius:50%;font-size:1rem;cursor:pointer;transition:all .2s;">✕</button>
       <div style="text-align:center;">
         <div style="color:#fff;font-weight:900;font-size:1rem;letter-spacing:-0.3px;">${label}</div>
-        <div style="color:rgba(255,255,255,0.45);font-size:0.68rem;margin-top:2px;letter-spacing:0.5px;">${o.pageName||''}</div>
+        <div style="color:rgba(255,255,255,0.45);font-size:0.68rem;margin-top:2px;letter-spacing:0.5px;">${_pgN(o)||''}</div>
       </div>
       <span style="background:rgba(255,255,255,0.1);color:#fff;border-radius:20px;padding:4px 12px;font-size:0.72rem;font-weight:800;border:1px solid rgba(255,255,255,0.15);">${st.label}</span>
     </div>
@@ -10763,7 +10768,7 @@ function _showOpOrderDetail(o){
         ${o.status!=='waiting_rep'&&o.status!=='delivering'&&o.status!=='queued'?_dBtn('إرسال لمندوب ←',`closeOpOrderDetail();_openRepPickerFromDetail('${o.id}')`,'green'):''}
         ${_currentAdminUser&&_SALE_PRE.includes(o.status)&&(o.catEditPrev||(o.catalogReq&&(o.editHistory||[]).some(e=>/الزبون عدّل طلبه من الكتالوج/.test(e.note||''))&&!(o.editHistory||[]).some(e=>/↩️ رجع الطلب/.test(e.note||''))))
           ?_dBtn('↩️ رجّع الطلب الأصلي + الإضافة',`catEditUndo('${o.id}',true)`,'primary')+_dBtn('↩️ رجّع الطلب قبل التعديل',`catEditUndo('${o.id}',false)`):''}
-        ${_currentAdminUser&&_SALE_PRE.includes(o.status)?_dBtn(`🏪 استلمه ${String(o.pageName||'المتجر').replace(/[<>"'`]/g,'')}`,`_storePickup('${o.id}')`,'primary'):''}
+        ${_currentAdminUser&&_SALE_PRE.includes(o.status)?_dBtn(`🏪 استلمه ${String(_pgN(o)||'المتجر').replace(/[<>"'`]/g,'')}`,`_storePickup('${o.id}')`,'primary'):''}
         ${_currentAdminUser?_dBtn('🔄 غيّر الحالة',`closeOpOrderDetail();openStatusPicker('${o.id}')`):''}
         ${_dBtn('🚫 إلغاء الطلب',`_cancelOpOrderFromDetail('${o.id}')`,'danger')}
       </div>`
@@ -10837,9 +10842,9 @@ function _fillEmpEditForm(o){
   const pageEl=document.getElementById('empEdit_page');
   if(pageEl){
     db.collection('employee_pages').orderBy('name').get().then(ps=>{
-      const pages=ps.docs.map(d=>({id:d.id,...d.data()}));
-      pageEl.innerHTML='<option value="">— اختار الصفحة —</option>'+pages.map(p=>`<option value="${p.id}" data-name="${p.name}"${(o.pageId===p.id||o.pageName===p.name)?' selected':''}>${p.name}</option>`).join('');
-      if(!pageEl.value&&o.pageName){const opt=document.createElement('option');opt.value='';opt.textContent=o.pageName;opt.selected=true;pageEl.prepend(opt);}
+      const pages=ps.docs.map(_pgDoc);
+      pageEl.innerHTML='<option value="">— اختار الصفحة —</option>'+pages.map(p=>`<option value="${p.id}" data-name="${p.name}"${(o.pageId===p.id||_pgN(o)===p.name)?' selected':''}>${p.name}</option>`).join('');
+      if(!pageEl.value&&_pgN(o)){const opt=document.createElement('option');opt.value='';opt.textContent=_pgN(o);opt.selected=true;pageEl.prepend(opt);}
     }).catch(()=>{});
   }
   // Populate add-product dropdown with operator products (not website products)
@@ -11431,21 +11436,21 @@ function _renderAdminOrderCard(o,isOperator,customerHist){
   const call=phone?`<a class="oc-rb" href="tel:${_roEsc(phone.replace(/[^\d+]/g,''))}" onclick="event.stopPropagation();" aria-label="اتصال بالزبون">${_ocSvg('call')}</a>`:'';
   const picked=_opSelectMode&&isOperator&&_opSelectedIds.has(o.id);
   const openAct=(_opSelectMode&&isOperator)?`opToggleSelect('${o.id}')`:`openOpOrderDetail('${o.id}')`;
-  const sub=[o.pageName||o.storeName||'',o.area||'',pieces+' قطعة'].filter(Boolean).join(' · ');
+  const sub=[_pgN(o)||o.storeName||'',o.area||'',pieces+' قطعة'].filter(Boolean).join(' · ');
   const flags=[
     o.confirmSentAt?'<span class="oc-fl">✅ انبعت التأكيد</span>':'',
     _isTreeFulfilled(o)?'<span class="oc-fl">🌲 طلّعه مشغل الشجر</span>':'',
-    _isStoreFulfilled(o)?`<span class="oc-fl">🏪 طلّعه ${_roEsc(o.pageName||'المتجر')}</span>`:'',
+    _isStoreFulfilled(o)?`<span class="oc-fl">🏪 طلّعه ${_roEsc(_pgN(o)||'المتجر')}</span>`:'',
     o.needsReview?(o.repIssue?'<span class="oc-fl acc">🔔 بلاغ من المندوب</span>':'<span class="oc-fl acc">معدّل · يحتاج مراجعة</span>'):'',
     repeatN>1?`<button type="button" class="oc-fl tap" title="عرض طلبات الزبون السابقة" onclick="event.stopPropagation();viewCustomerHistory('${_roPhoneArg}')">زبون متكرر · ${repeatN} ←</button>`:''
   ].filter(Boolean).join('');
   return `<article id="opcard_${o.id}" data-order-id="${o.id}" class="oc${isClosed?' done':''}${picked?' sel':''}">
-    ${(_opSelectMode&&isOperator)?`<label class="oc-pick" onclick="event.stopPropagation();opToggleSelect('${o.id}')"><input id="opchk_${o.id}" type="checkbox" ${picked?'checked':''} onclick="event.stopPropagation();opToggleSelect('${o.id}')"><span>${label} — ${_roEsc(o.pageName||o.storeName||'')}</span></label>`:''}
+    ${(_opSelectMode&&isOperator)?`<label class="oc-pick" onclick="event.stopPropagation();opToggleSelect('${o.id}')"><input id="opchk_${o.id}" type="checkbox" ${picked?'checked':''} onclick="event.stopPropagation();opToggleSelect('${o.id}')"><span>${label} — ${_roEsc(_pgN(o)||o.storeName||'')}</span></label>`:''}
     <div class="oc-top" onclick="${openAct}">
       ${thumb}
       <div class="oc-m">
         <div class="oc-meta"><span class="oc-no">${label} · ${_roAge(o)}</span><span class="oc-st" style="color:${pill[0]};background:${pill[1]};">${st.label}</span></div>
-        <b class="oc-name">${_roEsc(o.customerName||o.workerName||o.pageName||'—')}</b>
+        <b class="oc-name">${_roEsc(o.customerName||o.workerName||_pgN(o)||'—')}</b>
         <span class="oc-sub">${_roEsc(sub)}</span>
       </div>
     </div>
@@ -11510,7 +11515,7 @@ function openOpCardMenu(id,isOperator){
   modal.innerHTML=`<div class="lux-menu-sheet">
     <div style="width:40px;height:4px;background:#e4e4e7;border-radius:3px;margin:2px auto 12px;"></div>
     <div style="display:flex;align-items:baseline;justify-content:space-between;padding:0 12px 10px;border-bottom:1px solid #F1ECE4;margin-bottom:6px;">
-      <span style="font-weight:800;font-size:0.95rem;color:#22211F;">${o.workerName||o.pageName||''} <span style="font-size:0.68rem;color:#999;font-weight:600;">${label}</span></span>
+      <span style="font-weight:800;font-size:0.95rem;color:#22211F;">${o.workerName||_pgN(o)||''} <span style="font-size:0.68rem;color:#999;font-weight:600;">${label}</span></span>
       <span style="font-weight:900;font-size:0.95rem;color:#22211F;">${(o.netPrice!=null?o.netPrice:(o.totalPrice||0)).toFixed(2)} <span style="font-size:0.6rem;color:#999;font-weight:500;">د.أ</span></span>
     </div>
     ${items}
@@ -11603,7 +11608,7 @@ function _renderKanbanCard(o,isOperator,customerHist){
     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;gap:5px;">
       <div style="flex:1;min-width:0;">
         <div style="font-weight:700;color:#22211F;font-size:0.78rem;line-height:1.3;">${label}</div>
-        <div style="font-size:0.72rem;color:#3A3833;margin-top:1px;">${o.pageName||''}</div>
+        <div style="font-size:0.72rem;color:#3A3833;margin-top:1px;">${_pgN(o)||''}</div>
       </div>
       <div style="font-weight:900;color:#2F6B45;font-size:0.8rem;flex-shrink:0;white-space:nowrap;">${net.toFixed(2)}</div>
     </div>
@@ -11979,7 +11984,7 @@ async function printSelectedOrders(){
     return `<div style="border:1.5px solid #ddd;border-radius:10px;padding:14px;margin-bottom:14px;page-break-inside:avoid;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <div style="font-weight:800;font-size:1rem;color:#22211F;">#${o.orderNum||o.id.slice(-6).toUpperCase()}</div>
-        <div style="font-size:0.8rem;color:#66625B;">${o.pageName||o.storeName||''}</div>
+        <div style="font-size:0.8rem;color:#66625B;">${_pgN(o)||o.storeName||''}</div>
       </div>
       <div style="font-size:0.85rem;margin-bottom:4px;">📞 ${o.customerPhone||'—'}</div>
       ${o.address?`<div style="font-size:0.82rem;color:#3A3833;margin-bottom:4px;">📍 ${o.address}</div>`:''}
@@ -12069,7 +12074,7 @@ async function _printOrderLabels(orders){
     const price=(Number(_net)||0).toFixed(2);
     const phone=(o.customerPhone||'').replace(/\s+/g,'');
     const addr=(o.address||'').trim();
-    const page=(o.pageName||'').trim();
+    const page=(_pgN(o)||'').trim();
     const prods=(o.products&&o.products.length?o.products:[{name:o.productName||'',qty:1}]);
     const pieces=[], carton=[];
     prods.forEach(pr=>{
@@ -12518,7 +12523,7 @@ async function _storePickup(id){
     if(!_SALE_PRE.includes(d.status)){toast('⚠️ الطلب لازم يكون قبل قيد التوصيل');return;}
     if(!_opStoresList.length)await loadOpStores();
     if(!_opStoresList.some(s=>s.pageId===d.pageId)){toast('⚠️ صفحة الطلب مش مربوطة بمتجر');return;}
-    const nm=d.pageName||'المتجر';
+    const nm=_pgN(d)||'المتجر';
     if(!confirm(`«${nm}» استلمت الطلب جاهز وبتطلّعه لحالها؟\n\nبينسجّل عليها سعر المتجر بحسابها (بتدفعه بعدين)، وما بيدخل الكاش.`))return;
     const FV=firebase.firestore.FieldValue,dd=jordanDateStr();
     const by=_currentAdminUser||'admin';
@@ -12890,7 +12895,7 @@ async function printOrderReceipt(ids){
     const qr=hasQR?_qrSvg(url):'';
     const place=[o.area,o.address].map(x=>String(x||'').trim()).filter(Boolean).join(' — ');
     return `<section class="rc">
-  <div class="c brand">${E((o.pageName||'').trim()||'روزميري')}</div>
+  <div class="c brand">${E(String(_pgN(o)||'').replace(/^🛒\s*/,'').trim()||'روزميري')}</div>
   <div class="c sm">alkiswanirosemary.com</div>
   <div class="hr"></div>
   <div class="row big"><span>طلب ${E(num)}</span><span class="ltr">${E(when(o))}</span></div>
@@ -13020,7 +13025,7 @@ body{font-family:IBM Plex Sans Arabic,'Tajawal',Arial,sans-serif;padding:24px;ma
 </style></head><body dir="rtl">
 <div class="hd"><div class="hd-title">روزميري</div><div class="hd-sub">فاتورة طلب &nbsp;·&nbsp; ${jordanDisplayDate()}</div></div>
 <div class="row"><span class="lbl">رقم الطلب</span><span class="val">${o.orderNum||('#'+o.id.slice(-6).toUpperCase())}</span></div>
-<div class="row"><span class="lbl">الصفحة</span><span class="val">${o.pageName}</span></div>
+<div class="row"><span class="lbl">الصفحة</span><span class="val">${_pgN(o)}</span></div>
 <div class="row"><span class="lbl">رقم الزبون</span><span class="val" dir="ltr">${o.customerPhone}</span></div>
 <div class="row"><span class="lbl">العنوان</span><span class="val">${o.address}</span></div>
 ${o.notes?`<div class="row"><span class="lbl">ملاحظات</span><span class="val">${o.notes}</span></div>`:''}
@@ -13480,7 +13485,7 @@ function _printDaySheetWindow(orders,date){
   const FAILED=['cancelled','returned','refused'];
   const pages={};
   orders.forEach(o=>{
-    const key=o.pageName||'بدون صفحة';
+    const key=_pgN(o)||'بدون صفحة';
     if(!pages[key])pages[key]={name:key,delivered:[],active:[],failed:[]};
     if(DONE.includes(o.status)) pages[key].delivered.push(o);
     else if(FAILED.includes(o.status)) pages[key].failed.push(o);
@@ -14807,7 +14812,7 @@ async function openCatAdmin(){
   try{
     const [w,pg]=await Promise.all([db.collection('employee_workers').get(),db.collection('employee_pages').get()]);
     _catAdm.workers={};w.docs.forEach(d=>{const v=d.data();_catAdm.workers[d.id]={name:v.name||v.username||'',defaultPage:v.defaultPage||'',perm:v.permissions||{}};});
-    _catAdm.pages=pg.docs.map(d=>({id:d.id,...d.data()})).filter(p=>!p.hiddenFromEmployee);
+    _catAdm.pages=pg.docs.map(_pgDoc).filter(p=>!p.hiddenFromEmployee);
   }catch(e){_catAdm.workers=_catAdm.workers||{};_catAdm.pages=_catAdm.pages||[];}
   _catAdmPaint();
 }
@@ -14846,7 +14851,7 @@ function _catAdmPaint(){
         <span style="font-size:.7rem;color:${late?'#8F6420':'#9C968D'};font-weight:800;white-space:nowrap;">${_hqAgo(r.createdAt)}</span></div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:4px;font-size:.72rem;font-weight:800;">
         ${_catConfirmed(r)?'<span style="color:#2F6B45;">✅ انبعت التأكيد</span>':r.confirmSentAt?'<span style="color:#8F6420;">↻ الزبون عدّل بعد التأكيد</span>':''}
-        ${r.editOf?`<span style="color:#8F6420;">✏️ تعديل على #${_clrEsc(r.editOf.ref||'')}</span>`:r.addTo?`<span style="color:#6B5B95;">➕ إضافة على #${_clrEsc(r.addTo.ref||'')}</span>`:(r.adds||r.edits)?'<span style="color:#6B5B95;">'+(r.adds?'➕ زاد':'')+(r.adds&&r.edits?' · ':'')+(r.edits?'✏️ عدّل':'')+'</span>':''}<span style="color:#6B5B95;">👤 ${_clrEsc(_catAdmWName(r.workerId))}</span>${r.pageName?`<span style="color:#3F6E6A;">📄 ${_clrEsc(r.pageName)}</span>`:''}${st}${r.ref?`<span style="color:#9C968D;">#${_clrEsc(r.ref)}</span>`:''}</div>
+        ${r.editOf?`<span style="color:#8F6420;">✏️ تعديل على #${_clrEsc(r.editOf.ref||'')}</span>`:r.addTo?`<span style="color:#6B5B95;">➕ إضافة على #${_clrEsc(r.addTo.ref||'')}</span>`:(r.adds||r.edits)?'<span style="color:#6B5B95;">'+(r.adds?'➕ زاد':'')+(r.adds&&r.edits?' · ':'')+(r.edits?'✏️ عدّل':'')+'</span>':''}<span style="color:#6B5B95;">👤 ${_clrEsc(_catAdmWName(r.workerId))}</span>${_pgN(r)?`<span style="color:#3F6E6A;">📄 ${_clrEsc(_pgN(r))}</span>`:''}${st}${r.ref?`<span style="color:#9C968D;">#${_clrEsc(r.ref)}</span>`:''}</div>
       <div style="font-size:.78rem;color:#3A3833;font-weight:700;margin-top:6px;line-height:1.75;">
         ${lines.map(x=>`📦 <bdi>${_clrEsc(x.name||'')}</bdi> ${chips(x.colorNumbers)}${_catOptHtml(x)} <bdi dir="ltr">×${x.qty}</bdi>`).join('<br>')}
         ${r.extraText?`<br>✍️ <b style="color:#7A5A1E;">بدّه كمان:</b> ${_clrEsc(r.extraText)}`:''}
@@ -15085,7 +15090,7 @@ async function _sfLoad(){
   if(_sf.busy||!_currentAdminUser)return;_sf.busy=true;
   try{
     const [dead,sales,refs]=await Promise.all([
-      _fsLite('employee_orders',[['status','in',_CN_DEAD]],['status','orderNum','customerName','pageName','editHistory','saleKept','date']),
+      _fsLite('employee_orders',[['status','in',_CN_DEAD]],['status','orderNum','customerName','pageId','pageName','editHistory','saleKept','date']),
       _fsLite('operator_sales',[],['fromOrderId','storeId','storeName','sellPrice','qty','date']),
       _fsLite('page_refunds',[],['orderId'])]);
     await loadOpStores(true);
@@ -15137,7 +15142,7 @@ function _sfPaint(){
   const L=_sf.list||[];
   const sec=(t,arr)=>arr.length?`<div style="font-size:.76rem;font-weight:900;color:#3A3833;margin:10px 2px 4px;">${t} (${arr.length} · ${arr.reduce((s,x)=>s+x.v,0).toFixed(2)} د.أ)</div>`+arr.map(x=>`<label style="display:flex;align-items:flex-start;gap:9px;padding:9px 6px;border-top:1px solid #F1ECE4;cursor:pointer;">
       <input type="checkbox" ${_sf.sel[x.id]?'checked':''} onchange="_sf.sel['${x.id}']=this.checked" style="width:18px;height:18px;margin-top:2px;accent-color:#2F6B45;flex-shrink:0;">
-      <span style="flex:1;min-width:0;"><b style="font-size:.84rem;color:#22211F;">${x.o.orderNum?'#'+_clrEsc(x.o.orderNum):'#'+x.id.slice(-5).toUpperCase()}</b> <span style="font-size:.72rem;color:#66625B;">· ${_clrEsc(x.store||x.o.pageName||'')} · ${_clrEsc(x.date)}</span>
+      <span style="flex:1;min-width:0;"><b style="font-size:.84rem;color:#22211F;">${x.o.orderNum?'#'+_clrEsc(x.o.orderNum):'#'+x.id.slice(-5).toUpperCase()}</b> <span style="font-size:.72rem;color:#66625B;">· ${_clrEsc(x.store||_pgN(x.o)||'')} · ${_clrEsc(x.date)}</span>
         <div style="font-size:.72rem;color:#9C968D;margin-top:2px;">${_clrEsc(x.last)}${x.ref?' · <span style="color:#8F6420;">إله قيد مرتجع قديم (التكلفة بس)</span>':''}</div></span>
       <b style="font-size:.84rem;color:#A8473A;white-space:nowrap;">${x.v.toFixed(2)}</b></label>`).join(''):'';
   b.innerHTML=sec('🚫 انلغى قبل التسليم',L.filter(x=>!x.delivered))+sec('📦 انلغى بعد التسليم',L.filter(x=>x.delivered))
@@ -16262,7 +16267,7 @@ async function _fillOpStorePageSel(){
   if(!sel)return;
   try{
     const snap=await db.collection('employee_pages').orderBy('name').get();
-    const pages=snap.docs.map(d=>({id:d.id,...d.data()}));
+    const pages=snap.docs.map(_pgDoc);
     const linked=new Set(_opStoresList.filter(s=>s.pageId).map(s=>s.pageId));
     sel.innerHTML='<option value="">🔗 اربط بصفحة (اختياري)</option>'+
       pages.map(p=>`<option value="${p.id}" ${linked.has(p.id)?'disabled style="color:#9C968D"':''}>${p.name}${linked.has(p.id)?' (مرتبطة)':''}</option>`).join('');
@@ -16522,7 +16527,7 @@ async function promptLinkStore(storeId){
   // Load pages into the inline dropdown
   try{
     const snap=await db.collection('employee_pages').orderBy('name').get();
-    const pages=snap.docs.map(d=>({id:d.id,...d.data()}));
+    const pages=snap.docs.map(_pgDoc);
     const linked=new Set(_opStoresList.filter(s=>s.pageId&&s.id!==storeId).map(s=>s.pageId));
     const cur=_opStoresList.find(s=>s.id===storeId);
     sel.innerHTML='<option value="">— بدون ربط —</option>'+
@@ -18372,7 +18377,7 @@ function renderOperatorDailyView(){
     const courierHeld={};
     const byStore={};
     _opDayOrders.forEach(o=>{
-      const sname=o.pageName||o.storeName||o.source||'الموقع الإلكتروني';
+      const sname=_pgN(o)||o.storeName||o.source||'الموقع الإلكتروني';
       // متجر مؤرشف («سيختفي من الحسابات») أو خبّيتَه بإيدك ⇒ ما إله كرت.
       // طلباته بتضلّ بالكاش والتحصيل زي ما هي — بس ما بتعمل كرت متجر.
       if(_shHidden(sname)) return;
@@ -18847,7 +18852,7 @@ function renderOperatorDailyView(){
   // ===== متاجر لها حساب مبيعات (مواد خام) بدون طلبات توصيل — تظهر بحسابها فقط =====
   try{
     const _orderStoreIds=new Set((_opDayOrders||[]).map(o=>{
-      const sn=o.pageName||o.storeName||o.source||'';
+      const sn=_pgN(o)||o.storeName||o.source||'';
       const so=(_opStoresList||[]).find(s=>s.name===sn);
       return so?so.id:null;
     }).filter(Boolean));
@@ -22947,7 +22952,7 @@ function _renderBatchConfirmPage(batchId,orders,statusMap,content){
     const net=(o.netPrice||0).toFixed(2);
     return `<div id="batchCard_${o.id}" style="background:${isDone?'#EEF5EF':'#fff'};border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 2px 12px rgba(0,0,0,0.07);${isDone?'border:2px solid #B8D4BF;':''}">
       <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px;">
-        <div><div style="font-weight:800;color:#22211F;font-size:0.95rem;">${o.pageName||''}</div><div style="font-size:0.76rem;color:#66625B;">${label}</div></div>
+        <div><div style="font-weight:800;color:#22211F;font-size:0.95rem;">${_pgN(o)||''}</div><div style="font-size:0.76rem;color:#66625B;">${label}</div></div>
         <div style="font-weight:800;color:#2F6B45;font-size:1rem;">${net} د.أ</div>
       </div>
       <div style="font-size:0.8rem;color:#3A3833;margin-bottom:2px;">📞 ${o.customerPhone||''}</div>
@@ -22997,7 +23002,7 @@ function _buildDeliveryMsg(o){
   const net=o.netPrice!=null?o.netPrice:(o.totalPrice||0);
   const dlv=o.deliveryFee||0;
   let msg=`🚚 طلب توصيل جديد\n${orderLabel}\n──────────────\n`;
-  msg+=`📄 الصفحة: ${o.pageName||''}\n`;
+  msg+=`📄 الصفحة: ${_pgN(o)||''}\n`;
   msg+=`📞 الزبون: ${o.customerPhone||''}\n`;
   msg+=`📍 العنوان: ${o.address||''}`;
   if(o.area)msg+=`\n🗺 المنطقة: ${o.area}`;
@@ -23024,7 +23029,7 @@ async function _renderDeliveryModal(){
     }else{
       const orderLabel=o.orderNum?`#${o.orderNum}`:'#'+o.id.slice(-6).toUpperCase();
       const prodsStr=(o.products||[]).map(p=>`${p.name} × ${p.qty||1}`).join(' · ');
-      infoEl.innerHTML=`<div style="font-weight:800;color:#22211F;font-size:0.9rem;margin-bottom:4px;">${orderLabel} — ${o.pageName||''}</div>
+      infoEl.innerHTML=`<div style="font-weight:800;color:#22211F;font-size:0.9rem;margin-bottom:4px;">${orderLabel} — ${_pgN(o)||''}</div>
         <div style="font-size:0.8rem;color:#3A3833;">📞 ${o.customerPhone||''} &nbsp;·&nbsp; 📍 ${o.address||''}</div>
         <div style="font-size:0.78rem;color:#66625B;margin-top:3px;">📦 ${prodsStr}</div>`;
     }
@@ -23320,7 +23325,7 @@ function _renderGroupedByArea(orders,isOperator,customerHist){
         <div style="flex:1;min-width:0;">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
             <div>
-              <div style="font-weight:700;color:#0b1f16;font-size:0.85rem;">${label} — ${o.pageName||''}</div>
+              <div style="font-weight:700;color:#0b1f16;font-size:0.85rem;">${label} — ${_pgN(o)||''}</div>
               <div style="font-size:0.75rem;color:#4d675a;margin-top:1px;">📞 ${o.customerPhone||''}</div>
               ${_repeatBadge(o.customerPhone,customerHist,'sm')}
               <div style="font-size:0.75rem;color:#4d675a;">📍 ${o.address||''}</div>
@@ -23387,7 +23392,7 @@ function viewCustomerHistory(phone){
     const prods=(o.products||[]).map(p=>`${p.name}${(p.qty||1)>1?' × '+(p.qty||1):''}`).join(' · ');
     return `<div style="background:#fff;border:1.5px solid ${st.border};border-radius:10px;padding:10px 12px;margin-bottom:8px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:5px;">
-        <div style="font-weight:700;color:#22211F;font-size:0.83rem;">${o.pageName||''}</div>
+        <div style="font-weight:700;color:#22211F;font-size:0.83rem;">${_pgN(o)||''}</div>
         <span style="background:${st.bg};color:${st.color};border:1px solid ${st.border};border-radius:6px;padding:2px 8px;font-size:0.7rem;font-weight:700;">${st.label}</span>
       </div>
       <div style="font-size:0.74rem;color:#66625B;margin-bottom:4px;">🕐 ${dt}</div>
@@ -23435,7 +23440,7 @@ function _buildBatchDeliveryMsg(orders){
     const label=o.orderNum?`#${o.orderNum}`:'#'+o.id.slice(-6).toUpperCase();
     const net=o.netPrice!=null?o.netPrice:(o.totalPrice||0);
     totalNet+=net;
-    msg+=`\n📦 ${label} — ${o.pageName||''}\n`;
+    msg+=`\n📦 ${label} — ${_pgN(o)||''}\n`;
     msg+=`📞 ${o.customerPhone||''}\n`;
     msg+=`📍 ${o.address||''}`;
     if(o.area)msg+=` (${o.area})`;
@@ -23864,7 +23869,7 @@ function _applyAdvFilter(orders,f){
     if(f.minP!==null&&price<f.minP)return false;
     if(f.maxP!==null&&price>f.maxP)return false;
     if(f.area&&!(o.area||'').toLowerCase().includes(f.area))return false;
-    if(f.page&&!(o.pageName||'').toLowerCase().includes(f.page))return false;
+    if(f.page&&!(_pgN(o)||'').toLowerCase().includes(f.page))return false;
     return true;
   });
 }
@@ -23891,7 +23896,7 @@ async function sendAndMarkDelivering_withRep(waUrl, repName, repPhone){
     const batchId=_genBatchId();
     await db.collection('delivery_batches').doc(batchId).set({
       orders:orders.map(o=>({
-        id:o.id,orderNum:o.orderNum||'',pageName:o.pageName||'',
+        id:o.id,orderNum:o.orderNum||'',pageName:_pgN(o)||'',
         customerPhone:o.customerPhone||'',address:o.address||'',area:o.area||'',
         products:o.products||[],netPrice:o.netPrice!=null?o.netPrice:(o.totalPrice||0),notes:o.notes||''
       })),
@@ -23987,7 +23992,7 @@ function _renderTVMode(){
         <span style="font-weight:900;color:${st.color};font-size:1rem;">${st.label}</span>
         <span style="font-weight:800;color:#22211F;font-size:0.88rem;">${label}</span>
       </div>
-      <div style="font-size:0.88rem;color:#3A3833;font-weight:700;margin-bottom:4px;">${o.pageName||''}</div>
+      <div style="font-size:0.88rem;color:#3A3833;font-weight:700;margin-bottom:4px;">${_pgN(o)||''}</div>
       <div style="font-size:0.82rem;color:#66625B;margin-bottom:6px;">📞 ${o.customerPhone||''}</div>
       <div style="font-size:0.8rem;color:#55514A;margin-bottom:6px;">${prods.map(p=>`${p.name} × ${p.qty||1}`).join(' · ')}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -24795,7 +24800,7 @@ function _rlOrderRow(o,showRep){
         ${_rlChip(o.status)}
         ${showRep&&o.deliveryRepName?`<span>🚚 <b style="color:#3A3833;">${_esc0(o.deliveryRepName)}</b></span>`:''}
         ${since?`<span style="${old?'color:#B5483A;font-weight:800;':''}">${old?'⚠️ ':''}${_rlAgo(since)}</span>`:''}
-        ${o.pageName?`<span>· ${_esc0(o.pageName)}</span>`:''}
+        ${_pgN(o)?`<span>· ${_esc0(_pgN(o))}</span>`:''}
       </div>
       ${flag?`<div style="font-size:0.7rem;color:#8A4B1F;font-weight:700;margin-top:4px;">${flag}</div>`:''}
     </div>
@@ -25130,7 +25135,7 @@ async function showRepStatement(phone,name){
           <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #E3EBF2;">
             <div>
               <span style="font-size:0.8rem;font-weight:700;color:#22211F;">#${o.orderNum||o.id.slice(-6).toUpperCase()}</span>
-              <span style="font-size:0.7rem;color:#66625B;margin-right:5px;">${o.pageName||''}</span>
+              <span style="font-size:0.7rem;color:#66625B;margin-right:5px;">${_pgN(o)||''}</span>
               <span style="font-size:0.66rem;background:#E3EBF2;color:#3F5F7A;padding:1px 6px;border-radius:6px;">${stLabel[o.status]||o.status}</span>
             </div>
             <span style="font-size:0.85rem;font-weight:900;color:#3F5F7A;">${_collectAmt(o).toFixed(2)}</span>
@@ -25578,7 +25583,7 @@ function _renderBatchDistModal(orders){
         return `<label style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;border:1.5px solid ${checked?'#22211F':'#E2DACF'};background:${checked?'#EEF5EF':'#fff'};margin-bottom:6px;cursor:pointer;" onclick="event.preventDefault();_batchDistToggle('${o.id}')">
           <input type="checkbox" ${checked?'checked':''} style="width:18px;height:18px;accent-color:#22211F;cursor:pointer;flex-shrink:0;" onclick="event.stopPropagation();_batchDistToggle('${o.id}')">
           <div style="flex:1;min-width:0;">
-            <div style="font-weight:700;color:#22211F;font-size:0.82rem;">${label} · ${o.pageName||''}</div>
+            <div style="font-weight:700;color:#22211F;font-size:0.82rem;">${label} · ${_pgN(o)||''}</div>
             <div style="font-size:0.72rem;color:#66625B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${prods}</div>
             ${(o.address||o.customerPhone)?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:3px;">
               ${o.address?`<span style="font-size:0.7rem;color:#3A3833;">📍 ${o.address}</span>`:''}
@@ -25674,7 +25679,7 @@ function _matchesSearch(o, q){
   if(!q)return true;
   const s=q.toLowerCase();
   return (o.customerPhone||'').includes(s)
-    ||(o.pageName||'').toLowerCase().includes(s)
+    ||(_pgN(o)||'').toLowerCase().includes(s)
     ||(o.address||'').toLowerCase().includes(s)
     ||(o.workerName||'').toLowerCase().includes(s)
     ||String(o.orderNum||'').includes(s)
@@ -28253,7 +28258,7 @@ function _showQRViewerResult(o){
     <div style="background:#22211F;padding:16px 18px 14px;border-radius:16px 16px 0 0;display:flex;align-items:center;justify-content:space-between;">
       <div style="text-align:center;flex:1;">
         <div style="color:#fff;font-weight:900;font-size:1rem;">${label}</div>
-        <div style="color:rgba(255,255,255,0.45);font-size:0.68rem;margin-top:2px;">${o.pageName||''}</div>
+        <div style="color:rgba(255,255,255,0.45);font-size:0.68rem;margin-top:2px;">${_pgN(o)||''}</div>
       </div>
       <span style="background:rgba(255,255,255,0.1);color:#fff;border-radius:20px;padding:4px 12px;font-size:0.72rem;font-weight:800;border:1px solid rgba(255,255,255,0.15);">${st.label}</span>
     </div>
@@ -28397,7 +28402,7 @@ async function _openQRRepAssignModal(o){
   const st=_empSt(o.status);
   const prods=(o.products||[{name:o.productName||'?',price:o.price||0,qty:1}]);
   const total=(o.netPrice!=null?o.netPrice:(o.totalPrice||prods.reduce((s,p)=>s+(p.price*(p.qty||1)),0)+(o.deliveryFee||0)));
-  document.getElementById('qrAssignOrderInfo').textContent=`${o.orderNum||('#'+o.id.slice(-6).toUpperCase())} · ${o.customerName||o.pageName} · ${total.toFixed(2)} د.أ`;
+  document.getElementById('qrAssignOrderInfo').textContent=`${o.orderNum||('#'+o.id.slice(-6).toUpperCase())} · ${o.customerName||_pgN(o)} · ${total.toFixed(2)} د.أ`;
   document.getElementById('qrAssignStatusBadge').innerHTML=`<div style="display:inline-block;padding:5px 14px;background:${st.bg};color:${st.color};border:1.5px solid ${st.border};border-radius:20px;font-size:0.82rem;font-weight:700;">${st.label}</div>`;
   const repSection=document.getElementById('qrAssignRepSection');
   const actionBtns=document.getElementById('qrAssignActionBtns');
@@ -28563,7 +28568,7 @@ async function qrAssignManualSend(){
   const o=_qrAssignOrder;
   const prods=(o.products||[{name:o.productName||'?',price:o.price||0,qty:1}]);
   const total=(o.netPrice!=null?o.netPrice:(o.totalPrice||prods.reduce((s,p)=>s+(p.price*(p.qty||1)),0)+(o.deliveryFee||0)));
-  const msg=`طلب توصيل 🚚\nالاسم: ${o.customerName||o.pageName}\nالهاتف: ${o.customerPhone}\nالعنوان: ${o.address}\nالمبلغ: ${total.toFixed(2)} د.أ`;
+  const msg=`طلب توصيل 🚚\nالاسم: ${o.customerName||_pgN(o)}\nالهاتف: ${o.customerPhone}\nالعنوان: ${o.address}\nالمبلغ: ${total.toFixed(2)} د.أ`;
   closeQRRepAssignModal();
   updateEmpOrderStatus(o.id,'delivering');
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`,'_blank');
@@ -28585,7 +28590,7 @@ function _renderDeliveryQueue(orders){
       <div style="font-weight:800;color:#B9802E;font-size:0.92rem;margin-bottom:12px;">⏳ انتظار مندوب (${waitingRep.length} طلب)</div>
       ${waitingRep.map(o=>`<div style="background:#fff;border:1.5px solid #EBD3A8;border-radius:10px;padding:9px 12px;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
         <div style="flex:1;min-width:0;">
-          <div style="font-weight:700;color:#7A5A1E;font-size:0.85rem;">${o.orderNum||('#'+o.id.slice(-6).toUpperCase())} · ${o.pageName||o.customerName||'—'}</div>
+          <div style="font-weight:700;color:#7A5A1E;font-size:0.85rem;">${o.orderNum||('#'+o.id.slice(-6).toUpperCase())} · ${_pgN(o)||o.customerName||'—'}</div>
           <div style="font-size:0.75rem;color:#66625B;">📞 ${o.customerPhone||'—'} · ${_orderNet(o).toFixed(2)} د.أ</div>
           <div style="font-size:0.75rem;color:#66625B;">📦 ${_orderProdsStr(o)}</div>
         </div>
@@ -28612,7 +28617,7 @@ function _renderDeliveryQueue(orders){
             <button onclick="sendQueuedRepOrders('${rep.name.replace(/'/g,"\\'")}','${waUrl.replace(/'/g,"\\'")}','${phone}')" style="padding:7px 13px;background:#25D366;color:#fff;border:none;border-radius:9px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.79rem;font-weight:700;cursor:pointer;flex-shrink:0;">📱 إرسال</button>
           </div>
           ${rep.orders.map(o=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-top:1px solid #e0f2fe;font-size:0.79rem;gap:6px;">
-            <span style="flex:1;min-width:0;">${o.orderNum||('#'+o.id.slice(-6).toUpperCase())} · ${o.pageName||o.customerName||''}</span>
+            <span style="flex:1;min-width:0;">${o.orderNum||('#'+o.id.slice(-6).toUpperCase())} · ${_pgN(o)||o.customerName||''}</span>
             <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
               <span style="font-weight:700;color:#3F5F7A;">${_orderNet(o).toFixed(2)} د.أ</span>
               <button onclick="_openRepPickerFromDetail('${o.id}')" style="padding:3px 8px;background:#EEF4F7;color:#3F5F7A;border:1px solid #CFE0EA;border-radius:6px;font-family:IBM Plex Sans Arabic,'Tajawal',sans-serif;font-size:0.72rem;font-weight:700;cursor:pointer;">🔄</button>
@@ -28653,7 +28658,7 @@ function _renderDeliveryQueue(orders){
               <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:3px;gap:6px;">
                 <div style="display:flex;align-items:center;gap:6px;min-width:0;">
                   ${_delivSelectMode?`<input type="checkbox" id="delivchk_${o.id}" ${_delivSelectedIds.has(o.id)?'checked':''} onchange="delivToggle('${o.id}')" style="width:18px;height:18px;accent-color:#6B5B95;flex-shrink:0;cursor:pointer;">`:''}
-                  <span style="font-weight:700;color:#4F4373;">${o.orderNum||('#'+o.id.slice(-6).toUpperCase())} — ${o.pageName||'—'}</span>
+                  <span style="font-weight:700;color:#4F4373;">${o.orderNum||('#'+o.id.slice(-6).toUpperCase())} — ${_pgN(o)||'—'}</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
                   <span style="font-weight:800;color:#2F6B45;">${_orderNet(o).toFixed(2)} د.أ</span>
@@ -28675,7 +28680,7 @@ function _renderDeliveryQueue(orders){
 
     // ── 3. قيد التوصيل — مجمّع بالمتجر/الصفحة ──
     const byStore={};
-    delivering.forEach(o=>{const k=o.pageName||'—';if(!byStore[k])byStore[k]={name:k,orders:[]};byStore[k].orders.push(o);});
+    delivering.forEach(o=>{const k=_pgN(o)||'—';if(!byStore[k])byStore[k]={name:k,orders:[]};byStore[k].orders.push(o);});
     html+=`<div style="background:#FBF2EA;border:1.5px solid #EFD3BC;border-radius:12px;padding:12px 14px;margin-bottom:16px;">
       <div style="font-weight:800;color:#8A4B1F;font-size:0.92rem;margin-bottom:12px;">🏪 قيد التوصيل — المتاجر/الصفحات (${delivering.length} طلب)</div>
       ${Object.values(byStore).map(store=>{
@@ -28714,7 +28719,7 @@ function _renderDeliveryQueue(orders){
 function _buildBatchRepMsg(orders,repName){
   const lines=orders.map((o,i)=>{
     const net=_orderNet(o);
-    return `${i+1}. ${o.customerName||o.pageName} · ${o.customerPhone}\n   ${o.address||''}${o.area?' ('+o.area+')':''}\n   📦 ${_orderProdsStr(o)}\n   المبلغ: ${net.toFixed(2)} د.أ`;
+    return `${i+1}. ${o.customerName||_pgN(o)} · ${o.customerPhone}\n   ${o.address||''}${o.area?' ('+o.area+')':''}\n   📦 ${_orderProdsStr(o)}\n   المبلغ: ${net.toFixed(2)} د.أ`;
   });
   return `طلبات توصيل 🚚\nالمندوب: ${repName}\nعدد الطلبات: ${orders.length}\n──────────────\n${lines.join('\n\n')}`;
 }
@@ -28722,7 +28727,7 @@ function _buildBatchRepMsg(orders,repName){
 function _buildRepCurrentDeliveryMsg(orders,repName){
   const lines=orders.map((o,i)=>{
     const net=_orderNet(o);
-    return `${i+1}. ${o.pageName||o.customerName||'—'} | ${o.customerPhone}\n   📍 ${o.address||'—'}${o.area?' ('+o.area+')':''}\n   📦 ${_orderProdsStr(o)}\n   💰 ${net.toFixed(2)} د.أ`;
+    return `${i+1}. ${_pgN(o)||o.customerName||'—'} | ${o.customerPhone}\n   📍 ${o.address||'—'}${o.area?' ('+o.area+')':''}\n   📦 ${_orderProdsStr(o)}\n   💰 ${net.toFixed(2)} د.أ`;
   });
   const total=orders.reduce((s,o)=>s+_orderNet(o),0);
   return `🚚 طلباتك الحالية\nالمندوب: ${repName}\nالعدد: ${orders.length} | الإجمالي: ${total.toFixed(2)} د.أ\n──────────────\n${lines.join('\n\n')}`;
@@ -28785,7 +28790,7 @@ async function sendQueuedRepOrders(repName,waUrl,repPhone){
     const batchId=_genBatchId();
     await db.collection('delivery_batches').doc(batchId).set({
       orders:orders.map(o=>({
-        id:o.id,orderNum:o.orderNum||'',pageName:o.pageName||'',
+        id:o.id,orderNum:o.orderNum||'',pageName:_pgN(o)||'',
         customerPhone:o.customerPhone||'',address:o.address||'',area:o.area||'',
         products:o.products||[],netPrice:o.netPrice!=null?o.netPrice:(o.totalPrice||0),notes:o.notes||''
       })),
@@ -30115,7 +30120,7 @@ let _szLed={id:'',lines:[],name:''};
 function _szCostWhy(o,oid,stName){
   if(!o)return {gone:true,why:'الطلب انحذف — بس سعر القطعة لسّا مسجّل على المتجر'};
   const num=o.orderNum||String(oid).slice(-5).toUpperCase();
-  const pg=o.pageName||o.storeName||o.source||'الموقع الإلكتروني';
+  const pg=_pgN(o)||o.storeName||o.source||'الموقع الإلكتروني';
   if(pg!==stName)return {id:oid,num,why:`الطلب صار لـ«${pg}» — سعر القطعة لسّا على هالمتجر`};
   if(o.status==='delivered'||o.status==='delivering')
     return {id:oid,num,why:`الطلب «${_empSt(o.status).label}» بس برّا فترة الكشف${o.deliveredDate?' ('+_szD(o.deliveredDate)+')':''}`};
@@ -30144,7 +30149,7 @@ async function openStoreLedger(id){
     const rows=[...mine(sSnap),...mine(sIn)].filter(r=>!seenRow.has(r.id)&&seenRow.add(r.id))
       .filter(s=>s.delivered!==false&&!_isPosSale(s)&&_srIn(id,s));
     const costBy={};rows.forEach(r=>{if(r.fromOrderId)(costBy[r.fromOrderId]=costBy[r.fromOrderId]||[]).push(r);});
-    const orders=(_opDayOrders||[]).filter(o=>(o.pageName||o.storeName||o.source||'الموقع الإلكتروني')===st.name&&_srInOrder(id,o));
+    const orders=(_opDayOrders||[]).filter(o=>(_pgN(o)||o.storeName||o.source||'الموقع الإلكتروني')===st.name&&_srInOrder(id,o));
     const seen=new Set();
     orders.forEach(o=>{
       const sf=_isStoreFulfilled(o);
@@ -30741,7 +30746,7 @@ window.openShowroomSettings=openShowroomSettings;window._showroomSave=_showroomS
 // بمتجر). ربح كل طلب (سعر الزبون − سعر الكتالوج = سعر متجر بتختاره) بيتقسم بالنص على متجرين بتختارهم.
 // لكل طلب «قيد التوصيل / تم التسليم» سجلّ بـ catalog_splits (بمعرّف الطلب): السعر بينحفظ أوّل مرّة (تغيير
 // الأسعار بعدين ما بيغيّر القديم)، والطلب الملغي أو اللي رجع لورا بينشال سجلّه. الرصيد والكشف بيقروا منه.
-const CAT_PAGE='catalog-page',CAT_PAGE_NAME='🛒 الكتالوج';
+// (CAT_PAGE و CAT_PAGE_NAME فوق، جنب EW_CAT_ID)
 let _catSplit={},_catSplitLoaded=false,_opCatShare={},_catSplitBusy=false,_catSplitAt=0;
 async function _loadCatSplit(force){
   if(_catSplitLoaded&&!force)return _catSplit;

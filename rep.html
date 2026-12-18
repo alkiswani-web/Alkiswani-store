@@ -376,6 +376,8 @@ main{flex:1;overflow-y:auto;padding:0 16px calc(112px + env(safe-area-inset-bott
 // ════════════════ أساسيات ════════════════
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// 🛒 صفحة الكتالوج صار اسمها «معرض روزميري وتنسيقة» (الطلبات القديمة لسّا مخزّن فيها «🛒 الكتالوج»)
+const pgName=o=>!o?'':(o.pageId==='catalog-page'||o.pageName==='🛒 الكتالوج')?'🛒 معرض روزميري وتنسيقة':(o.pageName||'');
 const f2=v=>(Math.round((Number(v)||0)*100)/100).toFixed(2);
 // أيقونات الواجهة (خط رفيع بلون النص)
 const ICO={
@@ -737,7 +739,7 @@ async function orderSheet(id){
   const addr=[o.area,o.address].filter(Boolean).join(' — ');
   const chips=p=>{const c=(Array.isArray(p.colorNumbers)?p.colorNumbers:[]).filter(x=>x&&(Number(x.num)||0)>0&&(Number(x.qty)||0)>0);
     return c.length?`<div class="chips">${c.map(x=>`<span class="n">${esc(x.num)} <em>×${esc(x.qty)}</em></span>`).join('')}</div>`:'';};
-  openSh('طلب '+orderLabel(o),[o.pageName,LBL[o.status]].filter(Boolean).join(' · '),`
+  openSh('طلب '+orderLabel(o),[pgName(o),LBL[o.status]].filter(Boolean).join(' · '),`
     <div class="cust">${pos?`<span class="cust-pos">${pos}</span>`:''}<b class="cust-n">${esc(custName(o))}</b></div>
     <div class="bill">
       <div><span class="k">اقبض من الزبون</span><b class="bill-amt n">${f2(custTotal(o))}</b>${o.deliveryFee?`<span class="bill-sub">للمحل <span class="n">${f2(collectOf(o))}</span> + توصيل <span class="n">${f2(o.deliveryFee)}</span></span>`:''}</div>
@@ -997,7 +999,7 @@ function _paintSup(){
   $('#reqBox').hidden=!reqs.length;
   $('#reqs').innerHTML=reqs.map(o=>`<div class="un"><span class="m" data-open="${esc(o.id)}">${esc(orderLabel(o))} · ${esc(custName(o))}<small>${o.repTransferReq?`↔ ${esc(o.repTransferReq.by)} بدّه يحوّله لـ${esc(o.repTransferReq.toName)}`:`${esc(o.repIssue.by)}: ${esc(o.repIssue.reason)} — للمدير`}</small></span>
     ${o.repTransferReq?`<button class="mini g" data-xok="${esc(o.id)}">وافق</button><button class="mini r" data-xno="${esc(o.id)}">لأ</button>`:`<button class="mini" data-open="${esc(o.id)}">افتح</button>`}</div>`).join('');
-  $('#unas').innerHTML=un.map(o=>`<div class="un"><span class="m" data-open="${esc(o.id)}">${esc(orderLabel(o))} · ${esc(custName(o))} — ${esc(o.area||'')}<small>${esc(LBL[o.status])}${o.pageName?' · '+esc(o.pageName):''}</small></span><b class="n">${f2(collectOf(o))}</b><button class="mini" data-assign="${esc(o.id)}">عيّن</button></div>`).join('')||'<div class="un"><span class="m">ما في طلبات بلا مندوب</span></div>';
+  $('#unas').innerHTML=un.map(o=>`<div class="un"><span class="m" data-open="${esc(o.id)}">${esc(orderLabel(o))} · ${esc(custName(o))} — ${esc(o.area||'')}<small>${esc(LBL[o.status])}${pgName(o)?' · '+esc(pgName(o)):''}</small></span><b class="n">${f2(collectOf(o))}</b><button class="mini" data-assign="${esc(o.id)}">عيّن</button></div>`).join('')||'<div class="un"><span class="m">ما في طلبات بلا مندوب</span></div>';
   $('#unBox').hidden=false;
   $('#reps').innerHTML=supReps().map(r=>{
     const mineO=onway.filter(o=>repOf(o)===r);const n=mineO.length;
