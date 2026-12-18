@@ -3664,7 +3664,7 @@ async function openOrderImage(id,opts){
   m.innerHTML=`<div class="oi-sh" role="dialog" aria-modal="true" aria-label="صورة الطلب"><div class="oi-hd"><b>صورة <em>الطلب</em> <small style="font:600 14px 'IBM Plex Sans Arabic',sans-serif;color:#66625B">#${_esc0(ref)}</small></b><button class="oi-x" onclick="closeOrderImage()" aria-label="سكّر">✕</button></div>
     ${opts.gate?'<div class="oi-gate">🔒 قبل ما ينسجّل الطلب: ابعت التأكيد للزبون على واتساب</div>':''}
     <div class="oi-pv" id="oiPv"><div class="oi-ld">⏳ عم نجهّز الصورة…</div></div>
-    <div class="oi-cf"><button type="button" id="oiConfirm" onclick="oiConfirm()" disabled>✅ تأكيد الطلب — ابعث الصورة للزبون</button><small id="oiCfNote">${_oiCfNote(o)}</small></div>
+    <div class="oi-cf"><button type="button" id="oiConfirm" onclick="oiConfirm()" disabled>✅ تأكيد الطلب — افتح محادثة الزبون</button><small id="oiCfNote">${_oiCfNote(o)}</small></div>
     <div class="oi-acts"><button class="oi-sec" id="oiSave" onclick="oiSave()" disabled>⬇️ احفظ</button><button class="oi-sec" id="oiShare" onclick="oiShare()" disabled>📤 شارك</button></div></div>`;
   m.onclick=e=>{if(e.target===m)closeOrderImage();};
   document.body.appendChild(m);
@@ -3689,9 +3689,9 @@ function oiSave(){
 }
 // ═══ ✅ «تأكيد الطلب» ═══
 // التأكيد بيصير على واتساب مش عالموقع (في زبائن ما بيعرفوا يكمّلوا اشي عالموقع):
-// بالموبايل بتفتح قائمة المشاركة بالصورة ومعها رسالة التأكيد ⇐ بتختار واتساب ومحادثة الزبون.
-// عالكمبيوتر (ما في مشاركة ملفات): بتنحفظ الصورة وبتنفتح محادثة الزبون برقمه والرسالة جاهزة، وبترفق الصورة.
-// واتساب ما بيسمح لموقع يبعت صورة لرقم مباشرة، فهاي أقصر طريق.
+// بالموبايل والكمبيوتر: الصورة بتنحفظ عندك، وبتنفتح محادثة الزبون مباشرة على رقمه المسجّل بالطلب والرسالة جاهزة
+// ⇐ بترفقلّه الصورة (📎 ← الصور). كان بالموبايل يفتح قائمة المشاركة وتختار المحادثة بإيدك (وممكن تغلط بالزبون).
+// واتساب ما بيسمح لموقع يبعت صورة لرقم مباشرة، فهاي أقصر طريق. «📤 شارك» لسّا موجود لو بدّك قائمة المشاركة.
 // بعدها بينعلّم الطلب «انبعت التأكيد» (confirmSentAt/By) وبتبيّن شارة على كرت الطلب.
 function _oiIntl(ph){ph=String(ph||'').replace(/\D/g,'');if(!ph)return '';
   if(ph.startsWith('00'))ph=ph.slice(2);return ph.startsWith('0')?'962'+ph.slice(1):ph;}
@@ -3708,7 +3708,7 @@ function _oiWhen(t){try{const d=t&&t.toDate?t.toDate():t instanceof Date?t:null;
 function _oiCfNote(o){
   const ref=o.orderNum||String(o.id).slice(-5).toUpperCase(),wa=_oiWaUrl(o,ref);
   const chat=wa?` · <a href="${_esc0(wa)}" target="_blank" rel="noopener">💬 افتح محادثته</a>`:' · ⚠️ ما في رقم هاتف عالطلب';
-  return (o.confirmSentAt?`✓ انبعت التأكيد ${_esc0(_oiWhen(o.confirmSentAt))}${o.confirmSentBy?' · '+_esc0(o.confirmSentBy):''}`:'بيفتح واتساب والصورة والرسالة جاهزين')+chat;
+  return (o.confirmSentAt?`✓ انبعت التأكيد ${_esc0(_oiWhen(o.confirmSentAt))}${o.confirmSentBy?' · '+_esc0(o.confirmSentBy):''}`:'بيحفظ الصورة عندك وبيفتح محادثة الزبون والرسالة جاهزة — ارفقله الصورة')+chat;
 }
 async function _oiMarkConfirmed(o){
   const by=(typeof _mvWho==='function'&&_mvWho())||'';
@@ -3725,16 +3725,12 @@ function _oiShowAfter(){const b=document.getElementById('oiConfirm');if(!b||!_oi
   b.textContent='📝 انبعت التأكيد — كمّل سجّل الطلب';b.className='oi-next';b.disabled=false;
   b.onclick=()=>{const f=_oiCur&&_oiCur.after;closeOrderImage();if(f)f();};}
 async function oiConfirm(){
-  if(!_oiCur||!_oiCur.o)return;const {o,ref}=_oiCur,msg=_oiConfirmMsg(o,ref);
-  const f=new File([_oiCur.blob],_oiCur.name,{type:'image/jpeg'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){
-    try{await navigator.share({files:[f],text:msg});}catch(e){if(e&&e.name==='AbortError')return;toast('⚠️ ما زبطت المشاركة — جرّب «افتح محادثته»');return;}
-    await _oiMarkConfirmed(o);return;
-  }
+  if(!_oiCur||!_oiCur.o)return;const {o,ref}=_oiCur;
   const wa=_oiWaUrl(o,ref);
   if(!wa){toast('⚠️ ما في رقم هاتف عالطلب');return;}
+  // الصورة بتنحفظ بالجهاز، ومحادثة الزبون بتنفتح على رقمه — بنفس الكبسة (المتصفّح بيسمح بفتح واتساب بس من كبسة)
   oiSave();window.open(wa,'_blank');
-  toast('⬇️ انحفظت الصورة — ارفقها بمحادثة الزبون');
+  toast('⬇️ الصورة انحفظت عندك — بمحادثة الزبون اضغط 📎 وارفقها من الصور');
   await _oiMarkConfirmed(o);
 }
 // ═══ 🔒 التأكيد خطوة إجبارية قبل ما طلب الموقع/الكتالوج ينسجّل ═══
