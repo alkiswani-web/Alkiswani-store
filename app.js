@@ -6838,7 +6838,7 @@ async function posSave(){
     const ids=[];
     // 📦 كمية المنتجات من القاعدة قبل ما نسجّل شو انخصم (ذاكرة الجهاز ممكن تكون قديمة)
     await _prdRefresh(_posCart.filter(it=>!(it.colorNumbers||[]).length).map(it=>it.id));
-    await _loadShowroom();
+    await _loadShowroom();await _loadCatSplit();
     _posCart.forEach((it,i)=>ids.push(posId+'_'+i));
     // المخزون بينقص بنفس الدفعة اللي بتسجّل البيعة (مع سجلّ الحركة) — يا الكل يا ولا اشي، وبتنحفظ حتى لو النت قاطع.
     // البصمة على كل بيعة (stockFoot/stockFootP) هي نفسها اللي انكتب هون
@@ -9689,7 +9689,7 @@ async function empCatFill(id){
   if(_cat&&sel&&![...sel.options].some(o=>o.value===CAT_PAGE))sel.insertAdjacentHTML('beforeend',`<option value="${CAT_PAGE}">${CAT_PAGE_NAME}</option>`);
   const gp=_cat?{id:CAT_PAGE,why:'cat'}:await _catGuessPage(r,_empPagesCache);
   if(sel&&gp){_empPickPage(gp.id);
-    if(gp.why==='cat')setTimeout(()=>toast(_catThirdsOn()?'🏬 طلب معرض — '+_galPctTxt(_galPct(_catSplit))+' الربح للمعرض والباقي بالنص':'🛒 طلب كتالوج — ربحه بينقسم بالنص على متجرين'),1200);
+    if(gp.why==='cat')setTimeout(()=>toast(_catThirdsOn()?'🏬 طلب معرض — ربحه بينقسم حسب إعدادات المعرض':'🛒 طلب كتالوج — ربحه بينقسم بالنص على متجرين'),1200);
     if(gp.why==='last')setTimeout(()=>toast('📄 المتجر: '+(((_empPagesCache||[]).find(p=>p.id===gp.id)||{}).name||'')+' — من آخر طلب للزبون، غيّريه إذا لازم'),1200);}
   else if(sel&&!sel.value&&_empCurrentUser.defaultPage){
     const m=(_empPagesCache||[]).find(p=>p.id===_empCurrentUser.defaultPage||p.name===_empCurrentUser.defaultPage);
@@ -11315,7 +11315,8 @@ function _catMemo(o){
   const st=Array.isArray((_catSplit||{}).shareStores)?_catSplit.shareStores:[];
   const nm=id=>(((_opAllStoresList&&_opAllStoresList.length?_opAllStoresList:_opStoresList)||[]).find(s=>s.id===id)||{}).name||'';
   const names=st.map(nm).filter(Boolean),two=names.length===2?_roEsc(names[0])+' و'+_roEsc(names[1]):'المتجرين';
-  if(_catThirdsOn(o.deliveredDate||o.date))return `<div class="oc-memo cat">🏬 طلب معرض — ${_galPctTxt(_galPct(_catSplit))} الربح للمعرض، والباقي بالنص: ${two}</div>`;
+  if(_catThirdsOn(o.deliveredDate||o.date)){const cf=_galConf(_catSplit);
+    return `<div class="oc-memo cat">🏬 طلب معرض — ربحه: المعرض ${_galPctTxt(cf.gal)}${cf.stores.map(x=>'، '+_roEsc(nm(x.id)||'متجر')+' '+_galPctTxt(x.pct)).join('')}</div>`;}
   return `<div class="oc-memo cat">🛒 طلب كتالوج — ربحه بينقسم بالنص${names.length===2?': '+two:' على متجرين'}</div>`;
 }
 // المخزون اتغيّر (وارد، جرد، بيع): منحدّث الشريط والكروت مكانها بلا ما نعيد رسم القائمة
@@ -30155,7 +30156,7 @@ async function openStoreLedger(id){
     // حصّة المتجر من ربح المعرض — من نفس قراءة مبيعات ما بعد الصفر
     [...sSnap.docs].map(d=>({id:d.id,...d.data()})).filter(s=>_isPosSale(s)&&s.delivered!==false&&s.returned!==true
       &&s.showroom&&s.showroom.shares&&(Number(s.showroom.shares[id])||0)>0.004&&_srIn(id,s)).forEach(s=>{
-      L.push({k:'sr',d:s.date||'',v:Number(s.showroom.shares[id])||0,name:s.productName||'',qty:s.qty||1,sale:(Number(s.sellPrice)||0)*(Number(s.qty)||1),price:(Number(s.showroom.price)||0)*(Number(s.qty)||1)});});
+      L.push({k:'sr',d:s.date||'',v:Number(s.showroom.shares[id])||0,name:s.productName||'',qty:s.qty||1,sale:(Number(s.sellPrice)||0)*(Number(s.qty)||1),price:(Number(s.showroom.price)||0)*(Number(s.qty)||1),v2:s.showroom.v===2,cost:(Number(s.showroom.cost)||0)*(Number(s.qty)||1)});});
     rows.filter(r=>!seen.has(r.id)).forEach(r=>{const c=(Number(r.sellPrice)||0)*(Number(r.qty)||1);
       L.push({k:r.fromOrderId?'c':'s',d:r.date||'',name:r.productName||'',qty:r.qty||1,v:-c,ord:r.fromOrderId||'',rid:r.id,unit:Number(r.sellPrice)||0});});
     mine(pSnap).forEach(p=>{
@@ -30193,8 +30194,9 @@ async function openStoreLedger(id){
     const amt=`<div class="szA szN"><b class="${l.v>0.009?'szUp':l.v<-0.009?'szDn':''}">${l.v>0?'+':l.v<0?'−':''}${_szF(Math.abs(l.v))}</b><small>${lbl(l.run)}</small></div>`;
     if(l.k==='o'&&l.sf)return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">🏪</span><div class="t"><b>طلب #${_clrEsc(l.num)} · طلّعه المتجر</b><small>${_szD(l.d)} · استلمه جاهز منّا، فعليه سعر المتجر${l.noCost?' · ⚠️ بلا تكلفة مسجّلة':''}</small><div class="szTrio szN"><span>سعر المتجر <b>${_szF(l.cost)}</b></span></div></div>${amt}</div>`;
     if(l.k==='o')return `<div class="szLn"><span class="szIc" style="background:rgba(226,196,131,.13)">🛒</span><div class="t"><b>طلب #${_clrEsc(l.num)} · ${stLbl[l.st]||''}</b><small>${_szD(l.d)} · ربح المتجر بيزيد اللي عليك${l.noCost?' · ⚠️ بلا تكلفة مسجّلة':''}</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>سعر المتجر <b>${_szF(l.cost)}</b></span><span>ربحه <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
-    if(l.k==='cs'&&l.v2)return `<div class="szLn" role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(l.ord)}')" style="cursor:pointer"><span class="szIc" style="background:rgba(143,217,182,.13)">🏬</span><div class="t"><b>ربح المعرض · طلب <span class="szN">#${_clrEsc(l.num)}</span></b><small>${_szD(l.d)} · المعرض أخد ${_szF(l.gal)}، والباقي بالنص</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>التكلفة <b>${_szF(l.cost)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
+    if(l.k==='cs'&&l.v2)return `<div class="szLn" role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(l.ord)}')" style="cursor:pointer"><span class="szIc" style="background:rgba(143,217,182,.13)">🏬</span><div class="t"><b>ربح المعرض · طلب <span class="szN">#${_clrEsc(l.num)}</span></b><small>${_szD(l.d)} · المعرض أخد ${_szF(l.gal)} · حصّته من الربح</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>التكلفة <b>${_szF(l.cost)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='cs')return `<div class="szLn" role="button" tabindex="0" onclick="openOpOrderDetail('${_clrEsc(l.ord)}')" style="cursor:pointer"><span class="szIc" style="background:rgba(226,196,131,.13)">🛒</span><div class="t"><b>ربح الكتالوج · طلب <span class="szN">#${_clrEsc(l.num)}</span></b><small>${_szD(l.d)} · نصّ ربح الطلب إله</small><div class="szTrio szN"><span>الزبون <b>${_szF(l.cash)}</b></span><span>سعر الكتالوج <b>${_szF(l.price)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
+    if(l.k==='sr'&&l.v2)return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">🏬</span><div class="t"><b>ربح المعرض · ${_clrEsc(l.name)}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · بيع مباشر · حصّته من الربح</small><div class="szTrio szN"><span>البيع <b>${_szF(l.sale)}</b></span><span>التكلفة <b>${_szF(l.cost)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='sr')return `<div class="szLn"><span class="szIc" style="background:rgba(226,196,131,.13)">🏬</span><div class="t"><b>ربح المعرض · ${_clrEsc(l.name)}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · نصّ ربح البيعة إله</small><div class="szTrio szN"><span>البيع <b>${_szF(l.sale)}</b></span><span>سعر المعرض <b>${_szF(l.price)}</b></span><span>حصّته <b>${_szF(l.v)}</b></span></div></div>${amt}</div>`;
     if(l.k==='s')return `<div class="szLn"><span class="szIc" style="background:rgba(143,217,182,.13)">🧾</span><div class="t"><b>بيع مباشر${l.name?' · '+_clrEsc(l.name):''}${l.qty>1?' ×'+l.qty:''}</b><small>${_szD(l.d)} · ${l.qty>1?l.qty+' × '+_szF(l.unit)+' · ':''}المتجر اشترى منك، فصار عليه</small>
       <button onclick="szDelSale('${l.rid}','${id}')" style="margin-top:6px;border:1px solid rgba(242,164,155,.35);background:#3a1c19;color:#f2a49b;border-radius:9px;padding:4px 10px;font-family:IBM Plex Sans Arabic,Tajawal,sans-serif;font-size:.74rem;font-weight:800;cursor:pointer">🗑 احذف البيعة</button></div>${amt}</div>`;
@@ -30691,6 +30693,13 @@ function _showroomOn(date){
   const c=_showroom||{};return !!(c.priceStoreId&&Array.isArray(c.shareStores)&&c.shareStores.length===2&&c.from&&(date||jordanDateStr())>=c.from);
 }
 function _showroomRow(it,date){
+  // 🏬 من تاريخ الحساب الجديد: البيع المباشر بالمعرض زي طلبات المعرض — (سعر البيع − التكلفة) بينقسم حسب إعدادات المعرض
+  if(_catThirdsOn(date)&&_galConf(_catSplit).stores.length){
+    const conf=_galConf(_catSplit),p=_prodById(it.id),k=_galleryCost(p),q=Number(it.qty)||0;
+    if(!(k>0))return {showroom:{missing:true,v:2}};
+    const sale=(Number(it.price)||0)*q,profit=Math.max(0,Math.round((sale-k*q)*100)/100),sp=_galShares(profit,conf);
+    return {showroom:{v:2,profit,cost:k,galleryPct:conf.gal,pcts:_galPcts(conf),galleryShare:sp.gal,shares:sp.shares}};
+  }
   if(!_showroomOn(date))return {};
   const c=_showroom,p=_prodById(it.id);
   const unit=p&&p.storePrices?Number(p.storePrices[c.priceStoreId])||0:0;
@@ -30749,7 +30758,9 @@ async function _loadCatSplit(force){
   _catSplitLoaded=true;return _catSplit;
 }
 function _catSplitOn(date){
-  const c=_catSplit||{};return !!(c.priceStoreId&&Array.isArray(c.shareStores)&&c.shareStores.length===2&&c.from&&(date||jordanDateStr())>=c.from);
+  const c=_catSplit||{},d=date||jordanDateStr();
+  if(c.thirdsFrom&&Array.isArray(c.split)&&c.split.length&&d>=c.thirdsFrom)return true;
+  return !!(c.priceStoreId&&Array.isArray(c.shareStores)&&c.shareStores.length===2&&c.from&&d>=c.from);
 }
 const _isCatOrder=o=>!!o&&o.pageId===CAT_PAGE;
 // ═══ 🏬 ربح المعرض أثلاث (v2) ═══
@@ -30763,6 +30774,21 @@ function _galleryCost(prod){
   return prod?Math.round(((Number(prod.rawMaterialCost)||0)+(Number(prod.treeCost)||0)+(Number(prod.machineWorkerWage)||0))*1000)/1000:0;
 }
 const _catThirdsOn=(date)=>{const c=_catSplit||{};return !!(c.thirdsFrom&&(date||jordanDateStr())>=c.thirdsFrom);};
+// 🏬 مين بياخد من ربح المعرض وكم: {gal: نسبة المعرض، stores:[{id,pct}]}. النسب بالمية ومجموعها ١٠٠.
+// إعداد جديد (split) ⇐ زي ما انكتب. إعداد قبله (متجرين) ⇐ الباقي بعد حصّة المعرض بالنص.
+function _galConf(c){
+  c=c||{};const gal=_galPct(c);
+  if(Array.isArray(c.split)&&c.split.length)return {gal,stores:c.split.filter(x=>x&&x.id).map(x=>({id:x.id,pct:Number(x.pct)||0}))};
+  const sh=Array.isArray(c.shareStores)?c.shareStores.filter(Boolean):[];
+  return {gal,stores:sh.map(id=>({id,pct:(100-gal)/sh.length}))};
+}
+// تقسيم ربح: كل متجر حصّته مدوّرة، والمعرض بياخد الباقي (عشان المجموع يطلع الربح بالزبط)
+function _galShares(profit,conf){
+  const shares={};let used=0;
+  (conf.stores||[]).forEach(x=>{const v=Math.round(profit*x.pct)/100;shares[x.id]=Math.round(((shares[x.id]||0)+v)*100)/100;used+=v;});
+  return {shares,gal:Math.round((profit-used)*100)/100};
+}
+const _galPcts=conf=>{const o={};(conf.stores||[]).forEach(x=>{o[x.id]=x.pct;});return o;};
 // أي حساب للطلب: السجلّ القديم بيضل على نظامه، والجديد حسب تاريخ الطلب
 function _catSplitCalc(o,prev){
   if(prev)return (prev.v===2)?_catSplitCalc2(o,prev):_catSplitCalc1(o,prev);
@@ -30770,8 +30796,12 @@ function _catSplitCalc(o,prev){
 }
 function _catSplitCalc2(o,prev){
   const c=_catSplit||{};
-  const stores=(prev&&Array.isArray(prev.stores)&&prev.stores.length===2)?prev.stores:c.shareStores;
-  const pct=(prev&&prev.galleryPct!=null)?Number(prev.galleryPct):_galPct(c);
+  // النسب بتنحفظ بالسجلّ أوّل مرّة: تغييرها بعدين بيمشي على الطلبات الجاية بس
+  let conf;
+  if(prev&&prev.pcts)conf={gal:Number(prev.galleryPct),stores:Object.entries(prev.pcts).map(([id,pct])=>({id,pct:Number(pct)||0}))};
+  else if(prev)conf={gal:Number(prev.galleryPct),stores:(prev.stores||[]).map(id=>({id,pct:(100-Number(prev.galleryPct))/(prev.stores||[]).length}))};
+  else conf=_galConf(c);
+  const stores=conf.stores.map(x=>x.id),pct=conf.gal;
   // التكلفة بتنحفظ أوّل مرّة: تغييرها بعدين ما بيغيّر طلب انحسب
   const costs=Object.assign({},(prev&&prev.costs)||{});
   const noCost=[],items=[];let cost=0;
@@ -30790,12 +30820,11 @@ function _catSplitCalc2(o,prev){
   cost=Math.round(cost*100)/100;
   const bad=noCost.length>0;
   const profit=bad?0:Math.max(0,Math.round((cash-cost)*100)/100);
-  const gal=Math.round(profit*pct)/100;
-  const rest=Math.round((profit-gal)*100)/100,half=Math.round(rest/2*100)/100;
+  const sp=_galShares(profit,conf);
   return {orderId:o.id,orderNum:String(o.orderNum||o.id.slice(-5).toUpperCase()),date:o.deliveredDate||o.date||jordanDateStr(),status:o.status,
-    cash,price:cash,cost,profit,stores,costs,items,missing:noCost,noCost,
-    galleryPct:pct,galleryShare:bad?0:gal,
-    shares:bad?{}:{[stores[0]]:half,[stores[1]]:Math.round((rest-half)*100)/100},v:2};
+    cash,price:cash,cost,profit,stores,pcts:_galPcts(conf),costs,items,missing:noCost,noCost,
+    galleryPct:pct,galleryShare:bad?0:sp.gal,
+    shares:bad?{}:sp.shares,v:2};
 }
 // حساب حصّة طلب (v1، نص بنص على متجرين): prev = السجلّ القديم (بنفس متجر السعر والمتجرين وأسعار القطع اللي انحفظت أوّل مرّة)
 function _catSplitCalc1(o,prev){
@@ -30858,63 +30887,98 @@ async function _catSplitSync(force){
   }catch(e){console.warn('catSplitSync',e);}
   _catSplitBusy=false;return n;
 }
+// ═══ 🏬 إعدادات المعرض (وحدة لطلبات المعرض والبيع المباشر) ═══
+let _gsRows=[];
+const _gsShow=v=>Math.abs(v-_GAL_PCT0)<0.006?'33.33':String(Math.round((Number(v)||0)*100)/100);
+const _gsNum=v=>{const n=Number(String(v==null?'':v).trim());return Math.abs(n-33.33)<0.006?_GAL_PCT0:n;};
+function _gsStores(){return (_opStoresList||[]).filter(s=>!s.archived);}
+function _gsPaint(){
+  const w=document.getElementById('gsRows');if(!w)return;
+  const inp='padding:10px 11px;border-radius:11px;border:1px solid rgba(255,255,255,.12);background:#0f1814;color:#eef2ee;font-family:IBM Plex Sans Arabic,Tajawal,sans-serif;font-size:.9rem';
+  const S=_gsStores();
+  w.innerHTML=_gsRows.map((r,i)=>`<div style="display:flex;gap:6px;align-items:center;margin-top:8px">
+    <select style="${inp};flex:1;min-width:0" onchange="_gsSet(${i},'id',this.value)"><option value="">— اختار متجر —</option>${S.map(s=>`<option value="${s.id}"${s.id===r.id?' selected':''}>${_clrEsc(s.name)}</option>`).join('')}</select>
+    <input type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${_clrEsc(r.pct)}" oninput="_gsSet(${i},'pct',this.value)" style="${inp};width:84px;text-align:center">
+    <span style="color:#9fb3a8">٪</span>
+    <button type="button" onclick="_gsDel(${i})" aria-label="شيل" style="border:none;background:rgba(227,167,151,.15);color:#E3A797;border-radius:9px;padding:9px 11px;cursor:pointer">✕</button></div>`).join('');
+  _gsSum();
+}
+function _gsAdd(){_gsRows.push({id:'',pct:''});_gsPaint();}
+function _gsSet(i,k,v){if(_gsRows[i]){_gsRows[i][k]=v;_gsSum();}}
+function _gsDel(i){_gsRows.splice(i,1);_gsPaint();}
+function _gsSum(){
+  const el=document.getElementById('gsSum');if(!el)return;
+  const t=_gsNum(document.getElementById('gsGal').value)+_gsRows.reduce((t,r)=>t+_gsNum(r.pct),0);
+  const ok=Math.abs(t-100)<0.05;
+  el.innerHTML=`المجموع: <b class="szN">${Math.round(t*100)/100}٪</b> ${ok?'✅':'— لازم يطلع ١٠٠٪'}`;el.style.color=ok?'#8FD9B6':'#E3A797';
+}
 async function openCatalogSplitSettings(){
   if(!_currentAdminUser){toast('للإدارة بس');return;}
   if(!_opStoresList.length)await loadOpStores();
   await _loadCatSplit(true);
   _szCss();
-  const c=_catSplit||{},S=(_opStoresList||[]).filter(s=>!s.archived);
+  const c=_catSplit||{},S=_gsStores();
   const inp='width:100%;padding:11px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.12);background:#0f1814;color:#eef2ee;font-family:IBM Plex Sans Arabic,Tajawal,sans-serif;font-size:.92rem';
-  const sel=(id,cur)=>`<select id="${id}" style="${inp}"><option value="">— اختار متجر —</option>${S.map(s=>`<option value="${s.id}"${s.id===cur?' selected':''}>${_clrEsc(s.name)}</option>`).join('')}</select>`;
-  const sh=Array.isArray(c.shareStores)?c.shareStores:[];
-  const pct=_galPct(c),pctShow=Math.abs(pct-_GAL_PCT0)<0.01?'33.33':String(Math.round(pct*100)/100);
+  const conf=_galConf(c);
+  _gsRows=conf.stores.map(x=>({id:x.id,pct:_gsShow(x.pct)}));
+  if(!_gsRows.length){
+    // أوّل مرّة: روزميري ومدينة الخشب (إذا لقيناهم بالاسم) — ثلث لكل واحد
+    const f=re=>(S.find(s=>re.test(s.name||''))||{}).id||'';
+    _gsRows=[{id:f(/روز/),pct:'33.33'},{id:f(/خشب/),pct:'33.33'}];
+  }
   let miss=0,galSum=0,galN=0;
-  try{if(c.from){const q=await db.collection('catalog_splits').where('date','>=',c.from).get();
+  try{if(c.from||c.thirdsFrom){const q=await db.collection('catalog_splits').where('date','>=',c.thirdsFrom||c.from).get();
     q.docs.forEach(d=>{const x=d.data();if((x.missing||[]).length)miss++;if(x.v===2){galSum+=Number(x.galleryShare)||0;galN++;}});}}catch(e){}
   galSum=Math.round(galSum*100)/100;
-  _szOpen('szCatS',`<div class="szTop"><h2>${CAT_PAGE_NAME}</h2><button class="szX" onclick="_szClose('szCatS')" aria-label="إغلاق">✕</button></div>
-    <div class="szCard"><div class="szL" style="line-height:1.9">ربح كل طلب معرض = اللي دفعه الزبون (بلا التوصيل) − التكلفة. التكلفة = مواد خام + شجر + أجرة ماكينة.<br>من الربح: حصّة للمعرض، والباقي بالنص على المتجرين، وبتنزل حصّة كل متجر بكشفه.<br>مثال: تكلفة ١٫٢٥ والزبون دفع ٢٫٥٠ ⇐ ربح ١٫٢٥ ⇐ ثلثه للمعرض وثلث لكل متجر.</div></div>
-    ${galN?`<div class="szCard"><b>🏬 حصّة المعرض لحد هلّق</b><div class="szL" style="font-size:1rem;color:#8FD9B6"><b class="szN">${_szF(galSum)}</b> من ${galN} طلب</div></div>`:''}
+  _szOpen('szCatS',`<div class="szTop"><h2>🏬 إعدادات المعرض</h2><button class="szX" onclick="_szClose('szCatS')" aria-label="إغلاق">✕</button></div>
+    <div class="szCard"><div class="szL" style="line-height:1.9">لطلبات «${_clrEsc(CAT_PAGE_NAME.replace(/^🛒\s*/,''))}» وللبيع المباشر بالمعرض: الربح = اللي دفعه الزبون (بلا التوصيل) − التكلفة (مواد خام + شجر + أجرة ماكينة).<br>الربح بينقسم حسب النسب تحت، وحصّة كل متجر بتنزل بكشفه.</div></div>
+    ${galN?`<div class="szCard"><b>🏬 حصّة المعرض من الطلبات لحد هلّق</b><div class="szL" style="font-size:1rem;color:#8FD9B6"><b class="szN">${_szF(galSum)}</b> من ${galN} طلب</div></div>`:''}
     ${miss?`<div class="szCard"><div class="szL" style="color:#E3A797">⚠️ ${miss} طلب فيه منتج بلا تكلفة (أو بلا سعر بالحساب القديم) — ما انقسم ربحه. حطّ التكلفة بشاشة المنتج.</div></div>`:''}
-    <div class="szCard"><b>حصّة المعرض من الربح (٪)</b><input id="csGal" type="number" min="0" max="100" step="0.01" inputmode="decimal" style="${inp}" value="${pctShow}">
-      <div class="szL">33.33 = ثلث. الباقي بينقسم بالنص على المتجرين.</div></div>
-    <div class="szCard"><b>الباقي بيتقسم بالنص على</b>${sel('csA',sh[0]||'')}${sel('csB',sh[1]||'')}</div>
-    <div class="szCard"><b>الحساب الجديد (حصّة للمعرض) من تاريخ</b><input id="csThirds" type="date" style="${inp}" value="${_clrEsc(c.thirdsFrom||jordanDateStr())}"><div class="szL">الطلبات قبل هالتاريخ بتضل على الحساب القديم (نص بنص).</div></div>
-    <div class="szCard"><b>الحساب القديم (نص بنص): سعر الأساس = سعر متجر</b>${sel('csPrice',c.priceStoreId||'')}
-      <div class="szL">بس للطلبات قبل تاريخ الحساب الجديد.</div></div>
-    <div class="szCard"><b>تقسيم الربح شغّال من تاريخ</b><input id="csFrom" type="date" style="${inp}" value="${_clrEsc(c.from||jordanDateStr())}"><div class="szL">الطلبات قبل هالتاريخ ما إلها تقسيم أصلاً.</div></div>
+    <div class="szCard"><b>تقسيم الربح</b>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><div style="flex:1;font-weight:700">🏬 المعرض</div>
+        <input id="gsGal" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${_gsShow(conf.gal)}" oninput="_gsSum()" style="${inp};width:84px;text-align:center"><span style="color:#9fb3a8">٪</span><span style="width:38px"></span></div>
+      <div id="gsRows"></div>
+      <button type="button" class="szBtn szGhost" style="margin-top:10px" onclick="_gsAdd()">＋ أضف متجر</button>
+      <div id="gsSum" class="szL" style="margin-top:8px"></div>
+      <div class="szL">33.33 = ثلث.</div></div>
+    <div class="szCard"><b>من تاريخ</b><input id="csThirds" type="date" style="${inp}" value="${_clrEsc(c.thirdsFrom||jordanDateStr())}"><div class="szL">الطلبات والبيعات قبل هالتاريخ بتضل زي ما انحسبت. تغيير النسب بيمشي على الجاي بس.</div></div>
     <button class="szBtn szMint" onclick="_catSplitSave()">💾 احفظ</button>
-    ${c.priceStoreId?`<button class="szBtn szGhost" onclick="_catSplitOff()">إيقاف تقسيم ربح المعرض</button>`:''}`);
+    ${(c.thirdsFrom||c.priceStoreId)?`<button class="szBtn szGhost" onclick="_catSplitOff()">إيقاف تقسيم ربح المعرض</button>`:''}`);
+  _gsPaint();
 }
 async function _catSplitSave(){
-  const v=id=>document.getElementById(id).value;
-  const priceStoreId=v('csPrice'),a=v('csA'),b=v('csB'),from=v('csFrom'),thirdsFrom=v('csThirds'),galRaw=String(v('csGal')||'').trim();
-  if(!priceStoreId||!a||!b){toast('اختار سعر المعرض والمتجرين');return;}
-  if(a===b){toast('اختار متجرين مختلفين');return;}
-  if(!from||!thirdsFrom){toast('اختار التاريخ');return;}
-  const gp=Number(galRaw);
-  if(galRaw===''||!isFinite(gp)||gp<0||gp>100){toast('حصّة المعرض لازم رقم من 0 لـ 100');return;}
-  const galleryPct=Math.abs(gp-33.33)<0.006?_GAL_PCT0:gp;
+  const thirdsFrom=document.getElementById('csThirds').value;
+  const gal=_gsNum(document.getElementById('gsGal').value);
+  const rows=_gsRows.map(r=>({id:r.id,pct:_gsNum(r.pct)}));
+  if(!thirdsFrom){toast('اختار التاريخ');return;}
+  if(!rows.length){toast('أضف متجر واحد ع الأقل');return;}
+  if(rows.some(r=>!r.id)){toast('اختار المتجر بكل سطر');return;}
+  if(new Set(rows.map(r=>r.id)).size!==rows.length){toast('في متجر مكرّر');return;}
+  if(![gal,...rows.map(r=>r.pct)].every(v=>isFinite(v)&&v>=0&&v<=100)||rows.some(r=>!(r.pct>0))){toast('النسب لازم أرقام من 0 لـ 100');return;}
+  const tot=gal+rows.reduce((t,r)=>t+r.pct,0);
+  if(Math.abs(tot-100)>0.05){toast('مجموع النسب لازم ١٠٠٪ (هلّق '+(Math.round(tot*100)/100)+'٪)');return;}
+  const c=_catSplit||{};
   try{
     const batch=db.batch();
-    batch.set(db.collection('operator_config').doc('catalog_split'),{priceStoreId,shareStores:[a,b],from,thirdsFrom,galleryPct,at:firebase.firestore.FieldValue.serverTimestamp(),by:_currentAdminUser});
-    // صفحة المعرض (مش مربوطة بمتجر) — وطلبات الكتالوج ما عادت تسأل عن الصفحة
+    // merge: الإعدادات القديمة (متجر سعر الأساس والمتجرين) بتضل للطلبات قبل التاريخ
+    batch.set(db.collection('operator_config').doc('catalog_split'),{split:rows,galleryPct:gal,thirdsFrom,from:(c.from&&c.from<thirdsFrom)?c.from:thirdsFrom,
+      at:firebase.firestore.FieldValue.serverTimestamp(),by:_currentAdminUser},{merge:true});
     batch.set(db.collection('employee_pages').doc(CAT_PAGE),{name:CAT_PAGE_NAME,catalog:true},{merge:true});
     batch.set(db.collection('operator_config').doc('catalog_cfg'),{split:true},{merge:true});
     await batch.commit();
-    await _loadCatSplit(true);_szClose('szCatS');toast('✅ انحفظ — طلبات المعرض من '+_szD(thirdsFrom)+': '+_galPctTxt(galleryPct)+' للمعرض والباقي بالنص');
+    await _loadCatSplit(true);_szClose('szCatS');toast('✅ انحفظ — ربح المعرض من '+_szD(thirdsFrom)+' بينقسم حسب النسب');
     _catSplitSync(true).then(n=>{if(n&&typeof _loadOpSessionData==='function')_loadOpSessionData();});
   }catch(e){toast('❌ '+(e.message||e));}
 }
 async function _catSplitOff(){
   if(!confirm('نوقف تقسيم ربح المعرض؟ الكتالوج بيرجع يسأل عن الصفحة، والطلبات الجاية ما بتنقسم (القديمة بتضل).'))return;
   try{const batch=db.batch();
-    batch.set(db.collection('operator_config').doc('catalog_split'),{priceStoreId:'',shareStores:[],from:'',thirdsFrom:''});
+    batch.set(db.collection('operator_config').doc('catalog_split'),{priceStoreId:'',shareStores:[],from:'',thirdsFrom:'',split:[]});
     batch.set(db.collection('operator_config').doc('catalog_cfg'),{split:false},{merge:true});
     await batch.commit();await _loadCatSplit(true);_szClose('szCatS');toast('انوقف');}
   catch(e){toast('❌ '+(e.message||e));}
 }
-window.openCatalogSplitSettings=openCatalogSplitSettings;window._catSplitSave=_catSplitSave;window._catSplitOff=_catSplitOff;
+window.openCatalogSplitSettings=openCatalogSplitSettings;window._catSplitSave=_catSplitSave;window._catSplitOff=_catSplitOff;window._gsSet=_gsSet;window._gsDel=_gsDel;window._gsPaint=_gsPaint;window._gsAdd=_gsAdd;window._gsSum=_gsSum;
 
 
 // ═══ ألوان انحذفت بالغلط ═══
