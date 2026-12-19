@@ -14605,7 +14605,7 @@ async function sendDailyReport(){
 // فوراً — فالشي اليومي لسا بضغطة وحدة — ومعها صفُّ وجهاتها.
 const OP_FAM=[
   {k:'work', label:'📋 الشغل',    tabs:[['oporders','📋 الطلبات'],['@catreq','🛍️ الكتالوج','openCatAdmin()'],['sales','🛒 مبيعات'],['reps','🚚 مناديب']]},
-  {k:'money',label:'💰 المال',    tabs:[['balance','🌿 الرصيد'],['expenses','🧾 مصاريف'],['@stores','🏪 حسابات المتاجر','openStoresHub()'],['@debts','📒 ديون المتاجر','openDebtBook()'],['@dsales','📊 كشف المبيعات','openDailySales()']]},
+  {k:'money',label:'💰 المال',    tabs:[['balance','🌿 الرصيد'],['expenses','🧾 مصاريف'],['@stores','🏪 حسابات المتاجر','openStoresHub()'],['@debts','📒 ديون المتاجر','openDebtBook()']]},
   // «@» = وجهةٌ بتفتح نافذة لا لوحة. الألوان والمخزون كانوا مدفونين جوّا
   // «منتجات» — لازم تنزل وتدوّر على زرّ عشان توصلهم. صاروا وجهةً لحالهم.
   {k:'cat',  label:'📦 كتالوج', tabs:[['products','📦 منتجات'],
@@ -19038,6 +19038,7 @@ function ccSeg(btn,panel){
   if(panel==='wallet'){ if(typeof renderRosemaryWallet==='function') try{renderRosemaryWallet();}catch(e){} }
   if(panel==='wages'){ if(typeof loadEmpWages==='function') try{loadEmpWages();}catch(e){} }
   if(panel==='pay'){ if(typeof renderPaymentsHub==='function') try{renderPaymentsHub();}catch(e){} }
+  if(panel==='dsales'){ if(typeof openDailySales==='function') try{openDailySales(null,true);}catch(e){} }
 }
 
 // ═══ مركز الدفعات ═══
@@ -31147,8 +31148,10 @@ function _ds2Tot(L){return L.reduce((t,g)=>{['qty','sell','cost','profit'].forEa
 const _ds2F=v=>(Math.round(v*100)/100).toFixed(2);
 function _ds2Shift(d,n){const t=new Date(d+'T12:00:00');t.setDate(t.getDate()+n);
   const z=x=>(x<10?'0':'')+x;return t.getFullYear()+'-'+z(t.getMonth()+1)+'-'+z(t.getDate());}
-async function openDailySales(date){
+// inPanel = جوّا شريحة «كشف المبيعات» بمركز الحسابات؛ غير هيك (زر الرئيسية) بيفتح كنافذة.
+async function openDailySales(date,inPanel){
   if(!_currentAdminUser){toast('للإدارة بس');return;}
+  _ds2.inPanel=!!inPanel;
   _ds2.date=date||_ds2.date||jordanDateStr();_ds2.open={};
   if(!(_opProductsList||[]).length&&typeof loadOpProducts==='function'){try{await loadOpProducts();}catch(e){}}
   try{if(!_opStoresList.length)await loadOpStores();}catch(e){}
@@ -31197,7 +31200,12 @@ async function _ds2Verify(all,orders){
 }
 function ds2Day(n){_ds2.date=_ds2Shift(_ds2.date,n);_ds2.open={};_ds2Load();}
 function ds2Pick(v){if(v){_ds2.date=v;_ds2.open={};_ds2Load();}}
-function ds2Tog(k){_ds2.open[k]=!_ds2.open[k];_keepScroll(()=>document.getElementById('szDs'),()=>_ds2Paint());}
+function ds2Tog(k){_ds2.open[k]=!_ds2.open[k];_keepScroll(()=>document.getElementById(_ds2Host()?'cc-dsales':'szDs'),()=>_ds2Paint());}
+// مكان الرسم جوّا مركز الحسابات (إذا الشريحة مفتوحة وما في نافذة مفتوحة)
+function _ds2Host(){
+  if(!_ds2.inPanel||document.getElementById('szDs'))return null;
+  return document.getElementById('cc-dsales');
+}
 function _ds2Paint(){
   const L=_ds2Group(),T=_ds2Tot(L),today=jordanDateStr(),F=_ds2F;
   const nav='width:44px;height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#eef2ee;font-size:1rem;cursor:pointer;flex-shrink:0';
@@ -31210,7 +31218,8 @@ function _ds2Paint(){
       <div class="szTrio"><span>بيع <b class="szN">${F(g.sell)}</b></span><span>تكلفة <b class="szN" style="color:#f2a49b">${F(g.cost)}</b></span><span>ربح <b class="szN" style="color:${g.profit<0?'#f2a49b':'#8fd9b6'}">${F(g.profit)}</b></span></div>
       ${on?`<div style="margin-top:8px">${Object.values(g.by).sort((a,b)=>b.sell-a.sell).map(x=>part(_clrEsc(x.n),x)).join('')}</div>`:''}
     </div>`;}).join('');
-  const html=`<div class="szTop"><h2>📊 كشف المبيعات</h2><button class="szX" onclick="_szClose('szDs')" aria-label="إغلاق">✕</button></div>
+  const host=_ds2Host();
+  const html=`${host?'':`<div class="szTop"><h2>📊 كشف المبيعات</h2><button class="szX" onclick="_szClose('szDs')" aria-label="إغلاق">✕</button></div>`}
     <div style="display:flex;gap:8px;align-items:center">
       <button style="${nav}" onclick="ds2Day(-1)" aria-label="اليوم اللي قبل">→</button>
       <input type="date" value="${_ds2.date}" max="${today}" onchange="ds2Pick(this.value)" style="flex:1;min-width:0;height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:#0f1814;color:#eef2ee;font-family:IBM Plex Sans Arabic,Tajawal,sans-serif;font-size:.95rem;font-weight:800;text-align:center;color-scheme:dark">
@@ -31234,6 +31243,7 @@ function _ds2Paint(){
     ${L.length?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button class="szBtn szGhost" onclick="ds2Print()">🖨️ اطبع</button>
       <button class="szBtn szMint" onclick="ds2Wa()">📤 واتساب</button></div>`:''}`;
+  if(host){_szCss();host.innerHTML=`<div class="szW" style="max-width:none;margin:0;padding:0;color:#F3EEE7">${html}</div>`;return;}
   const ov=document.getElementById('szDs');
   if(ov){ov.querySelector('.szW').innerHTML=html;}else _szOpen('szDs',html);
 }
